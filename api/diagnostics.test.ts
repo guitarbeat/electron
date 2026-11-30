@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
-import { diagnosticsHandler } from "./diagnostics.js";
+import { diagnosticsHandler, sanitizeDiagnosticContext } from "./diagnostics.js";
 
 describe("diagnosticsHandler", () => {
   it("should respond to OPTIONS with 204", async () => {
@@ -96,5 +96,37 @@ describe("diagnosticsHandler", () => {
     assert.strictEqual(res.status, 200);
     const data = await res.json();
     assert.strictEqual(data.ok, true);
+  });
+
+  it("should expose non-secret runtime and capability telemetry on GET", async () => {
+    const req = new Request("http://localhost/api/diagnostics", { method: "GET" });
+    const res = await diagnosticsHandler(req);
+    assert.strictEqual(res.status, 200);
+    const data = await res.json();
+    assert.strictEqual(data.ok, true);
+    assert.strictEqual(typeof data.runtime?.nodeVersion, "string");
+    assert.strictEqual(typeof data.capabilities?.databaseConfigured, "boolean");
+    assert.ok(Array.isArray(data.recentServerIssues));
+  });
+
+  it("should sanitize context payloads while redacting sensitive keys", () => {
+    const cleaned = sanitizeDiagnosticContext({
+      requestId: "req_abc",
+      status: 500,
+      pin: "1234",
+      authorization: "Bearer xyz1234567890",
+      nested: {
+        databaseUrl: "postgres://u:p@host/db",
+        endpoint: "/api/session/profile",
+      },
+    }) as Record<string, unknown>;
+
+    assert.strictEqual(cleaned.requestId, "req_abc");
+    assert.strictEqual(cleaned.status, 500);
+    assert.strictEqual(cleaned.pin, "[REDACTED]");
+    assert.strictEqual(cleaned.authorization, "[REDACTED]");
+    const nested = cleaned.nested as Record<string, unknown>;
+    assert.strictEqual(nested.databaseUrl, "[REDACTED]");
+    assert.strictEqual(nested.endpoint, "/api/session/profile");
   });
 });

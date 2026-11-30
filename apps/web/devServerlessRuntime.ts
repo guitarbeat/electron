@@ -1,6 +1,8 @@
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { Plugin } from "vite";
+import { redactSecrets } from "../../api/_lib/logger.ts";
 import {
   toWebRequest,
   writeFetchResponse,
@@ -151,21 +153,81 @@ export const createServerlessRuntimeAdapter = (
         return res.end();
       }
 
-      try {
-        const filePath = resolveApiModulePath(req.url.split("?")[0]);
-        if (!fs.existsSync(filePath)) return next();
+      const startTime = Date.now();
+      const rawReqId = req.headers["x-request-id"];
+      const requestId =
+        (Array.isArray(rawReqId) ? rawReqId[0] : rawReqId)?.trim() ||
+        `req_${Date.now().toString(36)}_${randomBytes(4).toString("hex")}`;
+      let resolvedFilePath: string | undefined;
 
-        const module = await server.ssrLoadModule(filePath);
+      try {
+        resolvedFilePath = resolveApiModulePath(req.url.split("?")[0]);
+        if (!fs.existsSync(resolvedFilePath)) return next();
+
+        const module = await server.ssrLoadModule(resolvedFilePath);
         if (typeof module.default !== "function") return next();
 
-        const request = await toWebRequest(req as NodeLikeRequest);
-        const response = await module.default(request);
+        const baseReq = req as NodeLikeRequest;
+        const request = await toWebRequest({
+          ...baseReq,
+          headers: {
+            ...baseReq.headers,
+            "x-request-id": requestId,
+          },
+        });
+        const response = (await module.default(request)) as Response;
+        const durationMs = Date.now() - startTime;
+
+        try {
+          if (!response.headers.get("x-request-id")) {
+            response.headers.set("X-Request-Id", requestId);
+          }
+          if (!response.headers.get("x-response-time")) {
+            response.headers.set("X-Response-Time", `${durationMs}ms`);
+          }
+        } catch {
+          // Ignore immutable header errors in custom Response objects.
+        }
+
+        if (response.status >= 500) {
+          console.error(
+            `[API Error] [req:${requestId}] ${req.method || "GET"} ${req.url} -> HTTP ${response.status} (${durationMs}ms)`,
+          );
+        } else if (durationMs >= 1500) {
+          console.warn(
+            `[API Slow] [req:${requestId}] ${req.method || "GET"} ${req.url} -> HTTP ${response.status} (${durationMs}ms)`,
+          );
+        }
+
         await writeFetchResponse(res as NodeLikeResponse, response);
       } catch (error) {
-        console.error(`[API Error] Failed to execute ${req.url}:`, error);
+        const durationMs = Date.now() - startTime;
+        const errorMessage =
+          error instanceof Error ? redactSecrets(error.message) : redactSecrets(String(error));
+        const errorCode =
+          error &&
+          typeof error === "object" &&
+          typeof (error as { code?: unknown }).code === "string"
+            ? (error as { code: string }).code
+            : undefined;
+        console.error(
+          `[API Error] [req:${requestId}] Failed to execute ${req.method || "GET"} ${req.url}` +
+            (resolvedFilePath ? ` (${path.relative(apiRoot, resolvedFilePath)})` : "") +
+            ` after ${durationMs}ms: ${errorMessage}`,
+          {
+            requestId,
+            method: req.method || "GET",
+            url: req.url,
+            durationMs,
+            code: errorCode,
+            stack: error instanceof Error && error.stack ? redactSecrets(error.stack) : undefined,
+          },
+        );
         if (!res.headersSent) {
           res.statusCode = 500;
           res.setHeader("Content-Type", "application/json");
+          res.setHeader("X-Request-Id", requestId);
+          res.setHeader("X-Response-Time", `${durationMs}ms`);
           res.end(
             JSON.stringify({
               error: "Internal Server Error",

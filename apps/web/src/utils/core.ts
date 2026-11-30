@@ -73,6 +73,14 @@ export const compareCreatedAtAsc = (
   right: { createdAt: string },
 ): number => compareCreatedAtDesc(right, left);
 
+const IMDB_ID = /^tt\d{5,}$/;
+
+/** A real IMDb title id (tt + digits). Catalog ids such as TVMaze's `tv-123` are not. */
+export function normalizeImdbId(value?: string | null): string | null {
+  const clean = value?.trim().toLowerCase() ?? "";
+  return IMDB_ID.test(clean) ? clean : null;
+}
+
 /**
  * Sanitizes input string by removing control characters and trimming whitespace.
  * This helps prevent injection attacks and storage of malformed data.
@@ -133,13 +141,134 @@ export interface ClientErrorRecord {
   id: string;
   timestamp: string;
   message: string;
+  status?: number;
+  code?: string;
+  requestId?: string;
+  endpoint?: string;
+  method?: string;
   stack?: string;
   componentStack?: string;
   context?: Record<string, unknown>;
 }
 
+export class ApiRequestError extends Error {
+  status: number;
+  code?: string;
+  requestId?: string;
+  endpoint?: string;
+  method?: string;
+  serverMessage?: string;
+  responseSnippet?: string;
+
+  constructor(
+    message: string,
+    details: {
+      status: number;
+      code?: string;
+      requestId?: string;
+      endpoint?: string;
+      method?: string;
+      serverMessage?: string;
+      responseSnippet?: string;
+      cause?: unknown;
+    },
+  ) {
+    super(message, details.cause !== undefined ? { cause: details.cause } : undefined);
+    this.name = "ApiRequestError";
+    this.status = details.status;
+    this.code = details.code;
+    this.requestId = details.requestId;
+    this.endpoint = details.endpoint;
+    this.method = details.method;
+    this.serverMessage = details.serverMessage;
+    this.responseSnippet = details.responseSnippet;
+  }
+}
+
 const MAX_ERROR_HISTORY = 30;
 const clientErrorHistory: ClientErrorRecord[] = [];
+const RECENT_DIAGNOSTIC_WINDOW_MS = 5000;
+const recentDiagnosticFingerprints = new Map<string, number>();
+
+const extractPathname = (rawUrl?: string | null): string | undefined => {
+  if (!rawUrl || typeof rawUrl !== "string") return undefined;
+  try {
+    const parsed = new URL(rawUrl, "http://localhost");
+    return parsed.pathname || rawUrl;
+  } catch {
+    return rawUrl;
+  }
+};
+
+const extractStructuredErrorMetadata = (
+  error: unknown,
+  seen: Set<unknown> = new Set(),
+  depth: number = 0,
+): Record<string, unknown> => {
+  if (!error || typeof error !== "object" || seen.has(error) || depth > 3) {
+    return {};
+  }
+  seen.add(error);
+
+  const errObj = error as Record<string, unknown>;
+  const nestedCause =
+    "cause" in errObj && errObj.cause
+      ? extractStructuredErrorMetadata(errObj.cause, seen, depth + 1)
+      : {};
+
+  const status =
+    typeof errObj.status === "number"
+      ? errObj.status
+      : (nestedCause.status as number | undefined);
+  const code =
+    typeof errObj.code === "string" && errObj.code
+      ? errObj.code
+      : (nestedCause.code as string | undefined);
+  const requestId =
+    typeof errObj.requestId === "string" && errObj.requestId
+      ? errObj.requestId
+      : (nestedCause.requestId as string | undefined);
+  const endpoint =
+    typeof errObj.endpoint === "string" && errObj.endpoint
+      ? errObj.endpoint
+      : (nestedCause.endpoint as string | undefined);
+  const method =
+    typeof errObj.method === "string" && errObj.method
+      ? errObj.method
+      : (nestedCause.method as string | undefined);
+  const serverMessage =
+    typeof errObj.serverMessage === "string" && errObj.serverMessage
+      ? errObj.serverMessage
+      : (nestedCause.serverMessage as string | undefined);
+  const responseSnippet =
+    typeof errObj.responseSnippet === "string" && errObj.responseSnippet
+      ? errObj.responseSnippet
+      : (nestedCause.responseSnippet as string | undefined);
+
+  const result: Record<string, unknown> = {};
+  if (error instanceof Error && error.name && error.name !== "Error") {
+    result.errorName = error.name;
+  }
+  if (status !== undefined) result.status = status;
+  if (code !== undefined) result.code = code;
+  if (requestId !== undefined) result.requestId = requestId;
+  if (endpoint !== undefined) result.endpoint = endpoint;
+  if (method !== undefined) result.method = method;
+  if (errObj.conflict !== undefined) result.conflict = errObj.conflict;
+  if (serverMessage !== undefined) result.serverMessage = serverMessage;
+  if (responseSnippet !== undefined) result.responseSnippet = responseSnippet;
+  if ("cause" in errObj && errObj.cause instanceof Error && errObj.cause.message) {
+    result.causeMessage = sanitizeInput(errObj.cause.message);
+  }
+  return result;
+};
+
+const compactDefinedFields = (
+  record: Record<string, unknown>,
+): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(record).filter(([, value]) => value !== undefined),
+  );
 
 export const recordClientError = (
   error: unknown,
@@ -148,13 +277,38 @@ export const recordClientError = (
 ): ClientErrorRecord => {
   const message = getErrorMessage(error);
   const stack = error instanceof Error ? error.stack : undefined;
+  const extracted = extractStructuredErrorMetadata(error);
+  const mergedContext = context
+    ? compactDefinedFields({ ...extracted, ...context })
+    : Object.keys(extracted).length > 0
+      ? extracted
+      : undefined;
+
   const record: ClientErrorRecord = {
     id: `err_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     timestamp: new Date().toISOString(),
     message,
+    status:
+      typeof mergedContext?.status === "number"
+        ? mergedContext.status
+        : undefined,
+    code:
+      typeof mergedContext?.code === "string" ? mergedContext.code : undefined,
+    requestId:
+      typeof mergedContext?.requestId === "string"
+        ? mergedContext.requestId
+        : undefined,
+    endpoint:
+      typeof mergedContext?.endpoint === "string"
+        ? mergedContext.endpoint
+        : undefined,
+    method:
+      typeof mergedContext?.method === "string"
+        ? mergedContext.method
+        : undefined,
     stack,
     componentStack,
-    context,
+    context: mergedContext,
   };
 
   clientErrorHistory.unshift(record);
@@ -164,7 +318,9 @@ export const recordClientError = (
   }
 
   if (typeof window !== "undefined") {
-    (window as unknown as { __appErrorReportHistory?: ClientErrorRecord[] }).__appErrorReportHistory = clientErrorHistory;
+    (
+      window as unknown as { __appErrorReportHistory?: ClientErrorRecord[] }
+    ).__appErrorReportHistory = clientErrorHistory;
   }
 
   return record;
@@ -179,7 +335,8 @@ export const formatDiagnosticReport = (
 ): string => {
   const timestamp = new Date().toISOString();
   const url = typeof window !== "undefined" ? window.location.href : "unknown";
-  const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "unknown";
+  const userAgent =
+    typeof navigator !== "undefined" ? navigator.userAgent : "unknown";
   const screenInfo =
     typeof window !== "undefined"
       ? `${window.innerWidth}x${window.innerHeight} (dpr: ${window.devicePixelRatio || 1})`
@@ -187,6 +344,11 @@ export const formatDiagnosticReport = (
 
   const message = getErrorMessage(error);
   const stack = error instanceof Error ? error.stack : String(error);
+  const extracted = extractStructuredErrorMetadata(error);
+  const mergedContext = compactDefinedFields({
+    ...extracted,
+    ...(info?.context ?? {}),
+  });
 
   const lines = [
     `# Workspace Crash Diagnostic Report`,
@@ -200,10 +362,10 @@ export const formatDiagnosticReport = (
     ``,
   ];
 
-  if (info?.context && Object.keys(info.context).length > 0) {
+  if (Object.keys(mergedContext).length > 0) {
     lines.push(`## Context Metadata`);
     lines.push("```json");
-    lines.push(JSON.stringify(info.context, null, 2));
+    lines.push(JSON.stringify(mergedContext, null, 2));
     lines.push("```");
     lines.push("");
   }
@@ -227,7 +389,9 @@ export const formatDiagnosticReport = (
   if (clientErrorHistory.length > 1) {
     lines.push(`## Recent Errors (${clientErrorHistory.length})`);
     clientErrorHistory.slice(0, 5).forEach((rec, idx) => {
-      lines.push(`${idx + 1}. [${rec.timestamp}] ${rec.message}`);
+      lines.push(
+        `${idx + 1}. [${rec.timestamp}] ${rec.id}: ${rec.message}${rec.requestId ? ` (req: ${rec.requestId})` : ""}`,
+      );
     });
     lines.push("");
   }
@@ -286,66 +450,249 @@ export const getErrorMessage = (
   return fallback;
 };
 
+const forwardConsoleErrorToDiagnostics = (
+  record: ClientErrorRecord,
+  context: Record<string, unknown>,
+): void => {
+  if (
+    typeof window === "undefined" ||
+    typeof document === "undefined" ||
+    typeof navigator === "undefined" ||
+    typeof fetch !== "function"
+  ) {
+    return;
+  }
+  const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
+  if (proc?.env?.NODE_ENV === "test") {
+    return;
+  }
+  if (navigator.onLine === false) {
+    return;
+  }
+  if (record.endpoint?.includes("/api/diagnostics")) {
+    return;
+  }
+  if (record.status !== undefined && record.status >= 400 && record.status < 500) {
+    return;
+  }
+
+  const fingerprint = `${record.message}::${record.status ?? ""}::${record.endpoint ?? ""}`;
+  const now = Date.now();
+  const lastSent = recentDiagnosticFingerprints.get(fingerprint);
+  if (lastSent && now - lastSent < RECENT_DIAGNOSTIC_WINDOW_MS) {
+    return;
+  }
+  recentDiagnosticFingerprints.set(fingerprint, now);
+  if (recentDiagnosticFingerprints.size > 50) {
+    for (const [key, time] of recentDiagnosticFingerprints.entries()) {
+      if (now - time > RECENT_DIAGNOSTIC_WINDOW_MS) {
+        recentDiagnosticFingerprints.delete(key);
+      }
+    }
+  }
+
+  const body = JSON.stringify({
+    level: "error",
+    type: "error",
+    module: typeof context.module === "string" ? context.module : "ClientConsole",
+    message: record.message,
+    stack: record.stack,
+    timestamp: record.timestamp,
+    url: window.location?.href || "unknown",
+    userAgent: navigator.userAgent || "unknown",
+    viewport: `${window.innerWidth}x${window.innerHeight}`,
+    context: {
+      recordId: record.id,
+      ...context,
+    },
+  });
+
+  try {
+    void fetch("/api/diagnostics", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+      keepalive: true,
+    }).catch(() => undefined);
+  } catch {
+    // Never throw from diagnostic forwarding
+  }
+};
+
 /**
- * Log error with extra info if available (status, code, etc) and record to diagnostics history
+ * Log error with rich diagnostic context (status, code, requestId, endpoint, cause)
+ * and record to client diagnostics history.
  */
 export const consoleError = (
   message: string,
   error: unknown,
   context?: Record<string, unknown>,
 ): void => {
-  const details =
-    error && typeof error === "object"
-      ? {
-          status: (error as Record<string, unknown>).status,
-          code: (error as Record<string, unknown>).code,
-          conflict: (error as Record<string, unknown>).conflict,
-          ...context,
-        }
-      : context;
+  const details = compactDefinedFields({
+    ...extractStructuredErrorMetadata(error),
+    ...(context ?? {}),
+  });
 
-  recordClientError(error, { message, ...details });
-
-  const hasDetails =
-    details && Object.values(details).some((v) => v !== undefined);
-  if (hasDetails) {
-    console.error(message, error, details);
-  } else {
-    console.error(message, error);
+  const record = recordClientError(error, { message, ...details });
+  const diagParts: string[] = [];
+  if (typeof details.status === "number") diagParts.push(`HTTP ${details.status}`);
+  if (typeof details.method === "string" || typeof details.endpoint === "string") {
+    diagParts.push(
+      [details.method, details.endpoint].filter(Boolean).join(" "),
+    );
   }
+  if (typeof details.code === "string") diagParts.push(`code=${details.code}`);
+  if (typeof details.requestId === "string") {
+    diagParts.push(`req=${details.requestId}`);
+  }
+
+  const prefix = diagParts.length > 0
+    ? `[${record.id}] ${message} (${diagParts.join(" · ")})`
+    : `[${record.id}] ${message}`;
+
+  if (Object.keys(details).length > 0) {
+    console.error(prefix, error, details);
+  } else {
+    console.error(prefix, error);
+  }
+
+  forwardConsoleErrorToDiagnostics(record, details);
+};
+
+const isGenericServerErrorMessage = (msg: string): boolean => {
+  const normalized = msg.trim().toLowerCase();
+  return (
+    normalized === "internal server error" ||
+    normalized === "internal server error." ||
+    normalized === "server error"
+  );
+};
+
+const extractResponseTextSnippet = async (
+  response: Response,
+): Promise<string | undefined> => {
+  try {
+    const rawText = await response.clone().text();
+    const cleaned = sanitizeInput(
+      rawText
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
+        .replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " "),
+    );
+    if (!cleaned || cleaned.startsWith("{") || cleaned.startsWith("[")) {
+      return undefined;
+    }
+    return cleaned.length > 140 ? `${cleaned.slice(0, 137)}...` : cleaned;
+  } catch {
+    return undefined;
+  }
+};
+
+export const readApiError = async (
+  response: Response,
+  fallback: string,
+  requestMeta?: { method?: string; endpoint?: string },
+): Promise<ApiRequestError> => {
+  const endpoint = requestMeta?.endpoint || extractPathname(response.url);
+  const headerRequestId = sanitizeInput(
+    response.headers?.get?.("x-request-id") ?? undefined,
+  );
+
+  let serverMessage: string | undefined;
+  let code: string | undefined;
+  let requestId: string | undefined = headerRequestId || undefined;
+  let responseSnippet: string | undefined;
+
+  try {
+    const payload = (await response.clone().json()) as {
+      error?: unknown;
+      message?: unknown;
+      details?: unknown;
+      code?: unknown;
+      requestId?: unknown;
+    };
+    if (typeof payload?.requestId === "string") {
+      requestId = sanitizeInput(payload.requestId) || requestId;
+    }
+    if (typeof payload?.code === "string") {
+      code = sanitizeInput(payload.code) || undefined;
+    }
+    const rawMsg =
+      typeof payload?.message === "string"
+        ? payload.message
+        : typeof payload?.error === "string"
+          ? payload.error
+          : typeof payload?.details === "string"
+            ? payload.details
+            : undefined;
+    if (rawMsg) {
+      const cleaned = sanitizeInput(rawMsg);
+      if (cleaned) {
+        serverMessage = cleaned;
+      }
+    }
+    if (
+      typeof payload?.error === "string" &&
+      typeof payload?.message === "string" &&
+      isGenericServerErrorMessage(payload.message)
+    ) {
+      const errText = sanitizeInput(payload.error);
+      if (errText && !isGenericServerErrorMessage(errText)) {
+        serverMessage = errText;
+      }
+    }
+  } catch {
+    responseSnippet = await extractResponseTextSnippet(response);
+  }
+
+  let formattedMessage: string;
+  if (serverMessage && !isGenericServerErrorMessage(serverMessage)) {
+    const refParts =
+      response.status >= 500
+        ? [code, requestId].filter(Boolean)
+        : [];
+    formattedMessage =
+      refParts.length > 0
+        ? `${serverMessage} (${refParts.join(" · ")})`
+        : serverMessage;
+  } else {
+    const metaParts: string[] = [];
+    if (response.status) {
+      metaParts.push(
+        `HTTP ${response.status}${response.statusText ? `: ${response.statusText}` : ""}`,
+      );
+    }
+    if (responseSnippet) {
+      metaParts.push(responseSnippet);
+    }
+    if (code) {
+      metaParts.push(code);
+    }
+    if (requestId) {
+      metaParts.push(requestId);
+    }
+    formattedMessage =
+      metaParts.length > 0 ? `${fallback} (${metaParts.join(" · ")})` : fallback;
+  }
+
+  return new ApiRequestError(formattedMessage, {
+    status: response.status || 500,
+    code,
+    requestId,
+    endpoint,
+    method: requestMeta?.method,
+    serverMessage,
+    responseSnippet,
+  });
 };
 
 export const readApiErrorMessage = async (
   response: Response,
   fallback: string,
 ): Promise<string> => {
-  try {
-    const payload = (await response.clone().json()) as {
-      error?: unknown;
-      message?: unknown;
-      details?: unknown;
-    };
-    if (typeof payload?.message === "string") {
-      const msg = sanitizeInput(payload.message);
-      if (msg) return msg;
-    }
-    if (typeof payload?.error === "string") {
-      const msg = sanitizeInput(payload.error);
-      if (msg) return msg;
-    }
-    if (typeof payload?.details === "string") {
-      const msg = sanitizeInput(payload.details);
-      if (msg) return msg;
-    }
-  } catch {
-    // Fall through to the provided fallback.
-  }
-
-  if (response.status) {
-    return `${fallback} (HTTP ${response.status}${response.statusText ? `: ${response.statusText}` : ""})`;
-  }
-
-  return fallback;
+  const apiError = await readApiError(response, fallback);
+  return apiError.message;
 };
 
 /**

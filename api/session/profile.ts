@@ -61,12 +61,33 @@ export const computeNextPinAttemptState = (
 };
 
 async function handler(req: Request): Promise<Response> {
+  const requestId = req.headers.get("x-request-id") ?? undefined;
+  const reqLogger = logger.withContext({
+    requestId,
+    scope: "session_profile",
+    method: req.method,
+    path: req.url,
+  });
+  let targetUser: string | undefined;
+
   try {
     if ((req.method === "POST" || req.method === "DELETE") && !isSameOriginRequest(req)) {
-      return new Response(JSON.stringify({ error: "Invalid request origin." }), {
-        status: 403,
-        headers: { "Content-Type": "application/json" },
+      reqLogger.warn("Blocked cross-origin profile session request", {
+        origin: req.headers.get("origin"),
+        host: req.headers.get("host"),
+        referer: req.headers.get("referer"),
       });
+      return new Response(
+        JSON.stringify({
+          error: "Invalid request origin.",
+          code: "INVALID_ORIGIN",
+          ...(requestId ? { requestId } : {}),
+        }),
+        {
+          status: 403,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
     }
 
     if (req.method === "DELETE") {
@@ -170,6 +191,7 @@ async function handler(req: Request): Promise<Response> {
     if (!isUser(user)) {
       return badRequestResponse("A valid user is required.");
     }
+    targetUser = user;
 
     let pinProtectedUsers: string[] = [];
     let usersMissingPins: string[] = [];
@@ -178,7 +200,7 @@ async function handler(req: Request): Promise<Response> {
       pinProtectedUsers = pinCoverage.pinProtectedUsers;
       usersMissingPins = pinCoverage.usersMissingPins;
     } catch (error) {
-      logger.error("Failed to read PIN coverage during profile update.", error);
+      reqLogger.error("Failed to read PIN coverage during profile update.", error);
     }
     const currentSession = getSessionState(req);
     const requiresPin = pinProtectedUsers.includes(user) && !currentSession.activeUsers.includes(user);
@@ -194,9 +216,11 @@ async function handler(req: Request): Promise<Response> {
 
       if (lockUntil && lockUntil > now) {
         const retryAfter = getLockoutRemainingSeconds(lockUntil, now);
+        reqLogger.warn(`Profile PIN locked out for ${user} (${retryAfter}s remaining).`);
         return jsonResponse(
           {
             error: `Too many incorrect PIN attempts. Try again in ${retryAfter} seconds.`,
+            code: "PIN_LOCKED_OUT",
           },
           {
             status: 429,
@@ -222,9 +246,13 @@ async function handler(req: Request): Promise<Response> {
             failedState.lockedUntil,
             now,
           );
+          reqLogger.warn(
+            `Profile PIN lockout triggered for ${user} after ${failedState.failures} failures.`,
+          );
           return jsonResponse(
             {
               error: `Too many incorrect PIN attempts. Try again in ${retryAfter} seconds.`,
+              code: "PIN_LOCKED_OUT",
             },
             {
               status: 429,
@@ -288,15 +316,35 @@ async function handler(req: Request): Promise<Response> {
     );
   } catch (error) {
     if (isMissingSessionSecretError(error)) {
-      logger.error(SESSION_SECRET_CONFIG_ERROR);
-      return serverErrorResponse("Profile login is temporarily unavailable.");
+      reqLogger.error(SESSION_SECRET_CONFIG_ERROR);
+      return serverErrorResponse("Profile login is temporarily unavailable.", {
+        requestId,
+        code: "SESSION_SIGNING_SECRET_MISSING",
+      });
     }
 
-    logger.error(
-      `Failed to update profile session during ${req.method} ${req.url}:`,
-      error,
-    );
-    return serverErrorResponse();
+    const code =
+      error &&
+      typeof error === "object" &&
+      typeof (error as { code?: unknown }).code === "string" &&
+      /^[A-Z0-9_-]{2,48}$/i.test((error as { code: string }).code)
+        ? (error as { code: string }).code
+        : undefined;
+
+    logger
+      .withContext({
+        requestId,
+        scope: "session_profile",
+        userId: targetUser,
+        method: req.method,
+        path: req.url,
+        status: 500,
+      })
+      .error(
+        `Failed to update profile session during ${req.method} ${req.url}:`,
+        error,
+      );
+    return serverErrorResponse(error, { requestId, code });
   }
 }
 

@@ -3,7 +3,12 @@ import type { User } from "../shared/types.js";
 import type { SessionState as BaseSessionState } from "../services/state.ts";
 
 type SessionState = BaseSessionState & { token?: string | null };
-import { getErrorMessage, isUser, readApiErrorMessage } from "./core.ts";
+import {
+  getErrorMessage,
+  isUser,
+  readApiError,
+  readApiErrorMessage,
+} from "./core.ts";
 
 // ============================================================================
 // Constants & Keys
@@ -686,9 +691,10 @@ export const loginProfileWithToken = async (
     }
 
     if (!response.ok) {
-      throw new Error(
-        await readApiErrorMessage(response, "Failed to update profile session."),
-      );
+      throw await readApiError(response, "Failed to update profile session.", {
+        method: "POST",
+        endpoint: apiUrl,
+      });
     }
 
     const session = (await response.json()) as SessionState;
@@ -734,9 +740,10 @@ export const logoutProfileWithToken = async (
     });
 
     if (!response.ok) {
-      throw new Error(
-        await readApiErrorMessage(response, "Failed to log out profile."),
-      );
+      throw await readApiError(response, "Failed to log out profile.", {
+        method: "DELETE",
+        endpoint: targetUrl,
+      });
     }
 
     const session = (await response.json()) as SessionState;

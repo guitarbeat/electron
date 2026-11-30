@@ -4,6 +4,8 @@ export type NodeLikeRequest = {
   method?: string;
   url?: string;
   headers?: Headers | Record<string, HeaderValue>;
+  body?: unknown;
+  readableEnded?: boolean;
   socket?: {
     encrypted?: boolean;
   };
@@ -64,7 +66,21 @@ export const readRequestBody = async (
   req: NodeLikeRequest,
   method: string,
 ): Promise<string | undefined> => {
-  if (method === "GET" || method === "HEAD" || typeof req.on !== "function") {
+  if (method === "GET" || method === "HEAD") {
+    return undefined;
+  }
+
+  if (req.body !== undefined && req.body !== null) {
+    if (typeof req.body === "string") {
+      return req.body.length > 0 ? req.body : undefined;
+    }
+    if (Buffer.isBuffer(req.body)) {
+      return req.body.byteLength > 0 ? req.body.toString("utf8") : undefined;
+    }
+    return JSON.stringify(req.body);
+  }
+
+  if (req.readableEnded || typeof req.on !== "function") {
     return undefined;
   }
 

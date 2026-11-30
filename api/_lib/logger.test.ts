@@ -1,6 +1,11 @@
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert";
-import { logger } from "./logger.js";
+import {
+  clearRecentServerLogs,
+  getRecentServerLogs,
+  logger,
+  redactSecrets,
+} from "./logger.js";
 
 describe("logger helper", () => {
   let originalEnv: Record<string, string | undefined>;
@@ -383,6 +388,55 @@ describe("logger helper", () => {
       assert.strictEqual(formattedErr.message, "scoped error");
       assert.strictEqual(formattedErr.code, "SCOPED_ERR");
       assert.deepStrictEqual(errorCalls[0][3], { extra: true });
+    });
+
+    it("should redact database URLs, Bearer tokens, and record recent server warnings/errors", () => {
+      clearRecentServerLogs();
+      assert.strictEqual(
+        redactSecrets("Failed connecting postgres://alice:secret123@db.local:5432/app"),
+        "Failed connecting postgres://alice:[REDACTED]@db.local:5432/app",
+      );
+      assert.strictEqual(
+        redactSecrets("Header Bearer abcdef1234567890"),
+        "Header Bearer [REDACTED]",
+      );
+
+      const err = new Error("Connection failed: postgres://admin:pass999@host/db");
+      (err as unknown as Record<string, unknown>).code = "ECONNREFUSED";
+      logger
+        .withContext({
+          requestId: "req-redact-1",
+          scope: "movies",
+          method: "POST",
+          path: "/api/state/movies/mutate",
+          status: 500,
+          durationMs: 42,
+        })
+        .error("Mutation failed", err);
+
+      const formattedErr = errorCalls[0][2] as Record<string, unknown>;
+      assert.strictEqual(
+        formattedErr.message,
+        "Connection failed: postgres://admin:[REDACTED]@host/db",
+      );
+
+      const recent = getRecentServerLogs(5);
+      assert.strictEqual(recent.length, 1);
+      assert.strictEqual(recent[0].requestId, "req-redact-1");
+      assert.strictEqual(recent[0].method, "POST");
+      assert.strictEqual(recent[0].status, 500);
+      assert.strictEqual(recent[0].errorCode, "ECONNREFUSED");
+    });
+
+    it("should guard against circular Error.cause references", () => {
+      const a = new Error("Error A");
+      const b = new Error("Error B", { cause: a });
+      a.cause = b;
+
+      logger.error("circular test", a);
+      assert.strictEqual(errorCalls.length, 1);
+      const formatted = errorCalls[0][2] as Record<string, unknown>;
+      assert.strictEqual(formatted.message, "Error A");
     });
   });
 });

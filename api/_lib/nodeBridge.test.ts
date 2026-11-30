@@ -31,3 +31,33 @@ test("toWebRequest trusts the deployment proxy protocol when supplied", async ()
 
   assert.equal(request.url, "https://electron.alw.lol/api/session");
 });
+
+test("toWebRequest preserves pre-parsed object body on already-ended streams", async () => {
+  const request = await toWebRequest({
+    method: "POST",
+    url: "/api/session/profile",
+    headers: { host: "example.com" },
+    body: { user: "Aaron" },
+    readableEnded: true,
+    on() {
+      throw new Error("should not attach stream listeners when body is pre-parsed");
+    },
+  });
+
+  assert.deepEqual(await request.json(), { user: "Aaron" });
+});
+
+test("toWebRequest resolves undefined body on ended POST stream without hanging", async () => {
+  const request = await toWebRequest({
+    method: "POST",
+    url: "/api/session/profile",
+    headers: { host: "example.com" },
+    readableEnded: true,
+    on() {
+      throw new Error("should not attach stream listeners when stream already ended");
+    },
+  });
+
+  assert.equal(await request.text(), "");
+});
+

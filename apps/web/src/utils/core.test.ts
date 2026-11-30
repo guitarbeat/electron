@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it, test } from "node:test";
 import {
+  ApiRequestError,
   CommonRules,
   MAX_AUTHOR_LENGTH,
   MAX_MESSAGE_LENGTH,
@@ -8,11 +9,15 @@ import {
   ValidationPatterns,
   clamp,
   concurrentMap,
+  consoleError,
   createValidator,
   debounce,
+  getClientErrorReportHistory,
   getSecureRandom,
   importWithExponentialBackoff,
   randomUtils,
+  readApiError,
+  readApiErrorMessage,
   scheduleIdleWork,
   shallowCloneArray,
   shuffleArray,
@@ -1380,6 +1385,91 @@ describe("validation utility", () => {
           message: "Validation failed",
         },
       );
+    });
+  });
+
+  describe("API & console error diagnostics", () => {
+    it("readApiError extracts requestId, code, and combines generic 500 message with fallback", async () => {
+      const response = new Response(
+        JSON.stringify({
+          error: "Internal Server Error",
+          message: "Internal server error.",
+          code: "ECONNREFUSED",
+          requestId: "req_abc_123",
+        }),
+        {
+          status: 500,
+          headers: {
+            "Content-Type": "application/json",
+            "X-Request-Id": "req_abc_123",
+          },
+        },
+      );
+
+      const err = await readApiError(
+        response,
+        "Failed to update profile session.",
+        { method: "POST", endpoint: "/api/session/profile" },
+      );
+      assert.ok(err instanceof ApiRequestError);
+      assert.strictEqual(err.status, 500);
+      assert.strictEqual(err.code, "ECONNREFUSED");
+      assert.strictEqual(err.requestId, "req_abc_123");
+      assert.strictEqual(err.endpoint, "/api/session/profile");
+      assert.strictEqual(err.method, "POST");
+      assert.ok(err.message.includes("Failed to update profile session."));
+      assert.ok(err.message.includes("HTTP 500"));
+      assert.ok(err.message.includes("ECONNREFUSED"));
+      assert.ok(err.message.includes("req_abc_123"));
+    });
+
+    it("readApiErrorMessage extracts clean text snippet from non-JSON HTML/text 500 responses", async () => {
+      const response = new Response(
+        "<html><body><h1>FUNCTION_INVOCATION_FAILED</h1><p>A server error occurred.</p></body></html>",
+        {
+          status: 500,
+          headers: {
+            "Content-Type": "text/html",
+            "X-Request-Id": "req_vercel_99",
+          },
+        },
+      );
+
+      const message = await readApiErrorMessage(
+        response,
+        "Failed to update profile session.",
+      );
+      assert.ok(message.includes("Failed to update profile session."));
+      assert.ok(message.includes("FUNCTION_INVOCATION_FAILED"));
+      assert.ok(message.includes("req_vercel_99"));
+      assert.ok(!message.includes("<h1>"));
+    });
+
+    it("consoleError extracts nested ApiRequestError cause metadata into client history", async (t) => {
+      const consoleMock = t.mock.method(console, "error", () => {});
+      const apiErr = new ApiRequestError("Failed to update profile session. (HTTP 500)", {
+        status: 500,
+        code: "SESSION_SIGNING_SECRET_MISSING",
+        requestId: "req_nested_1",
+        endpoint: "/api/session/profile",
+        method: "POST",
+      });
+      const wrapped = new Error(apiErr.message, { cause: apiErr });
+
+      consoleError("Profile selection failed:", wrapped, { module: "ProfilePinProvider" });
+
+      assert.strictEqual(consoleMock.mock.calls.length, 1);
+      const loggedPrefix = String(consoleMock.mock.calls[0].arguments[0]);
+      assert.ok(loggedPrefix.includes("HTTP 500"));
+      assert.ok(loggedPrefix.includes("POST /api/session/profile"));
+      assert.ok(loggedPrefix.includes("code=SESSION_SIGNING_SECRET_MISSING"));
+      assert.ok(loggedPrefix.includes("req=req_nested_1"));
+
+      const latest = getClientErrorReportHistory()[0];
+      assert.strictEqual(latest.status, 500);
+      assert.strictEqual(latest.requestId, "req_nested_1");
+      assert.strictEqual(latest.code, "SESSION_SIGNING_SECRET_MISSING");
+      assert.strictEqual(latest.endpoint, "/api/session/profile");
     });
   });
 });

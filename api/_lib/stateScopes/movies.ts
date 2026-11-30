@@ -1,7 +1,7 @@
 import { mockMovies } from "../../../apps/web/src/services/state.js";
 import type { StateScopeDataMap } from "../../../apps/web/src/services/state.js";
 import type { Movie, User } from "../../../apps/web/src/shared/types.js";
-import { normalizeImdbId } from "../../../apps/web/src/utils/browser.js";
+import { normalizeImdbId } from "../../../apps/web/src/utils/core.js";
 import {
   findMovieByNormalizedTitle,
   isUser,

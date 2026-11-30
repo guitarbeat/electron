@@ -30,7 +30,7 @@ import {
 } from "@/services/state";
 import { stagger, animate, useMotionValue, useSpring } from "motion/react";
 import {
-  readApiErrorMessage,
+  readApiError,
   compareCreatedAtAsc,
   prefersReducedMotion,
   sanitizeInput,
@@ -1147,9 +1147,10 @@ export const usePins = (isPaused: boolean = false) => {
         }
 
         if (!response.ok) {
-          throw new Error(
-            await readApiErrorMessage(response, "Failed to verify PIN."),
-          );
+          throw await readApiError(response, "Failed to verify PIN.", {
+            method: "POST",
+            endpoint: "/api/session/profile",
+          });
         }
 
         try {
@@ -1164,7 +1165,10 @@ export const usePins = (isPaused: boolean = false) => {
         await refreshSession();
         return true;
       } catch (error) {
-        consoleError("PIN verification failed:", error);
+        consoleError("PIN verification failed:", error, {
+          module: "usePins",
+          user,
+        });
         throw new Error(
           getErrorMessage(error, "Profile login is unavailable right now."),
           { cause: error },

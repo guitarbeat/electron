@@ -5,7 +5,15 @@ import {
   mergeHeaders,
   methodNotAllowedResponse,
 } from "./_lib/http.js";
-import { logger } from "./_lib/logger.js";
+import {
+  getRecentServerLogs,
+  logger,
+  redactSecrets,
+} from "./_lib/logger.js";
+import {
+  isSharedStateConfigured,
+  isSharedStateWriteConfigured,
+} from "./_lib/sharedStateStore.js";
 import { withWebHandler } from "./_lib/webHandler.js";
 
 export interface DiagnosticLogPayload {
@@ -33,8 +41,57 @@ const DIAGNOSTIC_WINDOW_MS = 60_000;
 const DIAGNOSTIC_MAX_REQUESTS = 30;
 const diagnosticRequests = new Map<string, { count: number; resetAt: number }>();
 
+const SENSITIVE_CONTEXT_KEY =
+  /pin|pass(word)?|secret|token|auth(orization)?|cookie|session|credential|database_?url|connection_?string|api_?key/i;
+
 const truncate = (value: unknown, max = MAX_FIELD_LENGTH): string | undefined =>
-  typeof value === "string" ? value.slice(0, max) : undefined;
+  typeof value === "string" ? redactSecrets(value).slice(0, max) : undefined;
+
+export const sanitizeDiagnosticContext = (
+  value: unknown,
+  depth: number = 0,
+): unknown => {
+  if (value === null || value === undefined) {
+    return undefined;
+  }
+  if (typeof value === "boolean") {
+    return value;
+  }
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : undefined;
+  }
+  if (typeof value === "string") {
+    return redactSecrets(value).slice(0, 400);
+  }
+  if (depth >= 3) {
+    return "[Truncated]";
+  }
+  if (Array.isArray(value)) {
+    return value
+      .slice(0, 15)
+      .map((item) => sanitizeDiagnosticContext(item, depth + 1))
+      .filter((item) => item !== undefined);
+  }
+  if (typeof value === "object") {
+    const entries: Array<[string, unknown]> = [];
+    for (const [rawKey, rawVal] of Object.entries(
+      value as Record<string, unknown>,
+    ).slice(0, 25)) {
+      const key = truncate(rawKey, 80);
+      if (!key) continue;
+      if (SENSITIVE_CONTEXT_KEY.test(key)) {
+        entries.push([key, "[REDACTED]"]);
+        continue;
+      }
+      const sanitized = sanitizeDiagnosticContext(rawVal, depth + 1);
+      if (sanitized !== undefined) {
+        entries.push([key, sanitized]);
+      }
+    }
+    return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+  }
+  return truncate(String(value), 200);
+};
 
 const getClientKey = (request: Request): string =>
   request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -62,11 +119,27 @@ export async function diagnosticsHandler(req: Request): Promise<Response> {
   }
 
   if (req.method === "GET") {
+    const mem = process.memoryUsage();
     return jsonResponse({
       ok: true,
       service: "diagnostics",
       status: "healthy",
       timestamp: new Date().toISOString(),
+      environment: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
+      runtime: {
+        nodeVersion: process.version,
+        platform: process.platform,
+        uptimeSeconds: Math.round(process.uptime()),
+        memoryRssMb: Math.round(mem.rss / (1024 * 1024)),
+        heapUsedMb: Math.round(mem.heapUsed / (1024 * 1024)),
+      },
+      capabilities: {
+        databaseConfigured: isSharedStateConfigured(),
+        databaseWriteConfigured: isSharedStateWriteConfigured(),
+        sessionSecretConfigured: Boolean(process.env.SESSION_SIGNING_SECRET?.trim()),
+        omdbConfigured: Boolean(process.env.OMDB_API_KEY?.trim()),
+      },
+      recentServerIssues: getRecentServerLogs(15),
     });
   }
 
@@ -119,11 +192,21 @@ export async function diagnosticsHandler(req: Request): Promise<Response> {
     const level = isMetric ? "info" : payload.level || "error";
     message = truncate(message) || "Client diagnostic report";
 
+    const sanitizedContext = sanitizeDiagnosticContext(payload.context) as
+      | Record<string, unknown>
+      | undefined;
+    const correlatedRequestId =
+      (sanitizedContext && typeof sanitizedContext.requestId === "string"
+        ? sanitizedContext.requestId
+        : undefined) ||
+      req.headers.get("x-request-id") ||
+      logId;
+
     const diagLogger = logger.withContext({
-      requestId: logId,
+      requestId: correlatedRequestId,
       scope: isMetric ? "client_metrics" : "client_diagnostics",
       module: moduleName,
-      path: payload.url,
+      path: truncate(payload.url, 300),
       level,
     });
 
@@ -143,7 +226,7 @@ export async function diagnosticsHandler(req: Request): Promise<Response> {
       metricValue: typeof payload.metricValue === "number" && Number.isFinite(payload.metricValue) ? payload.metricValue : undefined,
       metricUnit: truncate(payload.metricUnit, 40),
       metrics: payload.metrics && typeof payload.metrics === "object" ? Object.fromEntries(Object.entries(payload.metrics).slice(0, 50).map(([key, value]) => [truncate(key, 80), typeof value === "string" ? truncate(value, 120) : value])) : undefined,
-      context: undefined,
+      context: sanitizedContext,
     };
 
     if (isMetric) {

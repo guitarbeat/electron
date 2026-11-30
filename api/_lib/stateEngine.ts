@@ -14,6 +14,7 @@ import {
   unauthorizedResponse,
 } from "./http.js";
 import { patchSharedStateFile } from "./sharedStateStore.js";
+import { logger } from "./logger.js";
 import { requireProfileUser } from "./session.js";
 import {
   buildFallbackScopeData,
@@ -24,11 +25,31 @@ import {
   readScopeStoredData,
 } from "./state.js";
 
+const extractSafeErrorCode = (error: unknown): string | undefined => {
+  if (!error || typeof error !== "object") {
+    return undefined;
+  }
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" && /^[A-Z0-9_-]{2,48}$/i.test(code)
+    ? code
+    : undefined;
+};
+
 export const createReadHandler =
   <TScope extends StateScope>(scope: TScope) =>
   async (request: Request): Promise<Response> => {
+    let requestId: string | undefined;
+
     try {
       if (request.method !== "GET") return methodNotAllowedResponse("GET");
+
+      requestId = request.headers.get("x-request-id") ?? undefined;
+      const reqLogger = logger.withContext({
+        requestId,
+        scope,
+        method: request.method,
+        path: request.url,
+      });
 
       let clientData: StateScopeDataMap[TScope];
       let version: string;
@@ -44,6 +65,7 @@ export const createReadHandler =
           warning = getScopeWarning(
             new Error("DATABASE_URL is not configured."),
           );
+          reqLogger.warn(`Scope "${scope}" using fallback store (DATABASE_URL not configured).`);
         }
       } catch (error) {
         const fallback = buildFallbackScopeData(scope);
@@ -51,7 +73,7 @@ export const createReadHandler =
         version = fallback.version;
         degraded = true;
         warning = getScopeWarning(error);
-        console.warn(`Falling back to default ${scope} state.`, error);
+        reqLogger.warn(`Falling back to default ${scope} state.`, error);
       }
 
       const incomingEtag = normalizeEtag(request.headers.get("if-none-match"));
@@ -71,10 +93,17 @@ export const createReadHandler =
         { headers: { ETag: toQuotedEtag(version) } },
       );
     } catch (error) {
-      console.error(
-        `Failed to read ${scope} state during ${request.method} ${request.url}:`,
-        error,
-      );
+      logger
+        .withContext({
+          requestId,
+          scope,
+          method: request.method,
+          path: request.url,
+        })
+        .error(
+          `Failed to read ${scope} state during ${request.method} ${request.url}:`,
+          error,
+        );
       const fallback = buildFallbackScopeData(scope);
       return jsonResponse(
         {
@@ -91,8 +120,13 @@ export const createReadHandler =
 export const createMutateHandler =
   <TScope extends StateScope>(scope: TScope) =>
   async (request: Request): Promise<Response> => {
+    let requestId: string | undefined;
+    let currentUser: ReturnType<typeof requireProfileUser> = null;
+    let currentOp: string | undefined;
+
     try {
       if (request.method !== "POST") return methodNotAllowedResponse("POST");
+      requestId = request.headers.get("x-request-id") ?? undefined;
 
       const definition = getScopeDefinition(scope);
       if (!definition.mutate) {
@@ -102,13 +136,14 @@ export const createMutateHandler =
       let mutation: MutationRequest;
       try {
         mutation = await parseMutationRequest(request);
+        currentOp = mutation.op;
       } catch (error) {
         return badRequestResponse(
           error instanceof Error ? error.message : "Invalid mutation request.",
         );
       }
 
-      const currentUser = requireProfileUser(request);
+      currentUser = requireProfileUser(request);
       const anonymousAllowed =
         !currentUser &&
         Boolean(
@@ -118,9 +153,17 @@ export const createMutateHandler =
         return unauthorizedResponse("Profile session required.");
       }
 
+      const reqLogger = logger.withContext({
+        requestId,
+        scope,
+        userId: currentUser ?? undefined,
+        method: request.method,
+        path: request.url,
+      });
+
       const latest = await readScopeStoredData(scope, { bypassCache: true });
       if (mutation.baseVersion !== latest.version) {
-        console.warn(
+        reqLogger.warn(
           `[state] Version divergence on "${scope}" (op: ${mutation.op}): ` +
             `client sent ${mutation.baseVersion.slice(0, 8)}…, ` +
             `server has ${latest.version.slice(0, 8)}…. ` +
@@ -164,10 +207,21 @@ export const createMutateHandler =
         { headers: { ETag: toQuotedEtag(nextVersion) } },
       );
     } catch (error) {
-      console.error(
-        `Failed to mutate ${scope} state during ${request.method} ${request.url}:`,
+      const reqLogger = logger.withContext({
+        requestId,
+        scope,
+        userId: currentUser ?? undefined,
+        method: request.method,
+        path: request.url,
+        status: 500,
+      });
+      reqLogger.error(
+        `Failed to mutate ${scope} state${currentOp ? ` (op: ${currentOp})` : ""} during ${request.method} ${request.url}:`,
         error,
       );
-      return serverErrorResponse(error);
+      return serverErrorResponse(error, {
+        requestId,
+        code: extractSafeErrorCode(error),
+      });
     }
   };

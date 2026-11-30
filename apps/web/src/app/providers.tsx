@@ -21,7 +21,11 @@ import {
   setStoredSessionToken,
   type SessionState,
 } from "@/services/state";
-import { consoleError, getErrorMessage, readApiErrorMessage } from "@/utils";
+import {
+  consoleError,
+  getErrorMessage,
+  readApiError,
+} from "@/utils";
 import { usePins } from "@/hooks";
 import { TopFrameProvider } from "@/app/TopFramePanels";
 import {
@@ -232,6 +236,16 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({
         }
 
         if (!response.ok) {
+          if (response.status >= 500) {
+            consoleError(
+              "Session refresh failed:",
+              await readApiError(response, "Failed to load session.", {
+                method: "GET",
+                endpoint: "/api/session",
+              }),
+              { module: "UserProvider" },
+            );
+          }
           // Only an explicit auth failure proves the cookie is invalid.
           if (response.status === 401 || response.status === 403) {
             clearSessionState();
@@ -269,11 +283,10 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({
         });
 
         if (!response.ok) {
-          throw new Error(
-            await readApiErrorMessage(
-              response,
-              "Failed to log out profile.",
-            ),
+          throw await readApiError(
+            response,
+            "Failed to log out profile.",
+            { method: "DELETE", endpoint: "/api/session/profile" },
           );
         }
 
@@ -347,11 +360,10 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({
           }
 
           if (!response.ok) {
-            throw new Error(
-              await readApiErrorMessage(
-                response,
-                "Failed to update profile session.",
-              ),
+            throw await readApiError(
+              response,
+              "Failed to update profile session.",
+              { method: "POST", endpoint: "/api/session/profile" },
             );
           }
 
@@ -697,7 +709,10 @@ export const ProfilePinProvider: FC<{ children: ReactNode }> = ({
             if (userNeedsPin(profile)) setPinSettingsUser(profile);
           }
         } catch (err) {
-          consoleError("Profile selection failed:", err);
+          consoleError("Profile selection failed:", err, {
+            module: "ProfilePinProvider",
+            profile,
+          });
           setSelectionError(
             getErrorMessage(err, "Profile login is unavailable right now."),
           );

@@ -401,17 +401,27 @@ export class StateClientError extends Error {
 
   conflict?: ConflictResponse;
 
+  requestId?: string;
+
+  endpoint?: string;
+
+  method?: string;
+
   constructor(
     message: string,
     status: number,
     code: StateClientErrorCode,
     conflict?: ConflictResponse,
+    meta?: { requestId?: string; endpoint?: string; method?: string },
   ) {
     super(message);
     this.name = "StateClientError";
     this.status = status;
     this.code = code;
     this.conflict = conflict;
+    this.requestId = meta?.requestId;
+    this.endpoint = meta?.endpoint;
+    this.method = meta?.method;
   }
 }
 
@@ -1788,11 +1798,25 @@ export const readScope = async <TScope extends StateScope>(
     }
 
     if (!response.ok) {
-      throw new StateClientError(
-        "State request failed.",
+      const requestId = response.headers?.get?.("x-request-id") || undefined;
+      const err = new StateClientError(
+        `State request failed for "${scope}" (HTTP ${response.status}).`,
         response.status,
         "server",
+        undefined,
+        {
+          requestId,
+          endpoint: buildStateUrl(scope),
+          method: "GET",
+        },
       );
+      if (response.status >= 500) {
+        consoleError(`Failed to sync "${scope}" state from server:`, err, {
+          module: "stateSync",
+          scope,
+        });
+      }
+      throw err;
     }
 
     const parsed =
@@ -1920,6 +1944,22 @@ export const mutateScope = async <TScope extends StateScope>(
     }
 
     if (response.status >= 500) {
+      const requestId = response.headers?.get?.("x-request-id") || undefined;
+      consoleError(
+        `Server mutation error on "${scope}" (${options.op}) — queuing locally:`,
+        new StateClientError(
+          `State mutation failed for "${scope}" (HTTP ${response.status}).`,
+          response.status,
+          "server",
+          undefined,
+          {
+            requestId,
+            endpoint: buildStateUrl(scope, true),
+            method: "POST",
+          },
+        ),
+        { module: "stateSync", scope, op: options.op },
+      );
       return queueMutation(
         scope,
         options.op,
@@ -1930,10 +1970,17 @@ export const mutateScope = async <TScope extends StateScope>(
     }
 
     if (!response.ok) {
+      const requestId = response.headers?.get?.("x-request-id") || undefined;
       throw new StateClientError(
         "Mutation failed.",
         response.status,
         "invalid",
+        undefined,
+        {
+          requestId,
+          endpoint: buildStateUrl(scope, true),
+          method: "POST",
+        },
       );
     }
 

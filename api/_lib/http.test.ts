@@ -163,6 +163,24 @@ describe('http utilities', () => {
       assert.strictEqual(data.message, 'Secret error message');
       assert.ok(data.stack);
     });
+
+    it('includes requestId header and body correlation metadata when options provided in production', async () => {
+      process.env.NODE_ENV = 'production';
+      const error = new Error('postgres://admin:supersecret@db.internal/app');
+      const response = serverErrorResponse(error, {
+        requestId: 'req_test_123',
+        code: 'ECONNREFUSED',
+      });
+      assert.strictEqual(response.status, 500);
+      assert.strictEqual(response.headers.get('X-Request-Id'), 'req_test_123');
+      const data = await response.json();
+      assert.deepStrictEqual(data, {
+        error: 'Internal Server Error',
+        message: 'Internal server error.',
+        requestId: 'req_test_123',
+        code: 'ECONNREFUSED',
+      });
+    });
   });
 
   describe('normalizeEtag', () => {

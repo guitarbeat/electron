@@ -81,23 +81,40 @@ export const methodNotAllowedResponse = (
 export const badRequestResponse = (message: string): Response =>
   jsonResponse({ error: message }, { status: 400 });
 
+export interface ServerErrorOptions {
+  requestId?: string;
+  code?: string;
+  headers?: HeadersInit;
+}
+
 export const serverErrorResponse = (
   error: unknown = "Internal server error.",
+  options?: ServerErrorOptions,
 ): Response => {
   const message = error instanceof Error ? error.message : String(error);
   const stack = error instanceof Error ? error.stack : undefined;
+  const isDev = process.env.NODE_ENV === "development";
 
-  return jsonResponse(
-    {
-      error: "Internal Server Error",
-      message:
-        process.env.NODE_ENV === "development"
-          ? message
-          : "Internal server error.",
-      stack: process.env.NODE_ENV === "development" ? stack : undefined,
-    },
-    { status: 500 },
-  );
+  const body: Record<string, unknown> = {
+    error: "Internal Server Error",
+    message: isDev ? message : "Internal server error.",
+    stack: isDev ? stack : undefined,
+  };
+
+  if (options?.requestId) {
+    body.requestId = options.requestId;
+  }
+  if (options?.code) {
+    body.code = options.code;
+  }
+
+  return jsonResponse(body, {
+    status: 500,
+    headers: mergeHeaders(
+      options?.requestId ? { "X-Request-Id": options.requestId } : undefined,
+      options?.headers,
+    ),
+  });
 };
 
 export const normalizeEtag = (value: string | null): string =>

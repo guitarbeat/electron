@@ -2,7 +2,11 @@ import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { spacing } from "../theme/tokens.ts";
 import type { MainTab } from "../shared/types.ts";
-import { compareCreatedAtDesc, compareCreatedAtAsc } from "./core.ts";
+import {
+  compareCreatedAtDesc,
+  compareCreatedAtAsc,
+  normalizeImdbId,
+} from "./core.ts";
 
 /**
  * DOM, Preferences, Fonts and View Transitions Utilities
@@ -612,13 +616,7 @@ export interface StremioMediaObject {
   imdbId?: string;
 }
 
-const IMDB_ID = /^tt\d{5,}$/;
-
-/** A real IMDb title id (tt + digits). Catalog ids such as TVMaze's `tv-123` are not. */
-export function normalizeImdbId(value?: string | null): string | null {
-  const clean = value?.trim().toLowerCase() ?? "";
-  return IMDB_ID.test(clean) ? clean : null;
-}
+export { normalizeImdbId };
 
 const SERIES_TYPES = new Set(["series", "tv", "show", "tvshow", "tv show", "tv series", "tv-series", "tvseries", "episode"]);
 
