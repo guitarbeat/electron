@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import type { CSSProperties, ReactNode } from "react";
-import { lazyWithRetry } from "@/utils/core";
+import { lazyWithRetry } from "@/utils/lazyWithRetry";
 import { LibraryWorkspace } from "@/components/movies/MoviesView";
 import { WorkspaceFeatureSection } from "@/components/ui";
 import { LazyBoundary } from "./ErrorBoundaries";

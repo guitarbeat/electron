@@ -2,6 +2,7 @@ import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { spacing } from "../theme/tokens.ts";
 import type { MainTab } from "../shared/types.ts";
+import { compareCreatedAtDesc, compareCreatedAtAsc } from "./core.ts";
 
 /**
  * DOM, Preferences, Fonts and View Transitions Utilities
@@ -361,16 +362,7 @@ export function getWorkspaceCollectionState({
   return "empty";
 }
 
-export const compareCreatedAtDesc = (
-  left: { createdAt: string },
-  right: { createdAt: string },
-): number =>
-  new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime();
-
-export const compareCreatedAtAsc = (
-  left: { createdAt: string },
-  right: { createdAt: string },
-): number => compareCreatedAtDesc(right, left);
+export { compareCreatedAtDesc, compareCreatedAtAsc };
 
 export const compareStringsAlpha = (left: string, right: string): number =>
   left.localeCompare(right, undefined, { sensitivity: "base" });

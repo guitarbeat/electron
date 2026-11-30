@@ -10,7 +10,7 @@ import {
   isValidUrl,
   parseJsonContent,
   sanitizeInput,
-} from "../utils/index.ts";
+} from "../utils/core.ts";
 import type {
   MatchmakerGame,
   Message,

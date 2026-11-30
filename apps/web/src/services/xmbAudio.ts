@@ -101,6 +101,7 @@ function context(): AudioContext | null {
   const host = window as AudioWindow;
   if (!host._sharedAudioContext) {
     const Ctx = window.AudioContext;
+    if (!Ctx) return null;
     host._sharedAudioContext = new Ctx();
   }
   if (host._sharedAudioContext.state === "suspended") {

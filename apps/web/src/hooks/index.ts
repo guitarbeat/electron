@@ -5,6 +5,7 @@ import {
   getImageBlob,
 } from "@/utils/media";
 import { getCachedPosterUrlSync } from "@/services/posterCache";
+import { playXmbCue } from "@/services/xmbAudio";
 import {
   useRef,
   useMemo,
@@ -650,13 +651,16 @@ export function isScrollBlockedElement(target: EventTarget | null): boolean {
 }
 
 /**
- *
- * Audio effects are disabled for faster perceived performance.
- * All methods are stable no-ops that keep the API contract intact
- * so consumers don't need changes.
+ * UI interaction sound hook backed by the shared XMB audio engine.
+ * Cues only play when the persisted sound preference is enabled.
  */
 
-const noop = (..._args: unknown[]) => {};
+const playCursorCue = () => playXmbCue("cursor");
+const playConfirmCue = () => playXmbCue("confirm");
+const playCancelCue = () => playXmbCue("cancel");
+const playKeypadCue = (key?: number | string) =>
+  playXmbCue(key === "del" ? "cancel" : "cursor");
+
 export const useAudio = () => {
   const playTone = useCallback(
     (
@@ -672,12 +676,12 @@ export const useAudio = () => {
 
   return {
     playTone,
-    playClick: noop,
-    playPop: noop,
-    playSwitch: noop,
-    playSuccess: noop,
-    playError: noop,
-    playKeypad: noop,
+    playClick: playCursorCue,
+    playPop: playCancelCue,
+    playSwitch: playCursorCue,
+    playSuccess: playConfirmCue,
+    playError: playCancelCue,
+    playKeypad: playKeypadCue,
   };
 };
 

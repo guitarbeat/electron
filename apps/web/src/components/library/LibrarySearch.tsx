@@ -33,7 +33,7 @@ import {
   useNotchGripDrag,
   useNotchMagneticPhysics,
 } from "@/app/dynamicNotch";
-import { lazyWithRetry } from "@/utils/core";
+import { lazyWithRetry } from "@/utils/lazyWithRetry";
 import { Button, ProfileMenu } from "@/components/ui";
 import { concurrentMap } from "@/utils/core";
 import { PlusIcon } from "@/common/Icons";

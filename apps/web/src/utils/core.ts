@@ -1,4 +1,4 @@
-import React from "react";
+import type * as React from "react";
 import type { Movie, User } from "../shared/types.ts";
 
 // ============================================================================
@@ -61,6 +61,17 @@ export const executeAction = (
   action?.();
   onComplete?.();
 };
+
+export const compareCreatedAtDesc = (
+  left: { createdAt: string },
+  right: { createdAt: string },
+): number =>
+  new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime();
+
+export const compareCreatedAtAsc = (
+  left: { createdAt: string },
+  right: { createdAt: string },
+): number => compareCreatedAtDesc(right, left);
 
 /**
  * Sanitizes input string by removing control characters and trimming whitespace.
@@ -880,15 +891,3 @@ export async function importWithExponentialBackoff<
     }
   }
 }
-
-/**
- * Wraps React.lazy with automatic exponential backoff retry logic.
- */
-export const lazyWithRetry = <T extends React.ComponentType<unknown>>(
-  importFn: () => Promise<{ default: T }>,
-  options?: LazyWithRetryOptions,
-): React.LazyExoticComponent<T> =>
-  React.lazy(() => importWithExponentialBackoff(importFn, options));
-
-
-export default lazyWithRetry;
