@@ -391,10 +391,10 @@ export const MovieInlineBooklet: React.FC<MovieInlineBookletProps> = ({
                   <YoutubeButton
                     url={movie.youtubeUrl}
                     movieTitle={movie.title}
-                    variant="full"
+                    variant="logo"
                   />
                 ) : (
-                  <StremioButton movie={movie} variant="full" />
+                  <StremioButton movie={movie} variant="logo" />
                 )}
 
                 {onEdit && (

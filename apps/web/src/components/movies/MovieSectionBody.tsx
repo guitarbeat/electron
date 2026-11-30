@@ -17,6 +17,7 @@ import DriftWall from "@/components/ui/DriftWall";
 import { interleaveCollectionItems } from "@/components/ui/uiUtils";
 
 import React from "react";
+import { motion, useReducedMotion } from "motion/react";
 import type {
   Movie,
   User,
@@ -67,6 +68,15 @@ interface Props_MovieSectionBody {
   posterPlaceCards?: React.ReactNode[];
 }
 
+const CARD_ENTRANCE_INITIAL = { opacity: 0, y: 12, scale: 0.955 } as const;
+const CARD_ENTRANCE_ANIMATE = { opacity: 1, y: 0, scale: 1 } as const;
+const CARD_ENTRANCE_SPRING = {
+  type: "spring" as const,
+  stiffness: 420,
+  damping: 28,
+  mass: 0.68,
+};
+
 export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
   sections,
   isLoading,
@@ -86,6 +96,7 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
   actions,
 }) => {
   const { isTv } = useViewport();
+  const shouldReduceMotion = useReducedMotion();
   const soundsOn = React.useSyncExternalStore(
     subscribeXmbSounds,
     () => currentXmbSoundsEnabled(isTv),
@@ -95,8 +106,14 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
     try { return localStorage.getItem("movies-view") === "wall" ? "wall" : "grid"; }
     catch { return "grid"; }
   });
+  const [bookletClosedIds, setBookletClosedIds] = React.useState<Set<string>>(
+    () => new Set(),
+  );
   const changeView = (next: "grid" | "wall") => {
     setView(next);
+    if (next === "grid") {
+      setBookletClosedIds(new Set());
+    }
     try { localStorage.setItem("movies-view", next); } catch { /* Storage can be unavailable. */ }
   };
   const [showBadges, setShowBadgesState] = React.useState<boolean>(() => {
@@ -222,6 +239,12 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
   const closeMovieBooklet = React.useCallback((movieId: string) => {
     setClosingMovieIds((prev) => prev.filter((id) => id !== movieId));
     setOpenMovieIds((prev) => prev.filter((id) => id !== movieId));
+    setBookletClosedIds((prev) => {
+      if (prev.has(movieId)) return prev;
+      const next = new Set(prev);
+      next.add(movieId);
+      return next;
+    });
   }, []);
 
   const toggleMovieBooklet = React.useCallback(
@@ -629,6 +652,13 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
                   ]
                     .filter(Boolean)
                     .join(" ");
+                  const skipEntrance =
+                    Boolean(shouldReduceMotion) ||
+                    Boolean(cardMovie && bookletClosedIds.has(cardMovie.id));
+                  const entranceDelay =
+                    cardMovie && successMovieId === cardMovie.id
+                      ? 0
+                      : Math.min(index, isTv ? 10 : 14) * (isTv ? 0.016 : 0.018);
                   return (
                     <div
                       ref={registerGridElement(itemKey)}
@@ -636,9 +666,23 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
                       key={itemKey}
                       data-grid-item-key={itemKey}
                     >
-                      {cardMovie && isBookletOpen
-                        ? renderInlineBooklet(cardMovie)
-                        : card}
+                      {cardMovie && isBookletOpen ? (
+                        renderInlineBooklet(cardMovie)
+                      ) : (
+                        <motion.div
+                          key={`card-motion-${itemKey}`}
+                          className="movie-library-grid__card-motion"
+                          initial={skipEntrance ? false : CARD_ENTRANCE_INITIAL}
+                          animate={CARD_ENTRANCE_ANIMATE}
+                          transition={
+                            shouldReduceMotion
+                              ? { duration: 0 }
+                              : { ...CARD_ENTRANCE_SPRING, delay: entranceDelay }
+                          }
+                        >
+                          {card}
+                        </motion.div>
+                      )}
                     </div>
                   );
                 })}

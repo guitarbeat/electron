@@ -3593,6 +3593,68 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 .spin-wheel-actions {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.spin-wheel-action,
+.spin-result-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.35rem;
+  padding: 0.5rem 1.05rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-text-primary, #ffffff);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 160ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    opacity 160ms ease;
+}
+
+.spin-wheel-action:hover:not(:disabled),
+.spin-result-action:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.32);
+  transform: translateY(-1px);
+}
+
+.spin-wheel-action:active:not(:disabled),
+.spin-result-action:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+.spin-wheel-action:disabled,
+.spin-result-action:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.spin-wheel-action:focus-visible,
+.spin-result-action:focus-visible {
+  outline: 3px solid rgba(255, 255, 255, 0.9);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .spin-wheel-action,
+  .spin-result-action {
+    min-height: 2.75rem;
+    padding: 0.55rem 1.15rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3772,7 +3834,7 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 
 .frame-corner-profiles {
   height: 4.5rem;
-  transition: width 320ms var(--notch-spring, cubic-bezier(0.16, 1, 0.3, 1));
+  transition: width 220ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .account-pin-viewport {
@@ -3964,10 +4026,67 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 }
 .frame-movie-picker .spin-wheel-action,
 .frame-movie-picker .spin-result-action {
-  background: transparent;
-  border: 1px solid rgba(23, 23, 23, 0.3);
-  color: #171717;
+  background: rgba(255, 250, 236, 0.62);
+  border: 1px solid rgba(21, 20, 15, 0.24);
+  color: var(--notch-ink, #171717);
+  box-shadow:
+    0 2px 0 rgba(21, 20, 15, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+.frame-movie-picker .spin-wheel-action:hover:not(:disabled),
+.frame-movie-picker .spin-result-action:hover:not(:disabled) {
+  background: rgba(255, 250, 236, 0.92);
+  border-color: rgba(21, 20, 15, 0.4);
+  color: var(--notch-ink, #171717);
+  box-shadow:
+    0 3px 8px rgba(21, 20, 15, 0.14),
+    0 1px 0 rgba(21, 20, 15, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+.frame-movie-picker .spin-wheel-action:active:not(:disabled),
+.frame-movie-picker .spin-result-action:active:not(:disabled) {
+  box-shadow:
+    0 1px 0 rgba(21, 20, 15, 0.16),
+    inset 0 1px 2px rgba(21, 20, 15, 0.12);
+}
+.frame-movie-picker .spin-wheel-action:disabled,
+.frame-movie-picker .spin-result-action:disabled {
+  background: rgba(21, 20, 15, 0.05);
+  border-color: rgba(21, 20, 15, 0.14);
+  color: rgba(23, 23, 23, 0.42);
   box-shadow: none;
+  opacity: 0.85;
+}
+.frame-movie-picker .spin-wheel-action:focus-visible,
+.frame-movie-picker .spin-result-action:focus-visible {
+  outline: 3px solid #202c2c;
+  outline-offset: 2px;
+}
+.frame-movie-picker .spin-result-action--mark {
+  background: linear-gradient(180deg, #2a9a8a 0%, #1f7a6d 100%);
+  border-color: #165950;
+  color: #f7f3e8;
+  box-shadow:
+    0 2px 0 #124942,
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.frame-movie-picker .spin-result-action--mark:hover:not(:disabled) {
+  background: linear-gradient(180deg, #31ad9b 0%, #248a7b 100%);
+  border-color: #124942;
+  color: #ffffff;
+}
+.frame-movie-picker .spin-result-action--undo {
+  background: rgba(185, 28, 28, 0.1);
+  border-color: rgba(153, 27, 27, 0.3);
+  color: #881337;
+  box-shadow:
+    0 1px 0 rgba(153, 27, 27, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.frame-movie-picker .spin-result-action--undo:hover:not(:disabled) {
+  background: rgba(185, 28, 28, 0.16);
+  border-color: rgba(153, 27, 27, 0.46);
+  color: #7f1d1d;
 }
 .frame-movie-picker .spin-wheel-trigger:hover:not(:disabled) {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
@@ -4018,6 +4137,11 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 .movie-library-grid__item { min-width: 0; aspect-ratio: 2 / 3; }
 .movie-library-grid__item > *, .movie-library-grid .movie-item-card,
 .movie-library-grid .movie-item-poster-wrap { width: 100%; height: 100%; }
+.movie-library-grid__card-motion {
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 62%;
+}
 .movie-library-grid .movie-item-container { transform: none; }
 .movie-library-grid--modal-open { filter: blur(5px) brightness(0.68) saturate(0.78); }
 
@@ -4068,9 +4192,9 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 
 /* Settings menu: one compact sheet of segmented pills, small labels and no dividers. */
 .top-frame-panels .movie-wall-filters__panel.settings-menu {
-  --settings-ink: #171717;
-  --settings-muted: #4a463c;
-  --settings-line: rgba(23, 23, 23, 0.16);
+  --settings-ink: #14130e;
+  --settings-muted: #2e2b23;
+  --settings-line: rgba(21, 20, 15, 0.24);
   --settings-on: #202c2c;
   display: flex;
   flex-direction: column;
@@ -4084,19 +4208,20 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   align-items: center;
   gap: 0.6rem;
 }
-.top-frame-panels .settings-menu .settings-menu__title { margin: 0; font-size: 1.05rem; font-weight: 800; }
+.top-frame-panels .settings-menu .settings-menu__title { margin: 0; font-size: 1.05rem; font-weight: 850; color: var(--settings-ink); }
 .top-frame-panels .settings-menu .settings-menu__result {
   color: var(--settings-muted);
-  font-size: 0.75rem;
+  font-size: 0.76rem;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__clear {
   margin-left: auto;
-  padding: 0.15rem 0.25rem;
+  padding: 0.15rem 0.35rem;
   border: 0;
-  color: #6b4f12;
+  color: #5c4209;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 750;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -4107,8 +4232,10 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   height: 1.75rem;
   margin-left: auto;
   padding: 0;
-  border: 0;
+  border: 1px solid rgba(21, 20, 15, 0.16);
   border-radius: 999px;
+  background: rgba(255, 251, 242, 0.55);
+  color: var(--settings-ink);
 }
 .top-frame-panels .settings-menu .settings-menu__clear + .settings-menu__close { margin-left: 0; }
 .top-frame-panels .settings-menu .settings-menu__section { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; margin: 0; }
@@ -4194,18 +4321,19 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 }
 
 /* Tabbed Notch Navigation with Framer Motion spring pill */
-.settings-menu__tabs {
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__tabs {
   position: relative;
   isolation: isolate;
   display: flex;
   gap: 0.25rem;
-  padding: 0.2rem;
+  padding: 0.22rem;
   margin-bottom: 0.5rem;
-  background: rgba(21, 20, 15, 0.14);
-  border: 1px solid var(--settings-line, rgba(23, 23, 23, 0.15));
+  background: rgba(247, 242, 229, 0.84);
+  border: 1px solid rgba(21, 20, 15, 0.24);
   border-radius: 999px;
+  box-shadow: inset 0 1px 2px rgba(21, 20, 15, 0.08);
 }
-.settings-menu__tab-btn {
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__tab-btn {
   flex: 1;
   display: inline-flex;
   align-items: center;
@@ -4216,24 +4344,29 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
-  color: var(--settings-ink, #26231d);
-  opacity: 0.82;
+  color: var(--settings-ink, #14130e);
+  opacity: 0.92;
   font: inherit;
-  font-size: 0.74rem;
-  font-weight: 700;
+  font-size: 0.75rem;
+  font-weight: 750;
   white-space: nowrap;
   cursor: pointer;
   transition: color 180ms ease, opacity 180ms ease, background-color 180ms ease;
   position: relative;
 }
-.settings-menu__tab-btn:hover {
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__tab-btn:hover:not(:disabled) {
   opacity: 1;
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(21, 20, 15, 0.08);
+  color: var(--settings-ink, #14130e);
 }
-.settings-menu__tab-btn.is-active {
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__tab-btn.is-active,
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__tab-btn.is-active:hover:not(:disabled) {
   opacity: 1;
   background: transparent;
-  color: #f3ecd9;
+  color: #faf6eb;
+}
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__tab-btn.is-active svg {
+  color: #faf6eb;
 }
 .settings-menu__tab-pill {
   position: absolute;
@@ -4241,7 +4374,7 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   z-index: 0;
   border-radius: 999px;
   background: var(--settings-on, #202c2c);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.26);
   pointer-events: none;
 }
 .settings-menu__tab-content {
@@ -4262,8 +4395,8 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   width: 5px;
   height: 5px;
   border-radius: 999px;
-  background: #38bdf8;
-  box-shadow: 0 0 6px #38bdf8;
+  background: #0284c7;
+  box-shadow: 0 0 6px rgb(2 132 199 / 0.6);
 }
 .settings-menu__tab-btn.is-active .settings-menu__tab-pip {
   background: #facc15;
@@ -4279,10 +4412,10 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   z-index: 1100;
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 0.15rem 0.1rem 0.45rem;
+  padding: 0.25rem 0.1rem 0.55rem;
   pointer-events: auto;
 }
 .dyn-notch-quick-picks::-webkit-scrollbar {
@@ -4292,33 +4425,49 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  min-height: 2rem;
-  padding: 0.2rem 0.65rem;
+  gap: 0.3rem;
+  min-height: 2.05rem;
+  padding: 0.2rem 0.72rem;
   border-radius: 999px;
-  border: 1px solid rgba(21, 20, 15, 0.22);
-  background: rgba(255, 250, 236, 0.55);
+  border: 1px solid rgba(21, 20, 15, 0.26);
+  background: rgba(255, 251, 242, 0.92);
   color: var(--notch-ink, #15140f);
   font-size: 0.76rem;
-  font-weight: 700;
+  font-weight: 750;
   white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(21, 20, 15, 0.14);
   cursor: pointer;
-  transition: background-color 140ms ease, transform 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+.dyn-notch-quick-picks__chip.is-recent {
+  background: rgba(254, 246, 224, 0.94);
+  border-color: rgba(164, 123, 34, 0.36);
 }
 .dyn-notch-quick-picks__chip:hover {
-  background: rgba(255, 250, 236, 0.85);
+  background: #fffdf7;
+  border-color: rgba(21, 20, 15, 0.44);
+  transform: translateY(-1px);
 }
 .dyn-notch-quick-picks__chip.is-active {
   background: #202c2c;
   border-color: #202c2c;
-  color: #f3ecd9;
+  color: #faf6eb;
+  box-shadow: 0 2px 6px rgba(21, 20, 15, 0.22);
+}
+.dyn-notch-quick-picks__chip.is-active::after {
+  content: "";
+  width: 0.34rem;
+  height: 0.34rem;
+  border-radius: 999px;
+  background: #facc15;
+  box-shadow: 0 0 5px rgba(250, 204, 21, 0.75);
 }
 .dyn-notch-quick-picks__tag {
-  font-size: 0.64rem;
-  font-weight: 800;
+  font-size: 0.62rem;
+  font-weight: 850;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  opacity: 0.65;
+  letter-spacing: 0.05em;
+  opacity: 0.72;
 }
 
 /* Collapsible Genre Drawer */
@@ -4741,22 +4890,22 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   /* Shares the exact difference-blended color as the viewport border frame. */
   --notch-surface: var(--frame-color, #c8c8c8);
   --notch-frost-gradient: radial-gradient(
-    50% 50% at 50% 50%,
-    rgb(252 249 242 / 0.58) 0%,
-    rgb(246 243 235 / 0.42) 48%,
-    rgb(242 238 228 / 0.14) 78%,
-    rgb(242 238 228 / 0) 100%
+    65% 65% at 50% 50%,
+    rgb(251 248 240 / 0.88) 0%,
+    rgb(245 240 228 / 0.8) 58%,
+    rgb(239 233 219 / 0.62) 86%,
+    rgb(236 230 215 / 0.26) 100%
   );
   --notch-frost-mask: radial-gradient(
-    50% 50% at 50% 50%,
+    72% 72% at 50% 50%,
     #000 0%,
-    rgb(0 0 0 / 0.92) 45%,
-    rgb(0 0 0 / 0.4) 76%,
-    transparent 100%
+    #000 74%,
+    rgb(0 0 0 / 0.86) 90%,
+    rgb(0 0 0 / 0.35) 100%
   );
-  --notch-frost-blur: blur(18px) saturate(1.35) brightness(1.06);
+  --notch-frost-blur: blur(20px) saturate(1.25) brightness(1.03);
   --notch-ink: #0d0f14;
-  --notch-ink-soft: #282620;
+  --notch-ink-soft: #1f1d17;
   --notch-label-halo:
     0 1px 0 rgb(255 255 255 / 0.84),
     0 0 8px rgb(255 255 255 / 0.68),
@@ -4768,11 +4917,11 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   --notch-radius: 22px;
   --notch-radius-open: 28px;
   --notch-peek: 12px;
-  --notch-hint-h: 1.9rem;
-  /* Damped spring curve (~9% overshoot) for snappy, natural notch morphs. */
-  --notch-spring: linear(0, 0.065, 0.215, 0.405, 0.595, 0.76, 0.89, 0.985, 1.045, 1.078, 1.09, 1.086, 1.072, 1.054, 1.036, 1.021, 1.01, 1.003, 0.999, 0.997, 0.997, 0.998, 1);
-  --notch-open: 460ms var(--notch-spring);
-  --notch-close: 280ms cubic-bezier(0.32, 0.72, 0, 1);
+  --notch-hint-h: 1.95rem;
+  /* Critically damped expo-out curve for glitch-free open/close without corner overshoot. */
+  --notch-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --notch-open: 340ms cubic-bezier(0.16, 1, 0.3, 1);
+  --notch-close: 220ms cubic-bezier(0.32, 0.72, 0, 1);
   --dyn-panel-h: 0px;
   --dyn-profile-h: 0px;
   --dyn-pin-h: 0px;
@@ -5109,7 +5258,7 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
 }
 
 :root:has(.y2k-command-dock .y2k-library-search.is-expanded .dyn-notch-quick-picks) {
-  --dyn-search-picks-h: 2.85rem;
+  --dyn-search-picks-h: 3.05rem;
 }
 
 :root:has(.y2k-command-dock .y2k-add-form.is-expanded) .dyn-notch[data-notch="add"] {
@@ -5147,11 +5296,22 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
 :root:has(.frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost)) .dyn-notch[data-notch="profiles"],
 :root:has(.account-pin-viewport:not(:empty)) .dyn-notch[data-notch="profiles"] {
   --notch-radius: var(--notch-radius-open);
+  --notch-frost-gradient: radial-gradient(
+    75% 75% at 50% 50%,
+    rgb(252 249 242 / 0.94) 0%,
+    rgb(246 242 230 / 0.9) 68%,
+    rgb(240 235 221 / 0.82) 100%
+  );
+  --notch-frost-mask: radial-gradient(
+    80% 80% at 50% 50%,
+    #000 0%,
+    #000 84%,
+    rgb(0 0 0 / 0.9) 100%
+  );
   transition:
     width var(--notch-open),
     height var(--notch-open),
-    border-radius var(--notch-open),
-    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    border-radius var(--notch-open);
 }
 
 .y2k-command-dock .y2k-library-search,
@@ -5171,20 +5331,27 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
   top: 100%;
   left: 0.85rem;
   right: 0.85rem;
+  z-index: 1105;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.6rem;
   height: var(--notch-hint-h);
   margin: 0;
   padding-bottom: 0.3rem;
-  color: var(--notch-ink-soft);
-  font-size: 0.74rem;
-  font-weight: 650;
+  color: var(--notch-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
   white-space: nowrap;
   pointer-events: none;
-  animation: dynNotchIn 320ms cubic-bezier(0.2, 0.8, 0.2, 1) 140ms both;
+  animation: dynNotchIn 220ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
   --dyn-in-y: -6px;
+}
+
+.dyn-notch-hint__status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dyn-notch-hint strong {
@@ -5192,13 +5359,69 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
   font-weight: 850;
 }
 
+.dyn-notch-hint__actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  pointer-events: auto;
+}
+
+.dyn-notch-hint__action,
+.dyn-notch-hint__close,
 .dyn-notch-hint__keys {
-  padding: 0.05rem 0.4rem;
-  border-radius: 0.35rem;
-  background: rgb(21 20 15 / 0.1);
-  color: var(--notch-ink-soft);
-  font-size: 0.66rem;
-  font-weight: 750;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  height: 1.45rem;
+  padding: 0 0.48rem;
+  border-radius: 999px;
+  border: 1px solid rgb(21 20 15 / 0.26);
+  background: rgb(255 251 242 / 0.9);
+  color: var(--notch-ink);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 1px 2px rgb(21 20 15 / 0.12);
+}
+
+.dyn-notch-hint__action,
+.dyn-notch-hint__close {
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.dyn-notch-hint__action:hover,
+.dyn-notch-hint__close:hover {
+  background: #fffdf7;
+  border-color: rgb(21 20 15 / 0.48);
+}
+
+.dyn-notch-hint__action--add {
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-color: #202c2c;
+  background: #202c2c;
+  color: #faf6eb;
+}
+
+.dyn-notch-hint__action--add:hover {
+  background: #2d3e3e;
+  border-color: #2d3e3e;
+  color: #fffdf7;
+}
+
+.dyn-notch-hint__close kbd {
+  padding: 0.08rem 0.28rem;
+  border-radius: 0.28rem;
+  border: 1px solid rgb(21 20 15 / 0.2);
+  background: rgb(21 20 15 / 0.06);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1.1;
 }
 
 /* --- Top Frame Panels & Content Styling --- */
@@ -5250,12 +5473,12 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
 }
 
 .y2k-command-dock .top-frame-panel {
-  --dyn-in-y: -10px;
-  animation: dynNotchIn 340ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms both;
+  --dyn-in-y: -8px;
+  animation: dynNotchIn 240ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
 }
 
 .y2k-command-dock[data-panel-origin="filters"] .top-frame-panel {
-  --dyn-in-y: 12px;
+  --dyn-in-y: 8px;
 }
 
 .dyn-notch-ghost {
@@ -5263,7 +5486,7 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
   left: 0;
   top: 0;
   pointer-events: none;
-  animation: dynNotchOut 200ms ease-in forwards !important;
+  animation: dynNotchOut 200ms ease-out forwards !important;
 }
 
 .y2k-command-dock[data-panel-origin="filters"] .dyn-notch-ghost {
@@ -5291,7 +5514,7 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
 }
 
 .y2k-command-dock:is([data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panel {
-  --dyn-in-y: -12px;
+  --dyn-in-y: -8px;
 }
 
 .y2k-command-dock:is([data-panel-origin="picker"], [data-panel-origin="messages"]) .dyn-notch-ghost {
@@ -5302,13 +5525,13 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
 /* --- Panel Keyframe Animations --- */
 
 @keyframes dynNotchIn {
-  from { opacity: 0; filter: blur(10px); transform: translateY(var(--dyn-in-y, 8px)) scale(0.97); }
-  to { opacity: 1; filter: blur(0); transform: none; }
+  from { opacity: 0; transform: translateY(var(--dyn-in-y, 8px)) scale(0.985); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes dynNotchOut {
-  from { opacity: 1; filter: blur(0); }
-  to { opacity: 0; filter: blur(6px); }
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 @keyframes dynNotchFade {
@@ -5334,47 +5557,106 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
   color: var(--notch-ink);
 }
 
+.y2k-command-dock .top-frame-panels [role="listbox"] > div {
+  padding: 0.2rem 0.35rem 0.45rem;
+  gap: 0.25rem;
+}
+
+.y2k-command-dock .top-frame-panels [role="listbox"] [role="presentation"] {
+  margin-top: 0.35rem;
+  padding: 0.35rem 0.4rem 0.22rem;
+  border-bottom: 1px solid rgb(21 20 15 / 0.12);
+}
+
+.y2k-command-dock .top-frame-panels [role="listbox"] [role="presentation"]:first-child {
+  margin-top: 0;
+}
+
+.y2k-command-dock .top-frame-panels [role="listbox"] [role="presentation"] > span {
+  color: var(--notch-ink-soft);
+  font-size: 0.68rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+}
+
 .y2k-command-dock .top-frame-panels [role="listbox"] :is(.text-white, .text-slate-100, .text-slate-200) {
   color: var(--notch-ink);
+  font-weight: 750;
 }
 
 .y2k-command-dock .top-frame-panels [role="listbox"] :is(.text-slate-300, .text-slate-400, .text-slate-500, .text-indigo-200, .text-indigo-300\/90) {
   color: var(--notch-ink-soft);
+  font-weight: 600;
 }
 
 .y2k-command-dock .top-frame-panels [role="option"] {
-  border-color: transparent;
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.72rem;
+  border: 1px solid transparent;
+  background: transparent;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
 
 .y2k-command-dock .top-frame-panels [role="option"]:hover {
-  background: rgb(21 20 15 / 0.07);
+  background: rgb(255 251 242 / 0.72);
+  border-color: rgb(21 20 15 / 0.16);
 }
 
 .y2k-command-dock .top-frame-panels [role="option"][aria-selected="true"] {
-  background: rgb(21 20 15 / 0.12);
-  border-color: rgb(21 20 15 / 0.22);
+  background: rgb(255 252 244 / 0.94);
+  border-color: #202c2c;
+  box-shadow: 0 2px 8px rgb(21 20 15 / 0.12), inset 3px 0 0 #f5c451;
   color: var(--notch-ink);
+  transform: translateX(2px);
+}
+
+.y2k-command-dock .top-frame-panels [role="option"] > span:first-child {
+  border-radius: 0.42rem;
+  border: 1px solid rgb(21 20 15 / 0.18);
+  background: rgb(21 20 15 / 0.08);
+  box-shadow: 0 2px 5px rgb(21 20 15 / 0.14);
 }
 
 .y2k-command-dock .top-frame-panels [role="option"] > span:last-child.rounded-full {
-  border-color: rgb(21 20 15 / 0.3);
-  background: transparent;
-  color: var(--notch-ink-soft);
+  padding: 0.26rem 0.62rem;
+  border-color: rgb(21 20 15 / 0.28);
+  background: rgb(255 251 242 / 0.85);
+  color: var(--notch-ink);
+  font-weight: 800;
 }
 
 .y2k-command-dock .top-frame-panels [role="option"][aria-selected="true"] > span:last-child.rounded-full {
   border-color: #202c2c;
   background: #202c2c;
-  color: #f5ecd6;
+  color: #faf6eb;
 }
 
-.y2k-command-dock .top-frame-panels .workspace-search__skeleton-row {
-  background: rgb(21 20 15 / 0.07);
-  border-color: rgb(21 20 15 / 0.12);
+.y2k-command-dock .top-frame-panels [role="listbox"] [role="status"] {
+  padding: 0.85rem 0.75rem;
+  color: var(--notch-ink-soft);
+  font-weight: 650;
+}
+
+.y2k-command-dock .top-frame-panels .workspace-search__loading-stage {
+  padding: 0.45rem;
 }
 
 .y2k-command-dock .top-frame-panels .workspace-search__loading-stage > div:first-child {
-  border-color: rgb(21 20 15 / 0.15);
+  border-color: rgb(21 20 15 / 0.14);
+  color: var(--notch-ink-soft);
+}
+
+.y2k-command-dock .top-frame-panels .workspace-search__loading-stage .bg-indigo-400 {
+  background: #202c2c;
+}
+
+.y2k-command-dock .top-frame-panels .workspace-search__skeleton-row {
+  background: rgb(255 251 242 / 0.62);
+  border-color: rgb(21 20 15 / 0.12);
+}
+
+.y2k-command-dock .top-frame-panels .workspace-search__shimmer-block {
+  background: rgb(21 20 15 / 0.12);
 }
 
 /* Subbar / Recommend footer row inside Add notch */
@@ -5383,16 +5665,20 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
 }
 
 .y2k-command-dock .y2k-command-dock__subbar {
+  display: flex;
+  align-items: center;
   top: calc(var(--frame-top-edge) + var(--frame-corner-height) + var(--notch-hint-h));
   right: var(--frame-right-edge, var(--frame-border-width));
   width: var(--frame-create-width);
   max-width: none;
   height: var(--dyn-sub-h);
   margin: 0;
-  padding: 0 0.75rem 0.4rem;
+  padding: 0.25rem 0.75rem 0.45rem;
   justify-content: flex-end;
+  gap: 0.5rem;
+  border-top: 1px solid rgb(21 20 15 / 0.12);
   background: transparent;
-  animation: dynNotchIn 300ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms both;
+  animation: dynNotchIn 240ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
   --dyn-in-y: -6px;
   transition: top var(--notch-open);
 }
@@ -5402,17 +5688,40 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
 }
 
 .y2k-command-dock .y2k-command-dock__subbar :is(.curved-library-search__secondary-actions, .curved-library-search__selection) {
-  border-color: rgb(21 20 15 / 0.22);
-  background: transparent;
-  box-shadow: none;
+  min-width: 0;
+  border-radius: 999px;
+  border-color: rgb(21 20 15 / 0.24);
+  background: rgb(255 251 242 / 0.88);
+  box-shadow: 0 1px 2px rgb(21 20 15 / 0.12);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   color: var(--notch-ink);
 }
 
+.y2k-command-dock .y2k-command-dock__subbar .curved-library-search__selection > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .y2k-command-dock .y2k-command-dock__subbar :is(button, strong) {
   color: var(--notch-ink);
   white-space: nowrap;
+}
+
+.y2k-command-dock > .workspace-search__error {
+  position: fixed;
+  top: calc(var(--frame-top-edge) + var(--frame-corner-height) + var(--notch-hint-h) + var(--dyn-sub-h, 0px) + 0.4rem);
+  right: var(--frame-right-edge, var(--frame-border-width));
+  left: auto;
+  width: min(var(--frame-create-width), calc(100vw - 2 * var(--frame-right-edge, var(--frame-border-width))));
+  margin-top: 0;
+  pointer-events: auto;
+  color: #7a1616;
+  background: rgb(254 242 242 / 0.96);
+  border-color: rgb(185 28 28 / 0.35);
+  box-shadow: 0 8px 24px rgb(21 20 15 / 0.18);
 }
 
 /* --- Profiles Menu inside Account Notch --- */
@@ -5662,10 +5971,12 @@ body:has(.account-pin-viewport:not(:empty)) .dyn-notch-scrim {
   transition: filter 320ms ease;
 }
 
+body:has(.y2k-command-dock .y2k-library-search.is-expanded) .movies-wall-container :is(.movie-library-grid, .drift-wall),
+body:has(.y2k-command-dock .y2k-add-form.is-expanded) .movies-wall-container :is(.movie-library-grid, .drift-wall),
 body:has(.y2k-command-dock .top-frame-panels[data-expanded="true"]) .movies-wall-container :is(.movie-library-grid, .drift-wall),
 body:has(.frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost)) .movies-wall-container :is(.movie-library-grid, .drift-wall),
 body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-library-grid, .drift-wall) {
-  filter: brightness(0.5) saturate(0.8) blur(3px);
+  filter: brightness(0.45) saturate(0.75) blur(4px);
 }
 
 /* --- Peek Physics, Drag, & Magnetic Hover --- */
@@ -5693,12 +6004,12 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
   :root:has(.y2k-add-form:not(.is-expanded):has(:focus-visible)) .dyn-notch[data-notch="add"],
   :root:has(.y2k-command-dock:not(:has(.top-frame-panels[data-expanded="true"])) .y2k-command-dock__activities:not(.is-expanded):has(:focus-visible)) .dyn-notch[data-notch="activities"],
   :root:has(.y2k-command-dock:not(:has(.top-frame-panels[data-expanded="true"])) .y2k-command-dock__filters:has(:focus-visible)) .dyn-notch[data-notch="settings"],
-  :root:has(.frame-corner-profiles:not(:has(.profile-settings-menu)):has(:focus-visible)) .dyn-notch[data-notch="profiles"] {
+  :root:not(:has(.account-pin-viewport:not(:empty))):has(.frame-corner-profiles:not(:has(.profile-settings-menu:not(.dyn-notch-ghost))):has(:focus-visible)) .dyn-notch[data-notch="profiles"] {
     --dyn-peek: var(--notch-peek);
   }
   :root :is(.y2k-library-search, .y2k-add-form, .y2k-command-dock__activities):not(.is-expanded):has(:focus-visible) .dyn-notch .dyn-notch__grip,
   :root .y2k-command-dock:not(:has(.top-frame-panels[data-expanded="true"])) :is(.y2k-command-dock__filters, .y2k-command-dock__activities):has(:focus-visible) .dyn-notch .dyn-notch__grip,
-  :root .frame-corner-profiles:not(:has(.profile-settings-menu)):has(:focus-visible) .dyn-notch .dyn-notch__grip {
+  :root:not(:has(.account-pin-viewport:not(:empty))) .frame-corner-profiles:not(:has(.profile-settings-menu:not(.dyn-notch-ghost))):has(:focus-visible) .dyn-notch .dyn-notch__grip {
     opacity: 1;
     transform: none;
   }
@@ -5709,12 +6020,12 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
   :root:not(.is-tv-runtime, .is-silk-browser):has(.y2k-add-form:not(.is-expanded):hover) .dyn-notch[data-notch="add"],
   :root:not(.is-tv-runtime, .is-silk-browser):has(.y2k-command-dock:not(:has(.top-frame-panels[data-expanded="true"])) .y2k-command-dock__activities:not(.is-expanded):hover) .dyn-notch[data-notch="activities"],
   :root:not(.is-tv-runtime, .is-silk-browser):has(.y2k-command-dock:not(:has(.top-frame-panels[data-expanded="true"])) .y2k-command-dock__filters:hover) .dyn-notch[data-notch="settings"],
-  :root:not(.is-tv-runtime, .is-silk-browser):has(.frame-corner-profiles:not(:has(.profile-settings-menu)):hover) .dyn-notch[data-notch="profiles"] {
+  :root:not(.is-tv-runtime, .is-silk-browser):not(:has(.account-pin-viewport:not(:empty))):has(.frame-corner-profiles:not(:has(.profile-settings-menu:not(.dyn-notch-ghost))):hover) .dyn-notch[data-notch="profiles"] {
     --dyn-peek: var(--notch-peek);
   }
   :root:not(.is-tv-runtime, .is-silk-browser) :is(.y2k-library-search, .y2k-add-form, .y2k-command-dock__activities):not(.is-expanded):hover .dyn-notch .dyn-notch__grip,
   :root:not(.is-tv-runtime, .is-silk-browser) .y2k-command-dock:not(:has(.top-frame-panels[data-expanded="true"])) :is(.y2k-command-dock__filters, .y2k-command-dock__activities):hover .dyn-notch .dyn-notch__grip,
-  :root:not(.is-tv-runtime, .is-silk-browser) .frame-corner-profiles:not(:has(.profile-settings-menu)):hover .dyn-notch .dyn-notch__grip {
+  :root:not(.is-tv-runtime, .is-silk-browser):not(:has(.account-pin-viewport:not(:empty))) .frame-corner-profiles:not(:has(.profile-settings-menu:not(.dyn-notch-ghost))):hover .dyn-notch .dyn-notch__grip {
     opacity: 1;
     transform: none;
   }
@@ -5779,10 +6090,12 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
   transition: opacity 300ms ease;
 }
 
+:is(.is-tv-runtime, .is-silk-browser) body:has(.y2k-command-dock .y2k-library-search.is-expanded) .movies-wall-container :is(.movie-library-grid, .drift-wall),
+:is(.is-tv-runtime, .is-silk-browser) body:has(.y2k-command-dock .y2k-add-form.is-expanded) .movies-wall-container :is(.movie-library-grid, .drift-wall),
 :is(.is-tv-runtime, .is-silk-browser) body:has(.y2k-command-dock .top-frame-panels[data-expanded="true"]) .movies-wall-container :is(.movie-library-grid, .drift-wall),
 :is(.is-tv-runtime, .is-silk-browser) body:has(.frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost)) .movies-wall-container :is(.movie-library-grid, .drift-wall) {
   filter: none;
-  opacity: 0.45;
+  opacity: 0.42;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -5863,7 +6176,8 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
   :root:has(.y2k-command-dock .top-frame-panels[data-expanded="true"]) .chat-fab-anchor {
     display: none;
   }
-  .dyn-notch-hint__keys {
+  .dyn-notch-hint__keys,
+  .dyn-notch-hint__close kbd {
     display: none;
   }
   :root:has(.y2k-command-dock__subbar) {
@@ -6212,21 +6526,21 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
    ========================================================================== */
 
 :root {
-  --book-lift: var(--notch-open, 440ms cubic-bezier(0.16, 1, 0.3, 1));
+  --book-lift: 340ms cubic-bezier(0.16, 1, 0.3, 1);
   /* The sheet sits in a screen corner and the notch clips it, so the cover swings away into the
      screen on its spine (a cover lifted toward you would be clipped) and is edge-on as it leaves. */
-  --book-swing-ms: 360ms;
+  --book-swing-ms: 340ms;
   --book-swing-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --book-depth: 1000px;
-  --book-swing-delay: 45ms;
-  --book-close-ms: 180ms;
+  --book-swing-delay: 40ms;
+  --book-close-ms: 220ms;
 }
 
-/* ---- The notch grows out of its corner on the snappy spring curve ---- */
+/* ---- The notch grows out of its corner on a clean expo-out curve ---- */
 :root:has(.y2k-command-dock[data-panel-origin="filters"] .top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="settings"],
 :root:has(.y2k-command-dock:is([data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="activities"],
 :root:has(.frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost)) .dyn-notch[data-notch="profiles"] {
-  transition: width var(--book-lift), height var(--book-lift), border-radius var(--book-lift), transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: width var(--book-lift), height var(--book-lift), border-radius var(--book-lift);
 }
 .y2k-command-dock:is([data-panel-origin="filters"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"] {
   transition: height var(--book-lift), width var(--book-lift);
@@ -6307,11 +6621,11 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
   }
   /* The spread slides a little away from the spine as the cover turns, like the book does. */
   .y2k-command-dock .top-frame-panel:is([data-frame-panel="filters"], [data-frame-panel="picker"], [data-frame-panel="messages"]):not(.dyn-notch-ghost) {
-    animation: bookSpread 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: bookSpread 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost) {
-    --book-spread-x: 10px;
-    animation: bookSpread 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    --book-spread-x: 0px;
+    animation: bookSpread 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   /* Pages: each block of the sheet arrives just after the cover passes it. */
   .y2k-command-dock .top-frame-panel:not(.dyn-notch-ghost) .movie-wall-filters__panel.settings-menu > * {
@@ -7311,11 +7625,6 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
   --frame-create-grow: 0px;
   --frame-filter-grow: 0px;
   --frame-account-grow: 0px;
-  transition:
-    --frame-search-grow 450ms cubic-bezier(0.32, 0.72, 0, 1),
-    --frame-create-grow 450ms cubic-bezier(0.32, 0.72, 0, 1),
-    --frame-filter-grow 450ms cubic-bezier(0.32, 0.72, 0, 1),
-    --frame-account-grow 450ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 :root {

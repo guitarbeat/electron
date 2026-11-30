@@ -234,5 +234,49 @@ describe("independent command dock controls", () => {
     fireEvent.click(genreChip);
     expect(screen.getByLabelText("Library query")).toBeEmptyDOMElement();
   });
+
+  it("bridges a zero-match Search query into the Add submenu and supports explicit Close buttons", async () => {
+    function SearchWithCountDock() {
+      const [query, setQuery] = useState("");
+      return (
+        <TopFrameProvider>
+          <output aria-label="Library query">{query}</output>
+          <LibrarySearch
+            searchQuery={query}
+            searchResultCount={query ? 0 : 3}
+            libraryCount={3}
+            onSearchQueryChange={setQuery}
+            onOpenMovie={fixtures.openMovie}
+          />
+        </TopFrameProvider>
+      );
+    }
+
+    render(<SearchWithCountDock />);
+    fireEvent.click(searchTrigger());
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "Past Lives" } });
+
+    const addBridge = screen.getByRole("button", { name: /\+ Add/i });
+    expect(addBridge).toHaveTextContent("Past Lives");
+    fireEvent.click(addBridge);
+
+    expect(screen.getByLabelText("Library query")).toBeEmptyDOMElement();
+    const addInput = screen.getByRole("combobox");
+    await waitFor(() => expect(addInput).toHaveFocus());
+    expect(addInput).toHaveValue("Past Lives");
+
+    fireEvent.click(screen.getByRole("button", { name: "Close add movie menu" }));
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it("closes the expanded Search submenu via the interactive Close button", async () => {
+    render(<Dock />);
+    fireEvent.click(searchTrigger());
+    expect(screen.getByRole("searchbox")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close watchlist search" }));
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(searchTrigger()).toHaveFocus();
+  });
 });
 

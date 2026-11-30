@@ -1,7 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { motion, useReducedMotion } from "motion/react";
 import { leaveNotchGhost } from "./dynamicNotch";
 
 const TopFrameContext = createContext<{
@@ -56,7 +55,6 @@ export function TopFrameViewport() {
 
 export function TopFramePanel({ name, children }: { name: string; children: ReactNode }) {
   const { target } = useTopFrame();
-  const shouldReduceMotion = useReducedMotion();
   const panelRef = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     // Refs attach before layout effects, so this is the panel node portaled into `target`.
@@ -64,33 +62,15 @@ export function TopFramePanel({ name, children }: { name: string; children: Reac
     const host = target?.parentElement ?? null;
     return () => leaveNotchGhost(node, host);
   }, [target]);
-  const isBottomOrigin = name === "filters";
-  const isTvRuntime =
-    typeof document !== "undefined" &&
-    document.documentElement.classList.contains("is-tv-runtime");
-  const enterOffset = isBottomOrigin ? (isTvRuntime ? 8 : 12) : (isTvRuntime ? -8 : -10);
   const panelNode = (
-    <motion.div
+    <div
       key={`frame-panel-${name}`}
       ref={panelRef}
       className="top-frame-panel"
       data-frame-panel={name}
-      initial={
-        shouldReduceMotion
-          ? { opacity: 0 }
-          : { opacity: 0, y: enterOffset, scale: isTvRuntime ? 0.985 : 0.975 }
-      }
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={
-        shouldReduceMotion
-          ? { duration: 0.14 }
-          : isTvRuntime
-            ? { type: "spring", stiffness: 450, damping: 35, mass: 0.65 }
-            : { type: "spring", stiffness: 420, damping: 32, mass: 0.65 }
-      }
     >
       {children}
-    </motion.div>
+    </div>
   );
   return target ? createPortal(panelNode, target) : <>{children}</>;
 }

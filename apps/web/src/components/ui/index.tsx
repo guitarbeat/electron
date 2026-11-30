@@ -2783,7 +2783,7 @@ export const CardActionButton: React.FC<CardActionButtonProps> = ({
 
 interface StremioButtonProps {
   movie: string | StremioMediaObject;
-  variant?: "pill" | "icon" | "full";
+  variant?: "pill" | "icon" | "full" | "logo";
   className?: string;
 }
 
@@ -2794,11 +2794,21 @@ export const StremioIcon: React.FC<{ className?: string }> = ({
     viewBox="0 0 24 24"
     width="18"
     height="18"
-    fill="currentColor"
     className={`stremio-icon ${className}`.trim()}
     aria-hidden="true"
   >
-    <path d="M 4 3 Q 4 2 5.5 3 L 20 11.2 Q 21.5 12 20 12.8 L 5.5 21 Q 4 22 4 21 Z" />
+    {/* Geometric Stremio diamond emblem with nested play triangle */}
+    <path
+      d="M12 1.8c.52 0 1.02.2 1.4.58l8.22 8.22a1.98 1.98 0 0 1 0 2.8l-8.22 8.22a1.98 1.98 0 0 1-2.8 0L2.38 13.4a1.98 1.98 0 0 1 0-2.8l8.22-8.22c.38-.38.88-.58 1.4-.58Z"
+      fill="currentColor"
+      fillOpacity="0.24"
+      stroke="currentColor"
+      strokeWidth="1.7"
+    />
+    <path
+      d="M9.6 8.05c0-.58.63-.94 1.13-.65l6.15 3.95c.45.29.45.95 0 1.24l-6.15 3.95c-.5.29-1.13-.07-1.13-.65V8.05Z"
+      fill="currentColor"
+    />
   </svg>
 );
 
@@ -2815,7 +2825,7 @@ export const StremioButton: React.FC<StremioButtonProps> = ({
   const lookupType = typeof movie === "string" ? "movie" : toStremioType(movie.mediaType || movie.type, movie.category);
   const [resolvedImdbId, setResolvedImdbId] = useState<string | null>(null);
   useEffect(() => {
-    if (variant !== "full" || known || !lookupTitle) return;
+    if ((variant !== "full" && variant !== "logo") || known || !lookupTitle) return;
     let cancelled = false;
     fetchOmdbMetadataCached(lookupTitle, lookupType)
       .then((metadata) => {
@@ -2836,12 +2846,14 @@ export const StremioButton: React.FC<StremioButtonProps> = ({
 
   const movieTitle = typeof movie === "string" ? movie : movie.title;
 
-  if (variant === "icon") {
+  if (variant === "icon" || variant === "logo") {
+    const variantClass =
+      variant === "logo" ? "stremio-btn-logo" : "stremio-btn-icon";
     return (
       <a
         href={urls.appUrl}
         onClick={handleClick}
-        className={`stremio-btn stremio-btn-icon ${className}`.trim()}
+        className={`stremio-btn ${variantClass} ${className}`.trim()}
         title={`${action} "${movieTitle}" in Stremio`}
         aria-label={`${action} "${movieTitle}" in Stremio`}
         tabIndex={0}
@@ -2864,7 +2876,9 @@ export const StremioButton: React.FC<StremioButtonProps> = ({
       tabIndex={0}
     >
       <StremioIcon />
-      <span>{variant === "full" ? "Watch on Stremio" : "Stremio"}</span>
+      <span className="stremio-btn__label">
+        {variant === "full" ? "Watch on Stremio" : "Stremio"}
+      </span>
     </a>
   );
 };
@@ -2887,21 +2901,23 @@ export const YoutubeIcon: React.FC<{ className?: string }> = ({
 export const YoutubeButton: React.FC<{
   url: string;
   movieTitle: string;
-  variant?: "pill" | "icon" | "full";
+  variant?: "pill" | "icon" | "full" | "logo";
   className?: string;
 }> = ({ url, movieTitle, variant = "pill", className = "" }) => {
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.stopPropagation();
   };
 
-  if (variant === "icon") {
+  if (variant === "icon" || variant === "logo") {
+    const variantClass =
+      variant === "logo" ? "stremio-btn-logo" : "stremio-btn-icon";
     return (
       <a
         href={url}
         onClick={handleClick}
         target="_blank"
         rel="noopener noreferrer"
-        className={`stremio-btn stremio-btn-icon ${className}`.trim()}
+        className={`stremio-btn ${variantClass} ${className}`.trim()}
         style={{ background: "#FF0000" }}
         title={`Open "${movieTitle}" on YouTube`}
         aria-label={`Open "${movieTitle}" on YouTube`}
@@ -2927,7 +2943,9 @@ export const YoutubeButton: React.FC<{
       tabIndex={0}
     >
       <YoutubeIcon />
-      <span>{variant === "full" ? "Watch on YouTube" : "YouTube"}</span>
+      <span className="stremio-btn__label">
+        {variant === "full" ? "Watch on YouTube" : "YouTube"}
+      </span>
     </a>
   );
 };
