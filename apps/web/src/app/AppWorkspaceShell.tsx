@@ -11,7 +11,6 @@ import {
   WorkspaceTabFallback,
   ProfileMenu,
 } from "../components/ui";
-import { SoundToggleButton } from "../components/ui/SoundToggleButton";
 import { BentoSlotContext } from "./providerContexts";
 import type { RegisteredBentoSlotConfig } from "./providerContexts";
 import { isLibraryWorkspaceTab } from "../utils/browser.ts";
@@ -169,9 +168,6 @@ const AppWorkspaceShell: React.FC<AppWorkspaceShellProps> = ({
 
         {/* Search portal for workspace components */}
         <div ref={setSearchPortalEl} style={{ display: "none" }} />
-
-        {/* Persistent UI interaction sound toggle */}
-        <SoundToggleButton />
 
         {/* Floating Quick Controls (Profile Logins & Build Info) */}
         {!isLibraryWorkspaceTab(activeTab) ? <div
