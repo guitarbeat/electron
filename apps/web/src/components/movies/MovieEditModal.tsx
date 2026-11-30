@@ -4,7 +4,7 @@ import { Modal, Input, Button } from "@/components/ui";
 import { colors, spacing, typography, radius, shadows } from "@/theme/tokens";
 import { MAX_MOVIE_TITLE_LENGTH, sanitizeInput } from "@/utils";
 import { fetchWikipediaPosterOrSummary } from "@/services/metadata";
-import { isTvSeriesItem } from "./movieWallFilterUtils";
+import { isTvSeriesItem } from "./movieWallUtils";
 import { FilmIcon, TvIcon, Spinner, CheckIcon, SparklesIcon } from "@/common/Icons";
 
 interface MovieEditModalProps {

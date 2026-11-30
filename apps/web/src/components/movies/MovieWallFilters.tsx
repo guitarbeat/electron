@@ -1,4 +1,5 @@
 import React from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { TopFramePanel, useTopFrame } from "@/app/TopFramePanels";
 import { useExclusiveNotch } from "@/app/dynamicNotch";
 import {
@@ -20,9 +21,9 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { WatchStatusArtwork } from "./WatchStatusArtwork";
-import { SlidingSegments } from "./SettingsControls";
-import { getGenreLook } from "./settingsFun";
+import { WatchStatusArtwork } from "./shared";
+import { SlidingSegments } from "./shared";
+import { getGenreLook } from "./movieWallUtils";
 import type { Movie, User } from "@/shared/types";
 import {
   cycleProgressFilter,
@@ -36,7 +37,7 @@ import {
   type MovieSortOrder,
   type MovieStatusPreset,
   type MovieWallFilterState,
-} from "./movieWallFilterUtils";
+} from "./movieWallUtils";
 
 interface MovieWallFiltersProps {
   movies: Movie[];
@@ -149,6 +150,9 @@ const SORT_OPTIONS: Array<{
   },
 ];
 
+const SETTINGS_TAB_ORDER = ["filters", "genres", "settings"] as const;
+type SettingsTabId = (typeof SETTINGS_TAB_ORDER)[number];
+
 export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
   movies,
   filters,
@@ -183,8 +187,65 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
   const isElectraFiltered =
     filters.Electra !== "all" || filters.addedBy === "Electra";
 
-  const [activeTab, setActiveTab] = React.useState<"filters" | "genres" | "settings">("filters");
+  const shouldReduceMotion = useReducedMotion();
+  const [activeTab, setActiveTab] = React.useState<SettingsTabId>("filters");
+  const [tabDirection, setTabDirection] = React.useState<1 | -1>(1);
   const [isGenresExpanded, setIsGenresExpanded] = React.useState(false);
+  const tabRefs = React.useRef<Record<SettingsTabId, HTMLButtonElement | null>>({
+    filters: null,
+    genres: null,
+    settings: null,
+  });
+
+  const selectTab = React.useCallback(
+    (nextTab: SettingsTabId) => {
+      if (nextTab === activeTab) return;
+      const prevIdx = SETTINGS_TAB_ORDER.indexOf(activeTab);
+      const nextIdx = SETTINGS_TAB_ORDER.indexOf(nextTab);
+      setTabDirection(nextIdx >= prevIdx ? 1 : -1);
+      setActiveTab(nextTab);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("dynamic-notch:tab-change", {
+            detail: { notch: "settings", tab: nextTab, direction: nextIdx >= prevIdx ? 1 : -1 },
+          }),
+        );
+      }
+    },
+    [activeTab],
+  );
+
+  const handleTabListKeyDown = React.useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      const currentIdx = SETTINGS_TAB_ORDER.indexOf(activeTab);
+      let nextIdx = currentIdx;
+      if (event.key === "ArrowRight") nextIdx = (currentIdx + 1) % SETTINGS_TAB_ORDER.length;
+      else if (event.key === "ArrowLeft") nextIdx = (currentIdx - 1 + SETTINGS_TAB_ORDER.length) % SETTINGS_TAB_ORDER.length;
+      else if (event.key === "Home") nextIdx = 0;
+      else if (event.key === "End") nextIdx = SETTINGS_TAB_ORDER.length - 1;
+      const nextTab = SETTINGS_TAB_ORDER[nextIdx];
+      event.preventDefault();
+      event.stopPropagation();
+      selectTab(nextTab);
+      tabRefs.current[nextTab]?.focus();
+    },
+    [activeTab, selectTab],
+  );
+
+  const isTvRuntime =
+    typeof document !== "undefined" &&
+    document.documentElement.classList.contains("is-tv-runtime");
+  const tabPillTransition = shouldReduceMotion
+    ? { duration: 0 }
+    : isTvRuntime
+      ? { type: "spring" as const, stiffness: 460, damping: 36, mass: 0.65 }
+      : { type: "spring" as const, stiffness: 420, damping: 32, mass: 0.7 };
+  const tabPanelTransition = shouldReduceMotion
+    ? { duration: 0.12 }
+    : isTvRuntime
+      ? { type: "spring" as const, stiffness: 460, damping: 36, mass: 0.6 }
+      : { type: "spring" as const, stiffness: 400, damping: 32, mass: 0.65 };
 
   const hasFiltersActive = Boolean(
     activeWatchStatus ||
@@ -524,54 +585,80 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
           <div
             className="settings-menu__tabs"
             role="tablist"
+            tabIndex={-1}
             aria-label="Settings and filter sections"
+            onKeyDown={handleTabListKeyDown}
           >
-            <button
-              type="button"
-              role="tab"
-              id="tab-filters"
-              aria-selected={activeTab === "filters"}
-              aria-controls="panel-filters"
-              className={`settings-menu__tab-btn${activeTab === "filters" ? " is-active" : ""}`}
-              onClick={() => setActiveTab("filters")}
-            >
-              <SlidersHorizontal size={12} aria-hidden="true" />
-              <span>Filters</span>
-              {hasFiltersActive ? <span className="settings-menu__tab-pip" aria-hidden="true" /> : null}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="tab-genres"
-              aria-selected={activeTab === "genres"}
-              aria-controls="panel-genres"
-              className={`settings-menu__tab-btn${activeTab === "genres" ? " is-active" : ""}`}
-              onClick={() => setActiveTab("genres")}
-            >
-              <Tag size={12} aria-hidden="true" />
-              <span>Genres &amp; Sort</span>
-              {hasGenresActive ? <span className="settings-menu__tab-pip" aria-hidden="true" /> : null}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="tab-settings"
-              aria-selected={activeTab === "settings"}
-              aria-controls="panel-settings"
-              className={`settings-menu__tab-btn${activeTab === "settings" ? " is-active" : ""}`}
-              onClick={() => setActiveTab("settings")}
-            >
-              <Settings size={12} aria-hidden="true" />
-              <span>Preferences</span>
-            </button>
+            {(
+              [
+                {
+                  id: "filters" as const,
+                  label: "Filters",
+                  icon: SlidersHorizontal,
+                  hasPip: hasFiltersActive,
+                },
+                {
+                  id: "genres" as const,
+                  label: "Genres & Sort",
+                  icon: Tag,
+                  hasPip: hasGenresActive,
+                },
+                {
+                  id: "settings" as const,
+                  label: "Preferences",
+                  icon: Settings,
+                  hasPip: false,
+                },
+              ]
+            ).map(({ id, label, icon: TabIcon, hasPip }) => {
+              const selected = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  ref={(node) => {
+                    tabRefs.current[id] = node;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`tab-${id}`}
+                  aria-selected={selected}
+                  aria-controls={`panel-${id}`}
+                  className={`settings-menu__tab-btn${selected ? " is-active" : ""}`}
+                  onClick={() => selectTab(id)}
+                >
+                  {selected ? (
+                    <motion.span
+                      layoutId="settings-notch-active-tab"
+                      className="settings-menu__tab-pill"
+                      aria-hidden="true"
+                      transition={tabPillTransition}
+                    />
+                  ) : null}
+                  <span className="settings-menu__tab-content">
+                    <TabIcon size={12} aria-hidden="true" />
+                    <span>{label}</span>
+                    {hasPip ? <span className="settings-menu__tab-pip" aria-hidden="true" /> : null}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
-          {/* Tab 1: Filters */}
-          <div
+          {/* Active Tab Panel with subtle directional spring transition */}
+          {activeTab === "filters" ? (
+          <motion.div
+            key="panel-filters"
             role="tabpanel"
             id="panel-filters"
             aria-labelledby="tab-filters"
-            style={{ display: activeTab === "filters" ? "flex" : "none", flexDirection: "column", gap: "0.5rem" }}
+            className="settings-menu__tabpanel"
+            initial={
+              shouldReduceMotion
+                ? { opacity: 0 }
+                : { opacity: 0, x: tabDirection * (isTvRuntime ? 8 : 12) }
+            }
+            animate={{ opacity: 1, x: 0 }}
+            transition={tabPanelTransition}
           >
             <section className="settings-menu__section" data-tone="status" aria-labelledby="settings-menu-status">
               <h3 id="settings-menu-status" className="settings-menu__label">Status</h3>
@@ -685,14 +772,24 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
                 }))}
               />
             </section>
-          </div>
+          </motion.div>
+          ) : null}
 
           {/* Tab 2: Genres & Sort */}
-          <div
+          {activeTab === "genres" ? (
+          <motion.div
+            key="panel-genres"
             role="tabpanel"
             id="panel-genres"
             aria-labelledby="tab-genres"
-            style={{ display: activeTab === "genres" ? "flex" : "none", flexDirection: "column", gap: "0.5rem" }}
+            className="settings-menu__tabpanel"
+            initial={
+              shouldReduceMotion
+                ? { opacity: 0 }
+                : { opacity: 0, x: tabDirection * (isTvRuntime ? 8 : 12) }
+            }
+            animate={{ opacity: 1, x: 0 }}
+            transition={tabPanelTransition}
           >
             <section className="settings-menu__section" data-tone="sort" aria-labelledby="settings-menu-sort">
               <h3 id="settings-menu-sort" className="settings-menu__label">Line &rsquo;em up</h3>
@@ -764,14 +861,24 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
                 </div>
               </section>
             ) : null}
-          </div>
+          </motion.div>
+          ) : null}
 
           {/* Tab 3: App Settings */}
-          <div
+          {activeTab === "settings" ? (
+          <motion.div
+            key="panel-settings"
             role="tabpanel"
             id="panel-settings"
             aria-labelledby="tab-settings"
-            style={{ display: activeTab === "settings" ? "flex" : "none", flexDirection: "column", gap: "0.5rem" }}
+            className="settings-menu__tabpanel"
+            initial={
+              shouldReduceMotion
+                ? { opacity: 0 }
+                : { opacity: 0, x: tabDirection * (isTvRuntime ? 8 : 12) }
+            }
+            animate={{ opacity: 1, x: 0 }}
+            transition={tabPanelTransition}
           >
             {settingsSlot ? (
               <section className="settings-menu__section" aria-labelledby="settings-menu-view">
@@ -779,7 +886,8 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
                 <div className="settings-menu__view">{settingsSlot}</div>
               </section>
             ) : null}
-          </div>
+          </motion.div>
+          ) : null}
         </div>
         </TopFramePanel>
       ) : null}

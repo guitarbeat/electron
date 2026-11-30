@@ -1,10 +1,9 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import type { User } from "../shared/types.js";
-import type { SessionState as BaseSessionState } from "../services/state/index.js";
+import type { SessionState as BaseSessionState } from "../services/state.ts";
 
 type SessionState = BaseSessionState & { token?: string | null };
-import { isUser } from "./security.js";
-import { getErrorMessage, readApiErrorMessage } from "./shared.js";
+import { getErrorMessage, isUser, readApiErrorMessage } from "./core.ts";
 
 // ============================================================================
 // Constants & Keys

@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
 import { createStateRouteHandler } from "./stateRoute.js";
-import { STATE_SCOPES, type StateScope } from "../../apps/web/src/services/state/stateTypes.js";
+import { STATE_SCOPES, type StateScope } from "../../apps/web/src/services/state.js";
 
 describe("createStateRouteHandler", () => {
   it("resolves scope from query parameter override when scope param is provided", async () => {

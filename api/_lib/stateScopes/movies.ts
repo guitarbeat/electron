@@ -1,7 +1,7 @@
-import { mockMovies } from "../../../apps/web/src/services/state/mockData.js";
-import type { StateScopeDataMap } from "../../../apps/web/src/services/state/stateTypes.js";
+import { mockMovies } from "../../../apps/web/src/services/state.js";
+import type { StateScopeDataMap } from "../../../apps/web/src/services/state.js";
 import type { Movie, User } from "../../../apps/web/src/shared/types.js";
-import { normalizeImdbId } from "../../../apps/web/src/utils/stremio.js";
+import { normalizeImdbId } from "../../../apps/web/src/utils/browser.js";
 import {
   findMovieByNormalizedTitle,
   isUser,

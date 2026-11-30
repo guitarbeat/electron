@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ViewportProvider } from "@/app/providerContexts";
 import { MovieInlineBooklet } from "./MovieInlineBooklet";
 import type { Movie } from "@/shared/types";
@@ -19,6 +19,8 @@ const sampleMovie: Movie = {
   watchingBy: ["Electra"],
   createdAt: "2026-01-15T00:00:00.000Z",
 };
+
+afterEach(cleanup);
 
 describe("MovieInlineBooklet", () => {
   it("opens as a two-page booklet, notifies onStartClose immediately on click, and calls onClose after flipping shut", () => {
@@ -80,4 +82,36 @@ describe("MovieInlineBooklet", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
+
+  it("provides an explicit Close booklet button and clear toggle state indicators", () => {
+    vi.useFakeTimers();
+    const onStartClose = vi.fn();
+    const onClose = vi.fn();
+
+    render(
+      <ViewportProvider>
+        <MovieInlineBooklet
+          movie={sampleMovie}
+          currentUser="Aaron"
+          activeUsers={["Aaron"]}
+          isWatchedByCurrentUser={true}
+          isUpdatingWatchStatus={false}
+          onStartClose={onStartClose}
+          onClose={onClose}
+        />
+      </ViewportProvider>,
+    );
+
+    vi.advanceTimersByTime(50);
+
+    expect(screen.getByText("Watch status")).toBeTruthy();
+    const closeBtn = screen.getByRole("button", { name: "Close booklet" });
+    fireEvent.click(closeBtn);
+    expect(onStartClose).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(450);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
 });
+

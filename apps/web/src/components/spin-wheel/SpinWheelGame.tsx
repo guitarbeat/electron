@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui";
-import { useMovies } from "@/hooks/movies";
+import { useMovies } from "@/hooks/useLibraryData";
 import { useUser, useViewport } from "@/app/providerContexts";
 import { colors, spacing } from "@/theme/tokens";
 import { resolvePosterUrl } from "@/utils";
@@ -9,24 +9,6 @@ import type { Movie, User } from "@/shared/types";
 const MovieDetailsModal = React.lazy(() =>
   import("@/components/movies").then((m) => ({ default: m.MovieDetailsModal })),
 );
-
-import {
-  getSpinCandidates,
-  getSpinPool,
-  buildSpinWheelGradient,
-  computeSpinOutcome,
-  type SpinMode,
-  type SpinOutcome,
-} from "./spinWheelUtils";
-
-export {
-  getSpinCandidates,
-  getSpinPool,
-  buildSpinWheelGradient,
-  computeSpinOutcome,
-  type SpinMode,
-  type SpinOutcome,
-};
 
 interface SpinWheelGameProps {
   onSpinningChange?: (isSpinning: boolean) => void;
@@ -564,3 +546,116 @@ const SpinWheelGame: React.FC<SpinWheelGameProps> = ({ onSpinningChange }) => {
 };
 
 export default SpinWheelGame;
+
+export const getUnwatchedCandidatePool = <T extends { watchedBy: unknown[] }>(
+  items: T[],
+): T[] => {
+  const queue = items.filter((item) => item.watchedBy.length < 2);
+  return queue.length > 0 ? queue : items;
+};
+
+export const selectCandidateSubset = <T extends { id: string }>(
+  candidates: T[],
+  selectedIds: ReadonlySet<string>,
+): T[] => {
+  if (selectedIds.size === 0) return candidates;
+  const selected = candidates.filter((candidate) =>
+    selectedIds.has(candidate.id),
+  );
+  return selected.length > 0 ? selected : candidates;
+};
+
+export const SEGMENT_COLORS = [
+  "#ff7ea8",
+  "#6ad6ff",
+  "#ffd166",
+  "#7ee08c",
+  "#c7a0ff",
+  "#ff9f68",
+];
+export const SPIN_TURNS = 6;
+
+export type SpinMode = "queue" | "all";
+
+export interface SpinOutcome {
+  targetIndex: number;
+  nextRotation: number;
+  winner: Movie;
+}
+
+export const getSpinCandidates = (movies: Movie[], mode: SpinMode): Movie[] => {
+  if (mode === "all") {
+    return movies;
+  }
+
+  return getUnwatchedCandidatePool(movies);
+};
+
+export const getSpinPool = (
+  movies: Movie[],
+  mode: SpinMode,
+  selectedMovieIds: ReadonlySet<string> = new Set<string>(),
+): Movie[] => {
+  const candidates = getSpinCandidates(movies, mode);
+  return selectCandidateSubset(candidates, selectedMovieIds);
+};
+
+export const buildSpinWheelGradient = (
+  segmentCount: number,
+  segmentColors: readonly string[] = SEGMENT_COLORS,
+): string => {
+  if (segmentCount <= 0) {
+    return "conic-gradient(#444, #222)";
+  }
+
+  const step = 360 / segmentCount;
+  const parts = Array.from({ length: segmentCount }, (_, index) => {
+    const start = Math.round(index * step);
+    const end = Math.round((index + 1) * step);
+    return `${segmentColors[index % segmentColors.length]} ${start}deg ${end}deg`;
+  });
+
+  return `conic-gradient(${parts.join(", ")})`;
+};
+
+const secureRandom = () => {
+  const cryptoObj =
+    typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
+  if (cryptoObj?.getRandomValues) {
+    const array = new Uint32Array(1);
+    cryptoObj.getRandomValues(array);
+    return array[0] / 4294967296;
+  }
+  throw new Error(
+    "Secure random number generation is not supported in this environment.",
+  );
+};
+
+export const computeSpinOutcome = (
+  candidates: Movie[],
+  currentRotation: number,
+  randomSource: () => number = secureRandom,
+): SpinOutcome | null => {
+  if (candidates.length === 0) {
+    return null;
+  }
+
+  const targetIndex = Math.min(
+    candidates.length - 1,
+    Math.max(0, Math.floor(randomSource() * candidates.length)),
+  );
+  const step = 360 / candidates.length;
+  const targetCenterDeg = targetIndex * step + step / 2;
+  const normalizedTarget = (360 - targetCenterDeg + 360) % 360;
+
+  // Calculate forward rotation delta required from current position to reach normalizedTarget
+  const currentMod = ((currentRotation % 360) + 360) % 360;
+  let forwardDelta = (normalizedTarget - currentMod) % 360;
+  if (forwardDelta <= 0) forwardDelta += 360;
+
+  return {
+    targetIndex,
+    nextRotation: currentRotation + 360 * SPIN_TURNS + forwardDelta,
+    winner: candidates[targetIndex],
+  };
+};

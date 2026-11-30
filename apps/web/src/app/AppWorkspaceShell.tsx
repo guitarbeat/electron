@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { logger } from "../services/logger";
+import { logger } from "../services/logger.ts";
 import type { MainTab } from "../shared/types";
 import {
   WorkspaceTabFallback,
@@ -13,16 +13,16 @@ import {
 } from "../components/ui";
 import { BentoSlotContext } from "./providerContexts";
 import type { RegisteredBentoSlotConfig } from "./providerContexts";
-import { isLibraryWorkspaceTab } from "../utils/workspaceConfig";
-import LibraryWorkspace from "../components/library/LibraryWorkspace";
+import { isLibraryWorkspaceTab } from "../utils/browser.ts";
+import { LibraryWorkspace } from "../components/movies/MoviesView";
 import {
   MessageBoardPanel as MessageBoard,
-} from "./lazyFeaturePanels";
+} from "./featureModals";
 import {
   GlobalErrorBoundary,
   type GlobalErrorBoundaryProps,
   type GlobalErrorBoundaryState,
-} from "./GlobalErrorBoundary";
+} from "./ErrorBoundaries";
 
 export {
   GlobalErrorBoundary,

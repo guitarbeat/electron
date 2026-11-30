@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { STATE_SCOPES } from "../../apps/web/src/services/state/stateTypes.js";
+import { STATE_SCOPES } from "../../apps/web/src/services/state.js";
 import {
   bootstrapMissingScopeFiles,
   getScopeDefinition,

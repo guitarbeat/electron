@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { useMovies } from "@/hooks/movies";
+import { useMovies } from "@/hooks/useLibraryData";
 import { useUser } from "@/app/providerContexts";
 import type { Movie } from "@/shared/types";
 import { resolvePosterUrl } from "@/utils";
@@ -16,8 +16,8 @@ const MovieDetailsModal = React.lazy(() =>
 import {
   buildSpinWheelGradient,
   computeSpinOutcome,
-} from "../spin-wheel/spinWheelUtils";
-import { getUnwatchedCandidatePool } from "../games/movieCandidatePool";
+  getUnwatchedCandidatePool,
+} from "../spin-wheel/SpinWheelGame";
 
 const SWIPE_THRESHOLD = 75;
 const SWIPE_VELOCITY_THRESHOLD = 0.4;

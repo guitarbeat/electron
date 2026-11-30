@@ -4,19 +4,19 @@ import {
   readInitialAppViewState,
   stripLaunchUrlShortcuts,
   type StoredAppViewState,
-} from "@/app/appViewState";
+} from "@/app/appRuntime";
 
-import { buildFeatureModals } from "@/app/buildMinigameModals";
+import { buildFeatureModals } from "@/app/featureModals";
 import {
   readQuizCompletionState,
   writeQuizCompletionState,
   writeUserQuizOutcome,
-} from "@/app/quizCompletionStorage";
+} from "@/app/appRuntime";
 import type { QuizResult } from "@/shared/types";
 import { useUser, useViewport } from "@/app/providerContexts";
 import { ThemeProvider } from "@/app/providers";
 import { usePwaRuntime } from "@/hooks";
-import WorkspaceErrorBoundary from "@/app/WorkspaceErrorBoundary";
+import WorkspaceErrorBoundary from "@/app/ErrorBoundaries";
 import { useAppTabNavigation } from "@/hooks";
 import { useMediaQuery } from "@/hooks";
 import { useTvSpatialNavigation } from "@/hooks";
@@ -32,9 +32,9 @@ import AppWorkspaceShell, { type TogglePanel } from "@/app/AppWorkspaceShell";
 import {
   isLibraryWorkspaceTab,
   libraryWorkspaceStackClass,
-} from "@/utils/workspaceConfig";
-import { AppProviders } from "@/app/AppProviders";
-import { GlobalErrorBoundary } from "@/app/GlobalErrorBoundary";
+} from "@/utils/browser";
+import { AppProviders } from "@/app/providers";
+import { GlobalErrorBoundary } from "@/app/ErrorBoundaries";
 import "./globals.css";
 import "./component-styles.css";
 

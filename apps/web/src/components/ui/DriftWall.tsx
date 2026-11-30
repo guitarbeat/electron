@@ -9,9 +9,8 @@ import React, {
   ReactNode,
 } from "react";
 import { isScrollBlockedElement } from "@/hooks";
-import { scrollStorage } from "@/utils/scrollStorage";
-import { shouldWriteDriftFrame, TV_DRIFT_FRAME_MS } from "./driftMotion";
-import "./DriftWall.css";
+import { scrollStorage } from "@/utils/browser";
+import { shouldWriteDriftFrame, TV_DRIFT_FRAME_MS } from "./uiUtils";
 
 export interface DriftWallItem {
   image: string;

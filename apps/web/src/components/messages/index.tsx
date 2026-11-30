@@ -49,7 +49,7 @@ import { TrashIcon, Spinner } from "@/common/Icons";
 import { SyncBanner, ConfirmDialog } from "@/components/ui";
 import { colors, radius, spacing, typography } from "@/theme/tokens";
 import { useToast } from "@/app/providerContexts";
-import { useProfileSelection } from "@/app/ProfilePinContext";
+import { useProfileSelection } from "@/app/providers";
 
 interface MessageBubbleProps {
   message: Message;

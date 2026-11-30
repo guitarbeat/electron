@@ -5,7 +5,7 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 
-import type { StateScope } from "../apps/web/src/services/state/stateTypes.js";
+import type { StateScope } from "../apps/web/src/services/state.js";
 import type { User } from "../apps/web/src/shared/types.js";
 import {
   AGENT_ACTIONS,

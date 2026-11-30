@@ -15,11 +15,11 @@ import {
   normalizeSpinHistoryParsed,
   normalizeStoredPins,
   type PinRecord,
-} from "../../../apps/web/src/services/state/stateSchemas.js";
+} from "../../../apps/web/src/services/state.js";
 import type {
   DailySpinRecord,
   StateScopeDataMap,
-} from "../../../apps/web/src/services/state/stateTypes.js";
+} from "../../../apps/web/src/services/state.js";
 import type {
   MatchmakerGame,
   User,

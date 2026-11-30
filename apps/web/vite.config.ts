@@ -31,6 +31,13 @@ const canonicalReactDir = fs.realpathSync(
 const canonicalReactDomDir = fs.realpathSync(
   path.dirname(requireFromWeb.resolve("react-dom/package.json")),
 );
+const canonicalMotionPkgPath = fs.realpathSync(
+  requireFromWeb.resolve("motion/package.json"),
+);
+const requireFromMotion = createRequire(canonicalMotionPkgPath);
+const canonicalFramerMotionDir = fs.realpathSync(
+  path.dirname(requireFromMotion.resolve("framer-motion/package.json")),
+);
 
 const reactSingletonAliases = {
   "react/jsx-runtime": path.join(canonicalReactDir, "jsx-runtime.js"),
@@ -42,6 +49,7 @@ const reactSingletonAliases = {
 
 const aliasEntries = {
   ...reactSingletonAliases,
+  "framer-motion": canonicalFramerMotionDir,
   "@/app": resolveFromRoot("src/app"),
   "@/branding": resolveFromRoot("src/branding"),
   "@/common": resolveFromRoot("src/components/common"),

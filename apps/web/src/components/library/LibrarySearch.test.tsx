@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import "@testing-library/jest-dom/vitest";
 
 const fixtures = vi.hoisted(() => ({
+  movies: [] as Array<{ id: string; title: string; genre?: string }>,
   addMovie: vi.fn(),
   search: vi.fn(),
   metadata: vi.fn(),
@@ -15,10 +16,10 @@ vi.mock("@/app/providerContexts", () => ({
   useUser: () => ({ currentUser: "Aaron" }),
   useToast: () => ({ showToast: vi.fn() }),
 }));
-vi.mock("@/hooks/movies", () => ({
-  useMovies: () => ({ movies: [], addMovie: fixtures.addMovie, deleteMovie: vi.fn() }),
+vi.mock("@/hooks/useLibraryData", () => ({
+  useMovies: () => ({ movies: fixtures.movies, addMovie: fixtures.addMovie, deleteMovie: vi.fn() }),
+  useSuggestions: () => ({ addSuggestion: vi.fn() }),
 }));
-vi.mock("@/hooks/suggestions", () => ({ useSuggestions: () => ({ addSuggestion: vi.fn() }) }));
 vi.mock("@/services/metadata", () => ({
   searchMovieAutocomplete: fixtures.search,
   getCachedMovieAutocomplete: () => null,
@@ -64,6 +65,8 @@ function Dock({ withFilters = false }: { withFilters?: boolean }) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.localStorage.clear();
+  fixtures.movies = [];
   fixtures.search.mockResolvedValue([]);
   fixtures.metadata.mockResolvedValue({ imdbRating: "8.8" });
   fixtures.addMovie.mockResolvedValue({ id: "new-movie" });
@@ -139,21 +142,45 @@ describe("independent command dock controls", () => {
     expect(screen.getByRole("button", { name: "Add movie" })).toBeEnabled();
   });
 
-  it("renders the Messages button inside the bottom-left Settings notch and expands the notch inline when clicked", async () => {
+  it("renders the Messages button inside the Activities notch and expands the notch inline when clicked", async () => {
     render(<Dock withFilters />);
-    const settingsSlot = screen.getByTestId("settings-slot");
+    const activitiesRegion = screen.getByRole("region", { name: "Activities and messages" });
     const messagesBtn = screen.getByRole("button", { name: "Messages" });
-    expect(settingsSlot).toContainElement(messagesBtn);
+    expect(activitiesRegion).toContainElement(messagesBtn);
     expect(messagesBtn).toHaveAttribute("data-closes-settings");
 
     fireEvent.click(messagesBtn);
     const dialog = await screen.findByRole("dialog", { name: "Messages" });
-    expect(dialog).toHaveAttribute("data-notch-panel", "settings");
+    expect(dialog).toHaveAttribute("data-notch-panel", "activities");
     expect(await screen.findByTestId("inline-message-board")).toBeInTheDocument();
     expect(document.querySelector(".y2k-command-dock")).toHaveAttribute("data-panel-origin", "messages");
 
     fireEvent.click(screen.getByRole("button", { name: "Close messages" }));
     expect(screen.queryByRole("dialog", { name: "Messages" })).not.toBeInTheDocument();
+  });
+
+  it("animates dynamic notch elements when a movie is selected in the workspace", async () => {
+    render(
+      <TopFrameProvider>
+        <LibrarySearch
+          searchQuery=""
+          onSearchQueryChange={vi.fn()}
+          onOpenMovie={fixtures.openMovie}
+          selectedMovieId="tt0133093"
+        />
+      </TopFrameProvider>
+    );
+
+    const notches = document.querySelectorAll(".dyn-notch");
+    expect(notches.length).toBeGreaterThanOrEqual(3);
+    window.dispatchEvent(
+      new CustomEvent("workspace:movie-selected", {
+        detail: { movieId: "tt0816692", title: "Interstellar" },
+      })
+    );
+    await waitFor(() => {
+      expect(document.querySelector('.dyn-notch[data-notch="search"]')).toBeInTheDocument();
+    });
   });
 
   it("renders poster badges and dim watched switches inside the settings-menu__switches container", () => {
@@ -179,4 +206,33 @@ describe("independent command dock controls", () => {
     expect(switchesContainer).toContainElement(screen.getByRole("button", { name: "Poster badges" }));
     expect(switchesContainer).toContainElement(screen.getByRole("button", { name: "Dim watched" }));
   });
+
+  it("marks top notch triggers for directional expansion and renders quick-pick search chips", () => {
+    fixtures.movies = [
+      { id: "m1", title: "Blade Runner", genre: "Sci-Fi, Thriller" },
+      { id: "m2", title: "Arrival", genre: "Sci-Fi, Drama" },
+      { id: "m3", title: "Dune", genre: "Sci-Fi, Adventure" },
+    ];
+    window.localStorage.setItem("electron_recent_library_searches_v1", JSON.stringify(["Villeneuve"]));
+
+    render(<Dock withFilters />);
+    expect(searchTrigger()).toHaveAttribute("data-notch-trigger", "top");
+    expect(addTrigger()).toHaveAttribute("data-notch-trigger", "top");
+    expect(screen.getByRole("button", { name: "Messages" })).toHaveAttribute("data-notch-trigger", "top");
+
+    fireEvent.click(searchTrigger());
+    const recentChip = screen.getByRole("button", { name: /Villeneuve/i });
+    const genreChip = screen.getByRole("button", { name: "Sci-Fi" });
+    expect(recentChip).toBeInTheDocument();
+    expect(genreChip).toBeInTheDocument();
+
+    fireEvent.click(genreChip);
+    expect(screen.getByLabelText("Library query")).toHaveTextContent("Sci-Fi");
+    expect(genreChip).toHaveAttribute("aria-pressed", "true");
+
+    // Clicking the active quick-pick chip again toggles the filter off
+    fireEvent.click(genreChip);
+    expect(screen.getByLabelText("Library query")).toBeEmptyDOMElement();
+  });
 });
+

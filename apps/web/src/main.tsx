@@ -1,13 +1,12 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "@total-typescript/ts-reset";
-import "@/shared/pwaInstallWindow";
-import { preloadCriticalAppModules } from "@/app/preloadAppModules";
-import { GlobalErrorBoundary } from "@/app/GlobalErrorBoundary";
+import { preloadCriticalAppModules } from "@/app/featureModals";
+import { GlobalErrorBoundary } from "@/app/ErrorBoundaries";
 import { applyTheme } from "@/theme/tokens";
 import App from "./app/App";
-import { OrbitLoader } from "@/components/ui/OrbitLoader";
-import { BOOT_SPLASH_MAX_MS, dismissBootSplash } from "@/app/bootSplash";
+import { OrbitLoader } from "@/components/ui";
+import { BOOT_SPLASH_MAX_MS, dismissBootSplash } from "@/app/appRuntime";
 
 // Explicit local preview switch; mock=0 returns a previously seeded browser to real data.
 if (import.meta.env.DEV) {

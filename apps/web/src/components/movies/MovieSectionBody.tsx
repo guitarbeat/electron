@@ -1,9 +1,9 @@
-import { OrbitLoader } from "@/components/ui/OrbitLoader";
+import { OrbitLoader } from "@/components/ui";
 import { MovieInlineBooklet } from "./MovieInlineBooklet";
 import { MovieEditModal } from "./MovieEditModal";
 import { SuggestionCard } from "./SuggestionCard";
 import { MovieCard } from "./MovieCard";
-import { SettingsSwitch } from "./SettingsControls";
+import { SettingsSwitch } from "./shared";
 import { MovieWallFilters } from "./MovieWallFilters";
 import LibrarySearch from "@/components/library/LibrarySearch";
 import {
@@ -11,10 +11,10 @@ import {
   filterMovieWall,
   hasActiveMovieWallFilters,
   type MovieWallFilterState,
-} from "./movieWallFilterUtils";
-import { catalogLoadFailed, movieWallPlaceholder } from "./movieWallPlaceholder";
+} from "./movieWallUtils";
+import { catalogLoadFailed, movieWallPlaceholder } from "./movieWallUtils";
 import DriftWall from "@/components/ui/DriftWall";
-import { interleaveCollectionItems } from "@/components/ui/lib/posterMatrix";
+import { interleaveCollectionItems } from "@/components/ui/uiUtils";
 
 import React from "react";
 import type {
@@ -29,6 +29,7 @@ import {
 } from "@/components/ui";
 
 import { useViewport } from "@/app/providerContexts";
+import { useTVFocusManagement } from "@/hooks/useTVFocusManagement";
 import {
   currentXmbSoundsEnabled,
   playXmbCue,
@@ -123,6 +124,7 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
     try { localStorage.setItem("movies-dim-watched", String(next)); } catch { /* Storage can be unavailable. */ }
   };
   const wallContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const gridContainerRef = React.useRef<HTMLDivElement | null>(null);
   const gridCanvasRef = React.useRef<HTMLDivElement | null>(null);
   const gridSnapshotRef = React.useRef<Map<string, { left: number; top: number }> | null>(
     null,
@@ -196,6 +198,13 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
       setOpenMovieIds((prev) =>
         prev.includes(movie.id) ? prev : [...prev, movie.id],
       );
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("workspace:movie-selected", {
+            detail: { movieId: movie.id, title: movie.title },
+          }),
+        );
+      }
     },
     [snapshotGridPositions],
   );
@@ -528,6 +537,22 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
       .filter((m): m is Movie => Boolean(m));
   }, [openMovieIds, allMovies]);
 
+  const gridItemKeys = React.useMemo(
+    () =>
+      unifiedCards.map((card, index) =>
+        String(React.isValidElement(card) ? card.key ?? index : index),
+      ),
+    [unifiedCards],
+  );
+
+  const { registerElement: registerGridElement } = useTVFocusManagement({
+    containerRef: gridContainerRef,
+    itemKeys: gridItemKeys,
+    enabled: isTv && view === "grid" && unifiedCards.length > 0,
+    suspended: Boolean(editMovie),
+    trapFocus: true,
+  });
+
   // ── Full section body ─────────────────────────────────────────────────────
   return (
     <div
@@ -555,6 +580,7 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
           searchQuery={wallFilters.query ?? ""}
           searchResultCount={filteredMovies.length}
           libraryCount={allMovies.length}
+          selectedMovieId={openMovieIds[openMovieIds.length - 1] ?? null}
           onSearchQueryChange={(query) => setWallFilters((filters) => ({ ...filters, query }))}
           viewSlot={<SettingsSwitch label="Moving wall" checked={view === "wall"} onChange={(on) => changeView(on ? "wall" : "grid")} />}
           soundSlot={<SettingsSwitch label="Menu sounds" checked={soundsOn} silent onChange={setXmbSoundsEnabled} />}
@@ -574,7 +600,12 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
 
         {collectionState === "loading" ? <OrbitLoader /> : unifiedCards.length > 0 ? (
           view === "grid" ? (
-            <div className="movie-library-grid" aria-label="Movie grid">
+            <div
+              ref={gridContainerRef}
+              className="movie-library-grid"
+              aria-label="Movie grid"
+              data-tv-focus-boundary="workspace-grid"
+            >
               <div ref={gridCanvasRef} className="movie-library-grid__canvas">
                 {unifiedCards.map((card, index) => {
                   const cardMovie = React.isValidElement(card)
@@ -586,9 +617,7 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
                   const isBookletClosing = Boolean(
                     cardMovie && closingMovieSet.has(cardMovie.id),
                   );
-                  const itemKey = String(
-                    React.isValidElement(card) ? card.key ?? index : index,
-                  );
+                  const itemKey = gridItemKeys[index];
                   const itemClassName = [
                     "movie-library-grid__item",
                     isBookletOpen && !isBookletClosing
@@ -602,6 +631,7 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
                     .join(" ");
                   return (
                     <div
+                      ref={registerGridElement(itemKey)}
                       className={itemClassName}
                       key={itemKey}
                       data-grid-item-key={itemKey}

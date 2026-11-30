@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 import {
   mockMessages,
   mockPlaces,
-} from "../../../apps/web/src/services/state/mockData.js";
+} from "../../../apps/web/src/services/state.js";
 import {
   normalizeMessageRecord,
   normalizePlaceRecord,
-} from "../../../apps/web/src/services/state/stateSchemas.js";
-import type { StateScopeDataMap } from "../../../apps/web/src/services/state/stateTypes.js";
+} from "../../../apps/web/src/services/state.js";
+import type { StateScopeDataMap } from "../../../apps/web/src/services/state.js";
 import type {
   Message,
   Place,

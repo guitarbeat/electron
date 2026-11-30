@@ -1,9 +1,9 @@
-import { mockSuggestions } from "../../../apps/web/src/services/state/mockData.js";
+import { mockSuggestions } from "../../../apps/web/src/services/state.js";
 import {
   normalizePlaceSuggestionRecord,
   normalizeSuggestionRecord,
-} from "../../../apps/web/src/services/state/stateSchemas.js";
-import type { StateScopeDataMap } from "../../../apps/web/src/services/state/stateTypes.js";
+} from "../../../apps/web/src/services/state.js";
+import type { StateScopeDataMap } from "../../../apps/web/src/services/state.js";
 import type {
   MovieSuggestion,
   PlaceSuggestion,

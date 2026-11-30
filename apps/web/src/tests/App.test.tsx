@@ -5,17 +5,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, renderHook } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import AppWithProviders from '@/app/App';
-import { AppProviders } from '@/app/AppProviders';
+import { AppProviders } from '@/app/providers';
 import { useUser, useViewport, useTheme, useToast } from '@/app/providerContexts';
-import { useProfileSelection, usePinPanel } from '@/app/ProfilePinContext';
+import { useProfileSelection, usePinPanel } from '@/app/providers';
 import { useAppTabNavigation, useCrtEntranceAnimation } from '@/hooks';
-import { buildFeatureModals } from '@/app/buildMinigameModals';
+import { buildFeatureModals } from '@/app/featureModals';
 import {
   readQuizCompletionState,
   writeQuizCompletionState,
   readUserQuizOutcome,
   writeUserQuizOutcome,
-} from '@/app/quizCompletionStorage';
+} from '@/app/appRuntime';
 import {
   APP_VIEW_STATE_KEY,
   parseMainTab,
@@ -23,18 +23,22 @@ import {
   readStoredAppViewState,
   stripLaunchUrlShortcuts,
   hasLaunchUrlShortcuts,
-} from '@/app/appViewState';
+} from '@/app/appRuntime';
 import type { QuizResult } from '@/shared/types';
 
 // Mock lazy feature panels to prevent unmounted asynchronous imports in tests
-vi.mock('@/app/lazyFeaturePanels', () => ({
+vi.mock('@/app/featureModals', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/app/featureModals')>();
+  return {
+    ...actual,
   LibraryWorkspacePanel: () => <div data-testid="mock-library-panel" />,
   MessageBoardPanel: () => <div data-testid="mock-message-board" />,
   SpinSwipeGamePanel: () => <div data-testid="mock-spin-swipe" />,
   SpinWheelGamePanel: () => <div data-testid="mock-spin-wheel" />,
   QuizEditorPanel: () => <div data-testid="mock-quiz-editor" />,
   QuizExperiencePanel: () => <div data-testid="mock-quiz-experience" />,
-}));
+  };
+});
 
 // Mock browser APIs not natively fully implemented in jsdom
 beforeEach(() => {

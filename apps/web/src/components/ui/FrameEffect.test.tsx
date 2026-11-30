@@ -1,0 +1,51 @@
+/** @vitest-environment jsdom */
+import { describe, it, expect } from "vitest";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { FrameEffect, ViewportFrame } from "./index";
+
+describe("FrameEffect & ViewportFrame", () => {
+  it("renders viewport frame overlay with default attributes", () => {
+    const html = renderToStaticMarkup(React.createElement(FrameEffect));
+    expect(html).toContain('class="viewport-frame"');
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain('data-testid="viewport-frame"');
+  });
+
+  it("renders with custom borderWidth, color, borderRadius, and zIndex overrides", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(FrameEffect, {
+        borderWidth: "10px",
+        color: "#ff7da8",
+        borderRadius: "24px",
+        zIndex: 95,
+      }),
+    );
+    expect(html).toContain("--frame-border-width:10px");
+    expect(html).toContain("--frame-color:#ff7da8");
+    expect(html).toContain("--frame-border-radius:24px");
+    expect(html).toContain("--z-index-frame:95");
+  });
+
+  it("renders children wrapped inside content wrapper when children are provided", () => {
+    const childText = "Hello from framed content";
+    const html = renderToStaticMarkup(
+      React.createElement(
+        FrameEffect,
+        null,
+        React.createElement("div", { id: "child-node" }, childText),
+      ),
+    );
+    expect(html).toContain('class="frame-effect-root"');
+    expect(html).toContain('class="frame-effect-content"');
+    expect(html).toContain('id="child-node"');
+    expect(html).toContain(childText);
+    expect(html).toContain('class="viewport-frame"');
+  });
+
+  it("ViewportFrame alias behaves identically to FrameEffect", () => {
+    const htmlAlias = renderToStaticMarkup(React.createElement(ViewportFrame));
+    const htmlOriginal = renderToStaticMarkup(React.createElement(FrameEffect));
+    expect(htmlAlias).toBe(htmlOriginal);
+  });
+});

@@ -5,7 +5,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { motion, useDragControls } from "motion/react";
-import { trapFocusOnTab } from "@/components/ui/lib/modalPrimitives";
+import { trapFocusOnTab } from "@/components/ui/uiUtils";
 import type {
   Movie,
   User,

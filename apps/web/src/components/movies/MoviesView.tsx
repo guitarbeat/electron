@@ -1,14 +1,12 @@
-
-
-
-
 import React, {
+  memo,
   useCallback,
   useEffect,
   useMemo,
   useState,
 } from "react";
 import type {
+  MainTab,
   Movie,
 } from "@/shared/types";
 
@@ -25,7 +23,7 @@ import { useViewport, useUser, useBentoSlot } from "@/app/providerContexts";
 
 
 
-import { useMoviesWorkspace } from "@/hooks/movies";
+import { useMoviesWorkspace } from "@/hooks/useLibraryData";
 
 import {
 MovieSortOrder,
@@ -198,3 +196,30 @@ export const MoviesView: React.FC<MoviesWorkspaceViewProps> = ({
   );
 };
 
+interface UnifiedLibraryProps {
+  isInteractionStatic: boolean;
+}
+
+const UnifiedLibrary: React.FC<UnifiedLibraryProps> = ({
+  isInteractionStatic,
+}) => {
+  return <MoviesView isInteractionStatic={isInteractionStatic} />;
+};
+
+interface LibraryWorkspaceProps {
+  activeTab?: MainTab;
+}
+
+const LibraryWorkspaceInner: React.FC<LibraryWorkspaceProps> = () => {
+  return (
+    <div className="library-workspace has-search">
+      <React.Suspense fallback={null}>
+        <UnifiedLibrary isInteractionStatic={false} />
+      </React.Suspense>
+    </div>
+  );
+};
+
+export const LibraryWorkspace = memo(LibraryWorkspaceInner);
+
+export default LibraryWorkspace;

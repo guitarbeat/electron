@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { suggestionScopeDefinitions } from "./suggestions.js";
-import { mockSuggestions } from "../../../apps/web/src/services/state/mockData.js";
+import { mockSuggestions } from "../../../apps/web/src/services/state.js";
 import type { MutationContext } from "../state.js";
 
 const context: MutationContext = {

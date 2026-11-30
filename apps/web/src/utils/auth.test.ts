@@ -13,7 +13,7 @@ import {
   __resetAuthStoreForTesting,
   type ProfileTokenPayload,
 } from "./auth.js";
-import type { SessionState } from "../services/state/index.js";
+import type { SessionState } from "../services/state.ts";
 
 const createMockToken = (
   payload: Partial<ProfileTokenPayload> & { exp?: number; type?: string },

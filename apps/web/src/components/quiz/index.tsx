@@ -481,7 +481,7 @@ import {
   formatQuizOutcomeSummary,
   type SavedQuizProgress,
 } from "@/shared/quizData";
-import { copyTextToClipboard } from "@/utils/dom";
+import { copyTextToClipboard } from "@/utils/browser";
 
 export {
   readSavedQuizProgress,

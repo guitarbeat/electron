@@ -9,8 +9,8 @@ import React, {
   type Ref,
   type HTMLAttributes,
 } from "react";
-import { cn } from "@/utils/shared";
-import { resolvePosterUrl } from "@/utils/catPosters";
+import { cn } from "@/utils/browser";
+import { resolvePosterUrl } from "@/utils/media";
 
 // ── Icons ───────────────────────────────────────────────────────────────────
 

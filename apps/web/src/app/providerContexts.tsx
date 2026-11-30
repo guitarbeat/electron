@@ -10,7 +10,7 @@ import {
 import type { ReactNode } from "react";
 import type { User, MainTab } from "@/shared/types";
 import type { AppThemeDefinition, ThemeName } from "@/theme/tokens";
-import { isTelevisionRuntime } from "./televisionRuntime";
+import { isTelevisionRuntime } from "./appRuntime";
 
 // ============================================================================
 // Theme Context & Hooks

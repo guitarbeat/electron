@@ -12,7 +12,7 @@ import {
   spinHistoryScopeDefinition,
   dailySpinScopeDefinition,
 } from "./interactive.js";
-import { defaultQuizData } from "../../../apps/web/src/services/state/stateSchemas.js";
+import { defaultQuizData } from "../../../apps/web/src/services/state.js";
 import type { MutationContext } from "../state.js";
 import type { MatchmakerGame } from "../../../apps/web/src/shared/types.js";
 

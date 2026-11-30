@@ -1,7 +1,7 @@
 import {
   isStateScope,
   type StateScope,
-} from "../../apps/web/src/services/state/stateTypes.js";
+} from "../../apps/web/src/services/state.js";
 import { jsonResponse, methodNotAllowedResponse } from "./http.js";
 
 type StateRequestHandler = (request: Request) => Promise<Response> | Response;

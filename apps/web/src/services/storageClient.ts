@@ -1,4 +1,4 @@
-import { encodeStorageData, decodeStorageData } from "../utils/shared.js";
+import { encodeStorageData, decodeStorageData } from "../utils/core.ts";
 
 export interface StoredJsonReadOptions<T> {
   storageKey: string;

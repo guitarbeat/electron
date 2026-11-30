@@ -1,7 +1,7 @@
-import { getShadowStyle } from "./lib/pageFlipUtils";
+import { getShadowStyle } from "./uiUtils";
 import React, { useState, useCallback, memo, useEffect, useRef, useMemo } from "react";
 import { motion, useMotionValue, useTransform, animate, type PanInfo } from "motion/react";
-import { ResilientImage } from "./Y2kImage";
+import { ResilientImage } from "./index";
 
 /* -------------------------------------------------------------------------- */
 /*                                Types & Config                              */

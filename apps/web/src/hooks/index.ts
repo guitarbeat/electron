@@ -1,3 +1,10 @@
+import gsap from "gsap";
+import {
+  getCatPosterUrl,
+  getCachedObjectUrlSync,
+  getImageBlob,
+} from "@/utils/media";
+import { getCachedPosterUrlSync } from "@/services/posterCache";
 import {
   useRef,
   useMemo,
@@ -9,7 +16,7 @@ import {
   useState,
   useEffect,
 } from "react";
-import { usePwaInstall } from "@/app/PwaInstallProvider";
+import { usePwaInstall } from "@/app/providers";
 import { useToast, useAppSession, useUser } from "@/app/providerContexts";
 import {
   getOutboxStatusSummary,
@@ -35,12 +42,12 @@ import {
   hasHoverCapability,
   loadFeatureFonts,
 } from "@/utils";
-import { readHashMainTab, type MainTab } from "@/app/appViewState";
-import { preloadWorkspaceTab } from "@/app/preloadAppModules";
+import { readHashMainTab, type MainTab } from "@/app/appRuntime";
+import { preloadWorkspaceTab } from "@/app/featureModals";
 import {
   addMessage as addMessageService,
   deleteMessage as deleteMessageService,
-} from "@/services/content";
+} from "@/services/state";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   readScope,
@@ -48,15 +55,14 @@ import {
   mutateScope,
   retryScopeSync,
   normalizeQuizData,
-} from "../services/state";
-import { selectVisibleMessages } from "./messageList";
+} from "../services/state.ts";
 import { areDeeplyEqual } from "../utils";
 import { User } from "../shared/types";
 import { QuizQuestion, QuizCharacter } from "@/components/quiz";
 import {
   trapFocusOnTab,
   isFocusWithin,
-} from "@/components/ui/lib/modalPrimitives";
+} from "@/components/ui/uiUtils";
 
 export interface PwaRuntimeResult {
   isOnline: boolean;
@@ -614,7 +620,34 @@ export function useCardTilt<T extends HTMLElement = HTMLDivElement>({
   return { ref, onMouseEnter, onMouseMove, onMouseLeave };
 }
 
-export { useTvSpatialNavigation } from "./useTvSpatialNavigation";
+export {
+  mapKeyboardEventToTVEventType,
+  useTVEventHandler,
+  buildWorkspaceGridFocusMap,
+  useWorkspaceGridFocus,
+  useTVFocusManagement,
+  useTvSpatialNavigation,
+  type DpadDirection,
+  type TVEvent,
+  type TVEventType,
+  type UseTVEventHandlerOptions,
+  type UseWorkspaceGridFocusOptions,
+  type UseWorkspaceGridFocusResult,
+  type WorkspaceGridFocusMap,
+  type WorkspaceGridLayoutInput,
+  type WorkspaceGridNeighbors,
+  type TVFocusState,
+  type UseTVFocusManagementOptions,
+  type UseTVFocusManagementResult,
+} from "./useTVFocusManagement";
+
+const SCROLL_BLOCKED_SELECTOR =
+  'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="alertdialog"], [data-notch-panel], .movie-inline-booklet, .settings-menu, .y2k-library-search.is-expanded, .y2k-add-form.is-expanded';
+
+export function isScrollBlockedElement(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return Boolean(target.closest(SCROLL_BLOCKED_SELECTOR));
+}
 
 /**
  *
@@ -1402,7 +1435,287 @@ export const useModalBehavior = ({
 import type { QuizData } from "@/services/state";
 import type { StateScope, StateScopeDataMap } from "@/services/state";
 import type { Message } from "@/shared/types";
-export * from "./useKineticWallScroll";
-export * from "./usePersistentAuth";
-export * from "./useCrtEntranceAnimation";
-export * from "./useResilientImage";
+
+export * from "./useTVFocusManagement";
+export * from "./useLibraryData";
+
+/**
+ * The shared inbox is whatever the server returned.
+ * An empty list is a real empty thread. Sample lines belong only to explicit mock mode.
+ */
+export function selectVisibleMessages<T>(
+  remote: readonly T[] | null | undefined,
+): readonly T[] {
+  return remote ?? [];
+}
+
+export interface UseCrtEntranceAnimationOptions {
+  enabled?: boolean;
+  onComplete?: () => void;
+  duration?: number;
+}
+
+/**
+ * GSAP entrance animation that mimics a Y2K-era CRT monitor power-on effect.
+ *
+ * Sequence:
+ * 1. Initial State: Screen collapsed to a thin, bright horizontal electron line in the center.
+ * 2. Phase 1 (Horizontal Beam Flare): Electron beam quickly stretches across full width with high brightness.
+ * 3. Phase 2 (Vertical Raster Expansion): Vertical deflection coils charge, opening the raster lines top-to-bottom.
+ * 4. Phase 3 (Phosphor Settle & Bloom): Glow and contrast soften into the standard display state.
+ *
+ * Automatically skips if `prefers-reduced-motion` is active or if running in non-browser environments.
+ */
+export function useCrtEntranceAnimation<T extends HTMLElement = HTMLDivElement>(
+  options: UseCrtEntranceAnimationOptions = {},
+) {
+  const { enabled = true, onComplete, duration = 0.85 } = options;
+  const elementRef = useRef<T | null>(null);
+  const hasAnimatedRef = useRef(false);
+
+  useEffect(() => {
+    if (!enabled || hasAnimatedRef.current || typeof window === "undefined") {
+      return undefined;
+    }
+
+    const target = elementRef.current;
+    if (!target) {
+      return undefined;
+    }
+
+    if (prefersReducedMotion()) {
+      hasAnimatedRef.current = true;
+      onComplete?.();
+      return undefined;
+    }
+
+    hasAnimatedRef.current = true;
+
+    // Use GSAP context for clean lifecycle scoping and automatic cleanup
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        defaults: { ease: "power2.out" },
+        onComplete: () => {
+          gsap.set(target, {
+            clearProps: "transform,opacity,filter,transformOrigin,willChange",
+          });
+          onComplete?.();
+        },
+      });
+
+      // Initial CRT beam state (collapsed into a high-intensity center line)
+      gsap.set(target, {
+        transformOrigin: "50% 50%",
+        opacity: 0,
+        scaleX: 0,
+        scaleY: 0.004,
+        filter: "brightness(3.5) contrast(2) saturate(1.5)",
+        willChange: "transform, opacity, filter",
+      });
+
+      // Phase 1: Cathode ray ignition - rapid horizontal stretch of electron line
+      tl.to(target, {
+        opacity: 1,
+        scaleX: 1,
+        duration: duration * 0.28,
+        ease: "power4.out",
+      })
+        // Phase 2: Vertical deflection opening - expands vertically with CRT raster flare
+        .to(
+          target,
+          {
+            scaleY: 1,
+            filter: "brightness(1.8) contrast(1.4) saturate(1.2)",
+            duration: duration * 0.42,
+            ease: "power3.inOut",
+          },
+          "-=0.04",
+        )
+        // Phase 3: Phosphor bloom settle - stabilizes contrast and brightness
+        .to(target, {
+          filter: "brightness(1) contrast(1) saturate(1)",
+          duration: duration * 0.3,
+          ease: "power2.out",
+        });
+    }, target);
+
+    return () => {
+      ctx.revert();
+    };
+  }, [enabled, duration, onComplete]);
+
+  return { ref: elementRef };
+}
+
+export {
+  usePersistentAuth,
+  type PersistentAuthOptions,
+  type PersistentAuthResult,
+} from "../utils/auth.js";
+
+export type ImageStatus = "loading" | "loaded" | "primary-error" | "fallback-error";
+
+export interface UseResilientImageOptions {
+  src?: string | null;
+  fallbackSrc?: string;
+  seed?: string;
+  catFallback?: boolean;
+  onLoad?: (event?: React.SyntheticEvent<HTMLImageElement, Event>) => void;
+  onError?: (event?: React.SyntheticEvent<HTMLImageElement, Event>) => void;
+}
+
+export interface UseResilientImageResult {
+  currentSrc: string | null;
+  isPrimary: boolean;
+  isCatFallback: boolean;
+  isGraphicPlaceholder: boolean;
+  isLoading: boolean;
+  hasError: boolean;
+  status: ImageStatus;
+  handleLoad: (event: React.SyntheticEvent<HTMLImageElement, Event>) => void;
+  handleError: (event: React.SyntheticEvent<HTMLImageElement, Event>) => void;
+  retry: () => void;
+}
+
+/**
+ * Hook to manage resilient image loading with multi-tier fallback:
+ * 1. Primary Source (with IndexedDB blob cache sync checking)
+ * 2. Cat API deterministic fallback poster
+ * 3. Y2K-inspired themed vector placeholder graphic
+ */
+export function useResilientImage(options: UseResilientImageOptions): UseResilientImageResult {
+  const {
+    src,
+    fallbackSrc,
+    seed,
+    catFallback = true,
+    onLoad,
+    onError,
+  } = options;
+
+  const resolvedFallbackCat = useMemo(() => {
+    if (fallbackSrc) return fallbackSrc;
+    if (catFallback) {
+      return getCatPosterUrl(seed || src || "y2k-cat-placeholder");
+    }
+    return null;
+  }, [fallbackSrc, catFallback, seed, src]);
+
+  const [hasPrimaryError, setHasPrimaryError] = useState(false);
+  const [hasFallbackError, setHasFallbackError] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [cachedSrc, setCachedSrc] = useState<string | null>(() => {
+    if (!src) return null;
+    return getCachedObjectUrlSync(src) || getCachedPosterUrlSync(src);
+  });
+
+  // Reset error states when primary source changes
+  useEffect(() => {
+    let isCancelled = false;
+    let createdObjectUrl: string | null = null;
+    setHasPrimaryError(false);
+    setHasFallbackError(false);
+    setIsLoaded(false);
+
+    if (!src || src === "N/A" || src.trim() === "") {
+      setHasPrimaryError(true);
+      return;
+    }
+
+    const syncCached = getCachedObjectUrlSync(src) || getCachedPosterUrlSync(src);
+    if (syncCached) {
+      setCachedSrc(syncCached);
+    } else {
+      setCachedSrc(null);
+      getImageBlob(src)
+        .then((blob) => {
+          if (isCancelled) return;
+          if (blob) {
+            try {
+              const objUrl = URL.createObjectURL(blob);
+              createdObjectUrl = objUrl;
+              setCachedSrc(objUrl);
+            } catch {
+              // Ignore blob URL errors and let standard img tag load
+            }
+          }
+        })
+        .catch(() => {
+          // Fall back to direct src
+        });
+    }
+
+    return () => {
+      isCancelled = true;
+      if (createdObjectUrl) {
+        try {
+          URL.revokeObjectURL(createdObjectUrl);
+        } catch {
+          // Ignore revoke errors
+        }
+      }
+    };
+  }, [src]);
+
+  const activeSrc = useMemo(() => {
+    if (!hasPrimaryError && src && src !== "N/A" && src.trim() !== "") {
+      return cachedSrc || src;
+    }
+    if (!hasFallbackError && resolvedFallbackCat) {
+      return resolvedFallbackCat;
+    }
+    return null;
+  }, [hasPrimaryError, hasFallbackError, src, cachedSrc, resolvedFallbackCat]);
+
+  const isPrimary = !hasPrimaryError && Boolean(src && src !== "N/A" && src.trim() !== "");
+  const isCatFallback = hasPrimaryError && Boolean(!hasFallbackError && resolvedFallbackCat);
+  const isGraphicPlaceholder = !activeSrc || hasFallbackError;
+
+  const handleLoad = useCallback(
+    (event: React.SyntheticEvent<HTMLImageElement, Event>) => {
+      setIsLoaded(true);
+      onLoad?.(event);
+    },
+    [onLoad]
+  );
+
+  const handleError = useCallback(
+    (event: React.SyntheticEvent<HTMLImageElement, Event>) => {
+      if (!hasPrimaryError) {
+        setHasPrimaryError(true);
+        setIsLoaded(false);
+      } else {
+        setHasFallbackError(true);
+        setIsLoaded(true);
+      }
+      onError?.(event);
+    },
+    [hasPrimaryError, onError]
+  );
+
+  const retry = useCallback(() => {
+    setHasPrimaryError(false);
+    setHasFallbackError(false);
+    setIsLoaded(false);
+  }, []);
+
+  const status: ImageStatus = useMemo(() => {
+    if (hasFallbackError || (!activeSrc && hasPrimaryError)) return "fallback-error";
+    if (hasPrimaryError) return "primary-error";
+    if (isLoaded) return "loaded";
+    return "loading";
+  }, [hasFallbackError, hasPrimaryError, activeSrc, isLoaded]);
+
+  return {
+    currentSrc: activeSrc,
+    isPrimary,
+    isCatFallback,
+    isGraphicPlaceholder,
+    isLoading: !isLoaded && Boolean(activeSrc),
+    hasError: isGraphicPlaceholder,
+    status,
+    handleLoad,
+    handleError,
+    retry,
+  };
+}

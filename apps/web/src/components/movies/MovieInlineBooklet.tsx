@@ -7,13 +7,14 @@ import {
   YoutubeButton,
   type PageFlipLeaf,
 } from "@/components/ui";
-import { useProfileSelection } from "@/app/ProfilePinContext";
+import { useProfileSelection } from "@/app/providers";
+import { X } from "lucide-react";
 import { CheckIcon, EditIcon, PlayIcon } from "@/common/Icons";
 import { playXmbCue, playXmbOpen } from "@/services/xmbAudio";
 import { getCachedPosterUrlSync } from "@/services/posterCache";
-import { getCachedObjectUrlSync } from "@/utils/imageCache";
+import { getCachedObjectUrlSync } from "@/utils/media";
 import { resolvePosterUrl } from "@/utils";
-import { WatchStatusArtwork } from "./WatchStatusArtwork";
+import { WatchStatusArtwork } from "./shared";
 import {
   BookOverview,
   isTvSeries,
@@ -45,7 +46,7 @@ function isBookletActionTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   return Boolean(
     target.closest(
-      '[data-book-row="people"] button, [data-book-row="actions"] button, [data-book-row="actions"] a, .book-overview__more',
+      '[data-book-row="people"] button, [data-book-row="actions"] button, [data-book-row="actions"] a, .book-overview__more, .book-info__close',
     ),
   );
 }
@@ -253,124 +254,135 @@ export const MovieInlineBooklet: React.FC<MovieInlineBookletProps> = ({
           <div
             className="book-page book-page--actions border-l border-white/10 select-none relative z-10 cursor-pointer"
             data-compact-page="true"
-            title="Click to close booklet"
+            title="Click empty area to close booklet"
           >
             <div className="book-actions-layout">
-              <div
-                className="book-actions-stack"
-                role="group"
-                aria-label="Mark watch status for Aaron and Electra"
-                data-book-row="people"
-              >
-                {BOOKLET_USERS.map((user) => {
-                  const isWatched = movie.watchedBy.includes(user);
-                  const isWatching = movie.watchingBy?.includes(user) ?? false;
-                  const status = isWatched
-                    ? "Watched"
-                    : isWatching
-                      ? "Watching"
-                      : "Unwatched";
-                  const nextStatus = isWatched
-                    ? "not watched"
-                    : isWatching
-                      ? "watched"
-                      : "watching";
-                  const stateClass = isWatched
-                    ? "is-watched"
-                    : isWatching
-                      ? "is-watching"
-                      : "is-unwatched";
+              <div className="book-actions-section">
+                <span className="book-actions-section__label" aria-hidden="true">
+                  Watch status
+                </span>
+                <div
+                  className="book-actions-stack"
+                  role="group"
+                  aria-label="Mark watch status for Aaron and Electra"
+                  data-book-row="people"
+                >
+                  {BOOKLET_USERS.map((user) => {
+                    const isWatched = movie.watchedBy.includes(user);
+                    const isWatching = movie.watchingBy?.includes(user) ?? false;
+                    const status = isWatched
+                      ? "Watched"
+                      : isWatching
+                        ? "Watching"
+                        : "Unwatched";
+                    const displayStatus = isWatched
+                      ? "Watched"
+                      : isWatching
+                        ? "Watching"
+                        : "To watch";
+                    const nextStatus = isWatched
+                      ? "not watched"
+                      : isWatching
+                        ? "watched"
+                        : "watching";
+                    const stateClass = isWatched
+                      ? "is-watched"
+                      : isWatching
+                        ? "is-watching"
+                        : "is-unwatched";
 
-                  const handleAvatarToggle = () => {
-                    if (onToggleUserWatched) {
-                      void onToggleUserWatched(user);
-                      return;
-                    }
-                    if (
-                      onToggleWatched &&
-                      (activeUsers.includes(user) || activeUsers.length === 0)
-                    ) {
-                      void onToggleWatched();
-                      return;
-                    }
-                    requestLogin(user);
-                  };
+                    const handleAvatarToggle = () => {
+                      if (onToggleUserWatched) {
+                        void onToggleUserWatched(user);
+                        return;
+                      }
+                      if (
+                        onToggleWatched &&
+                        (activeUsers.includes(user) || activeUsers.length === 0)
+                      ) {
+                        void onToggleWatched();
+                        return;
+                      }
+                      requestLogin(user);
+                    };
 
-                  return (
-                    <button
-                      key={user}
-                      type="button"
-                      className={`flipbook-avatar-btn flipbook-avatar-btn--stacked flipbook-avatar-btn--${user.toLowerCase()} ${stateClass}`}
-                      onClick={handleAvatarToggle}
-                      disabled={isUpdatingWatchStatus}
-                      aria-pressed={isWatched || isWatching}
-                      aria-label={`${user}: ${status}. Tap to mark as ${nextStatus}.`}
-                      title={`${user}: ${status} (Tap to cycle to ${nextStatus})`}
-                    >
-                      <span className="flipbook-avatar-btn__face">
-                        <WatchStatusArtwork
-                          user={user}
-                          status={isWatched ? "seen" : isWatching ? "watching" : "queue"}
-                          className="watch-expression-art"
-                        />
-                        <span className="flipbook-avatar-btn__badge" aria-hidden="true">
+                    return (
+                      <button
+                        key={user}
+                        type="button"
+                        className={`flipbook-avatar-btn flipbook-avatar-btn--stacked flipbook-avatar-btn--${user.toLowerCase()} ${stateClass}`}
+                        onClick={handleAvatarToggle}
+                        disabled={isUpdatingWatchStatus}
+                        aria-pressed={isWatched || isWatching}
+                        aria-label={`${user}: ${status}. Tap to mark as ${nextStatus}.`}
+                        title={`${user}: ${status} (Tap to cycle to ${nextStatus})`}
+                      >
+                        <span className="flipbook-avatar-btn__face">
+                          <WatchStatusArtwork
+                            user={user}
+                            status={isWatched ? "seen" : isWatching ? "watching" : "queue"}
+                            className="watch-expression-art"
+                          />
+                        </span>
+                        <span className="flipbook-avatar-btn__row">
+                          <span className="flipbook-avatar-btn__name">{user}</span>
+                          <span className="flipbook-avatar-btn__status">{displayStatus}</span>
+                        </span>
+                        <span className="flipbook-avatar-btn__check" aria-hidden="true">
                           {isWatched ? (
                             <CheckIcon size={10} />
                           ) : isWatching ? (
-                            <PlayIcon size={10} />
-                          ) : (
-                            "+"
-                          )}
+                            <PlayIcon size={9} />
+                          ) : null}
                         </span>
-                      </span>
-                      <span className="flipbook-avatar-btn__row">
-                        <span className="flipbook-avatar-btn__name">{user}</span>
-                        <span className="flipbook-avatar-btn__status">{status}</span>
-                      </span>
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })}
 
-                <button
-                  type="button"
-                  className={`flipbook-avatar-btn flipbook-avatar-btn--stacked flipbook-avatar-btn--both ${isBothWatched ? "is-watched" : "is-unwatched"}`}
-                  onClick={() => {
-                    if (onToggleUserWatched) {
-                      void onToggleUserWatched("Both");
-                      return;
+                  <button
+                    type="button"
+                    className={`flipbook-avatar-btn flipbook-avatar-btn--stacked flipbook-avatar-btn--both ${isBothWatched ? "is-watched" : "is-unwatched"}`}
+                    onClick={() => {
+                      if (onToggleUserWatched) {
+                        void onToggleUserWatched("Both");
+                        return;
+                      }
+                      requestLogin();
+                    }}
+                    disabled={isUpdatingWatchStatus}
+                    aria-pressed={isBothWatched}
+                    aria-label={
+                      isBothWatched
+                        ? "Both watched. Tap to clear watch status for Aaron and Electra."
+                        : "Watched by both: Tap to mark watched for both Aaron and Electra."
                     }
-                    requestLogin();
-                  }}
-                  disabled={isUpdatingWatchStatus}
-                  aria-pressed={isBothWatched}
-                  aria-label={
-                    isBothWatched
-                      ? "Both watched. Tap to clear watch status for Aaron and Electra."
-                      : "Watched by both: Tap to mark watched for both Aaron and Electra."
-                  }
-                  title={
-                    isBothWatched
-                      ? "Both watched (Tap to reset)"
-                      : "Mark watched for both Aaron & Electra"
-                  }
-                >
-                  <span className="flipbook-avatar-btn__face flipbook-avatar-btn__face--both">
-                    <WatchStatusArtwork
-                      status={isBothWatched ? "seen" : "watching"}
-                      className="user-avatar-img watch-expression-art watch-expression-art--both"
-                    />
-                  </span>
-                  <span className="flipbook-avatar-btn__row">
-                    <span className="flipbook-avatar-btn__name">Both</span>
-                    <span className="flipbook-avatar-btn__status">
-                      {isBothWatched ? "Watched" : "Mark both"}
+                    title={
+                      isBothWatched
+                        ? "Both watched (Tap to reset)"
+                        : "Mark watched for both Aaron & Electra"
+                    }
+                  >
+                    <span className="flipbook-avatar-btn__face flipbook-avatar-btn__face--both">
+                      <WatchStatusArtwork
+                        status={isBothWatched ? "seen" : "watching"}
+                        className="user-avatar-img watch-expression-art watch-expression-art--both"
+                      />
                     </span>
-                  </span>
-                </button>
+                    <span className="flipbook-avatar-btn__row">
+                      <span className="flipbook-avatar-btn__name">Both</span>
+                      <span className="flipbook-avatar-btn__status">
+                        {isBothWatched ? "Watched" : "Mark both"}
+                      </span>
+                    </span>
+                    <span className="flipbook-avatar-btn__check" aria-hidden="true">
+                      {isBothWatched ? <CheckIcon size={10} /> : null}
+                    </span>
+                  </button>
+                </div>
               </div>
 
               <div
-                className="movie-details-modal__primary-row"
+                className="movie-details-modal__primary-row book-actions-cta"
                 role="toolbar"
                 aria-label="Movie actions"
                 data-book-row="actions"
@@ -408,19 +420,34 @@ export const MovieInlineBooklet: React.FC<MovieInlineBookletProps> = ({
             title="Click to close booklet"
           >
             <header className="book-info__header">
-              <h2
-                className="movie-details-modal__title book-info__title"
-                title={movie.title}
-                data-title-length={
-                  movie.title.length > 40
-                    ? "xlong"
-                    : movie.title.length > 22
-                      ? "long"
-                      : undefined
-                }
-              >
-                {movie.title}
-              </h2>
+              <div className="book-info__title-row">
+                <h2
+                  className="movie-details-modal__title book-info__title"
+                  title={movie.title}
+                  data-title-length={
+                    movie.title.length > 40
+                      ? "xlong"
+                      : movie.title.length > 22
+                        ? "long"
+                        : undefined
+                  }
+                >
+                  {movie.title}
+                </h2>
+                <button
+                  type="button"
+                  className="book-info__close"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    requestCloseBooklet();
+                  }}
+                  aria-label="Close booklet"
+                  title="Close"
+                  data-tv-close=""
+                >
+                  <X size={11} strokeWidth={2.5} aria-hidden="true" />
+                </button>
+              </div>
               {compactMetadataLine ? (
                 <p className="book-info__meta-line">{compactMetadataLine}</p>
               ) : null}
@@ -449,6 +476,7 @@ export const MovieInlineBooklet: React.FC<MovieInlineBookletProps> = ({
       activeUsers,
       onEdit,
       requestLogin,
+      requestCloseBooklet,
       isBothWatched,
     ],
   );

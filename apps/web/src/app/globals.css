@@ -1,7 +1,5 @@
 @import "tailwindcss";
 @import "../theme/theme.css";
-@import "../components/ui/frame-effect.css";
-@import "../components/ui/vignette.css";
 
 /* ── Base resets ─────────────────────────────────────────────────── */
 *,

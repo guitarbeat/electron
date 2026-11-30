@@ -1,16 +1,21 @@
 /* Shared poster focus for arrows/D-pad; TV also highlights the surrounding controls. */
 .is-tv-runtime :focus-visible,
 .movie-library-grid :focus-visible {
-  outline: 4px solid #fff8a6 !important;
+  outline: 4px solid #f4e98c !important;
   outline-offset: 5px;
-  box-shadow: 0 0 0 8px #183b48, 0 0 26px 9px #6de8d180 !important;
-  transition: box-shadow 200ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 200ms ease;
+  box-shadow: 0 0 0 8px #183b48, 0 0 24px 8px rgba(109, 232, 209, 0.42) !important;
+  transition: box-shadow 200ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 200ms ease, transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .is-tv-runtime .movie-item-details-hit-area:focus-visible,
 .movie-library-grid .movie-item-details-hit-area:focus-visible { outline-offset: -5px; }
 .is-tv-runtime .movie-item-container:focus-within { position: relative; z-index: 5; }
 .is-tv-runtime .movie-item-container:focus-within .movie-item-watchers { opacity: 1; visibility: visible; }
 .is-tv-runtime .movie-item-container:focus-within .card-tilt-sheen { opacity: 0; }
+
+/* Tactile remote Enter press confirmation without fighting layout flow. */
+.is-tv-runtime [data-tv-pressed="true"] {
+  transform: scale(0.96) translateZ(0) !important;
+}
 
 /* Promote only the selected poster; many permanently promoted cards stutter on Fire TV. */
 .is-tv-runtime .movie-library-grid .card-tilt-wrap,
@@ -26,12 +31,16 @@
 
 @media (prefers-reduced-motion: reduce) {
   .is-tv-runtime :focus-visible,
-  .is-tv-runtime .movie-library-grid .movie-item-container {
+  .is-tv-runtime .movie-library-grid .movie-item-container,
+  .is-tv-runtime [data-tv-pressed="true"] {
     transition-duration: 0.01ms !important;
+  }
+  .is-tv-runtime [data-tv-pressed="true"] {
+    transform: none !important;
   }
 }
 
-/* Dock, filters, and chat sit outside the poster grid and were losing the couch-distance ring. */
+/* Dock, filters, and chat sit outside the poster grid and need a crisp couch-distance ring. */
 .is-tv-runtime :is(
   .y2k-command-dock,
   .movie-wall-filters,
@@ -41,11 +50,10 @@
   .account-corner-pin-sheet
 ) :focus-visible,
 .is-tv-runtime .chat-fab:focus-visible {
-  outline: 4px solid #fff8a6 !important;
+  outline: 4px solid #f4e98c !important;
   outline-offset: 4px;
-  box-shadow: 0 0 0 8px #183b48, 0 0 26px 9px #6de8d180 !important;
+  box-shadow: 0 0 0 8px #183b48, 0 0 24px 8px rgba(109, 232, 209, 0.42) !important;
 }
-
 
 /* Backdrop blur and per-poster filters are a common stall on Fire TV Stick. These are the
    genuinely expensive effects, so TV swaps them for solid lookalikes and keeps the motion. */
@@ -62,7 +70,12 @@
 
 .is-tv-runtime .movie-details-modal__backdrop,
 .is-silk-browser .movie-details-modal__backdrop {
-  background: rgba(3, 6, 12, 0.78);
+  background: rgba(8, 12, 22, 0.86);
+}
+
+.is-tv-runtime .account-pin-shield,
+.is-silk-browser .account-pin-shield {
+  background: rgba(8, 12, 22, 0.58);
 }
 
 .is-tv-runtime .drift-wall__tile img,
@@ -74,7 +87,7 @@
 
 .is-tv-runtime .drift-wall.drift-wall--modal-open,
 .is-silk-browser .drift-wall.drift-wall--modal-open {
-  opacity: 0.5;
+  opacity: 0.48;
 }
 
 /* Drift tiles keep their focus lift and fade on TV; the poster image itself has no filter
@@ -92,6 +105,149 @@
   .is-silk-browser .drift-wall { transition: none; }
 }
 
+/* 10-foot TV typography, HDR-safe warm off-white surfaces, and 44px+ hit targets. */
+.is-tv-runtime :is(
+  .frame-command-label,
+  .movie-wall-filters__trigger-label,
+  .frame-picker-trigger > span,
+  .frame-messages-trigger > span,
+  .frame-quiz-trigger > span,
+  .y2k-command-dock__profiles .profile-switcher-label
+) {
+  font-size: 0.82rem !important;
+  letter-spacing: 0.02em;
+}
+
+.is-tv-runtime .top-frame-panels .settings-menu .settings-menu__title,
+.is-tv-runtime .frame-panel-heading h2 {
+  font-size: 1.25rem;
+}
+
+.is-tv-runtime .top-frame-panels .settings-menu .settings-menu__result,
+.is-tv-runtime .top-frame-panels .settings-menu .settings-menu__clear {
+  font-size: 0.94rem;
+}
+
+.is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__close,
+.is-tv-runtime .frame-panel-heading button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.is-tv-runtime .frame-panel-heading button.frame-panel-heading__switch {
+  min-height: 2.75rem;
+  padding: 0 0.95rem !important;
+  font-size: 0.94rem;
+}
+
+.is-tv-runtime .settings-menu__tabs {
+  padding: 0.25rem;
+  background: rgba(21, 20, 15, 0.2);
+}
+
+.is-tv-runtime .settings-menu__tab-btn {
+  min-height: 2.75rem;
+  padding: 0.35rem 0.9rem;
+  font-size: 0.96rem;
+}
+
+.is-tv-runtime .settings-menu__genres-toggle {
+  min-height: 2.5rem;
+  padding: 0.3rem 0.85rem;
+  font-size: 0.88rem;
+}
+
+.is-tv-runtime .y2k-command-dock .y2k-symbol-control .y2k-search-capsule__input {
+  font-size: 1.1rem;
+}
+
+.is-tv-runtime .y2k-command-dock .y2k-symbol-control .y2k-search-capsule__clear,
+.is-tv-runtime .y2k-command-dock .y2k-symbol-control .y2k-search-capsule__submit {
+  min-height: 2.5rem;
+  font-size: 0.94rem;
+}
+
+.is-tv-runtime .dyn-notch-quick-picks__chip {
+  min-height: 2.6rem;
+  padding: 0.25rem 0.85rem;
+  font-size: 0.92rem;
+  background: #edeae2;
+  border-color: rgba(21, 20, 15, 0.34);
+}
+
+.is-tv-runtime .dyn-notch-quick-picks__chip.is-active {
+  background: #183b48;
+  border-color: #183b48;
+  color: #f4e98c;
+}
+
+.is-tv-runtime .frame-corner-profiles .profile-settings-menu {
+  width: 18rem;
+}
+
+.is-tv-runtime .frame-corner-profiles .profile-settings-title {
+  font-size: 1.15rem;
+}
+
+.is-tv-runtime .frame-corner-profiles .profile-settings-subtitle {
+  font-size: 0.88rem;
+}
+
+.is-tv-runtime .frame-corner-profiles .profile-settings-action-btn {
+  min-height: 2.85rem;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.96rem;
+}
+
+.is-tv-runtime .account-corner-pin-sheet #pin-dialog-title,
+.is-tv-runtime .account-corner-pin-sheet #profile-chooser-title {
+  font-size: 1.25rem;
+}
+
+.is-tv-runtime .account-corner-pin-sheet #pin-dialog-desc,
+.is-tv-runtime .account-corner-pin-sheet #profile-chooser-desc {
+  font-size: 0.94rem;
+}
+
+.is-tv-runtime .account-corner-pin-sheet .profile-chooser-card {
+  min-height: 7.5rem;
+  padding: 1rem 0.75rem;
+  background: #edeae2;
+}
+
+.is-tv-runtime .account-corner-pin-sheet .profile-chooser-card__name {
+  font-size: 1.08rem;
+}
+
+.is-tv-runtime .account-corner-pin-sheet .profile-chooser-card__meta {
+  font-size: 0.86rem;
+}
+
+.is-tv-runtime .account-corner-pin-sheet .profile-chooser-card__kbd {
+  display: none;
+}
+
+.is-tv-runtime .account-corner-pin-sheet [aria-label="Keypad"] button {
+  min-height: 3.6rem;
+  background: #edeae2;
+  border-color: rgba(23, 23, 23, 0.32);
+  font-size: 1.05rem;
+}
+
+.is-tv-runtime .account-corner-pin-sheet [aria-label="Keypad"] button span:first-child {
+  font-size: 1.45rem;
+}
+
+.is-tv-runtime .account-corner-pin-sheet [aria-label="Keypad"] button span + span {
+  font-size: 0.72rem;
+}
+
+.is-tv-runtime .account-corner-pin-sheet .pin-digit-slot {
+  width: 3.1rem;
+  height: 3.35rem;
+  background: #edeae2;
+}
+
 /* Book and detail chips are read from the couch. Desktop sizes stay put. */
 .is-tv-runtime .booklet-nav button {
   min-height: 2.75rem;
@@ -101,7 +257,7 @@
 }
 .is-tv-runtime .booklet-nav__hint {
   font-size: 1rem;
-  color: rgba(255, 255, 255, 0.86);
+  color: rgba(237, 234, 226, 0.88);
 }
 @media (max-height: 640px) {
   .is-tv-runtime .booklet-nav__hint { display: none; }

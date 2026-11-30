@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { selectVisibleMessages } from "./index";
 /** @vitest-environment jsdom */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderHook, waitFor, cleanup } from "@testing-library/react";
@@ -40,4 +42,21 @@ it("shows saved messages right away and still refreshes them on open", async () 
   expect(result.current.data).toHaveLength(1);
   await waitFor(() => expect(result.current.data).toHaveLength(2));
   expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+describe("selectVisibleMessages (merged)", () => {
+  const test = it;
+test("an empty inbox stays empty instead of showing sample lines", () => {
+  assert.deepEqual(selectVisibleMessages([]), []);
+});
+
+test("a missing snapshot stays empty while the request is still loading", () => {
+  assert.deepEqual(selectVisibleMessages(undefined), []);
+  assert.deepEqual(selectVisibleMessages(null), []);
+});
+
+test("server messages are shown unchanged", () => {
+  const messages = [{ id: "1", content: "Tonight?" }];
+  assert.deepEqual(selectVisibleMessages(messages), messages);
+});
 });

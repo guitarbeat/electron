@@ -6,7 +6,7 @@ import "@testing-library/jest-dom/vitest";
 import type { Movie } from "@/shared/types";
 import { TopFrameProvider, TopFrameViewport } from "@/app/TopFramePanels";
 import { MovieWallFilters } from "./MovieWallFilters";
-import { DEFAULT_MOVIE_WALL_FILTERS, filterMovieWall } from "./movieWallFilterUtils";
+import { DEFAULT_MOVIE_WALL_FILTERS, filterMovieWall } from "./movieWallUtils";
 
 const movies: Movie[] = [
   { id: "queue", title: "Queued Film", addedBy: "Aaron", watchedBy: [], createdAt: "2026-01-01" },
@@ -102,3 +102,40 @@ it("supports tabbed notch navigation between Filters, Genres & Sort, and Prefere
   fireEvent.click(tabs[2]);
   expect(tabs[2]).toHaveAttribute("aria-selected", "true");
 });
+
+it("moves the spring tab pill and emits dynamic-notch:tab-change on keyboard tab switches", () => {
+  const events: Array<{ notch: string; tab: string; direction: number }> = [];
+  const onTabChange = (event: Event) => {
+    events.push((event as CustomEvent<{ notch: string; tab: string; direction: number }>).detail);
+  };
+  window.addEventListener("dynamic-notch:tab-change", onTabChange);
+  try {
+    render(<Filters />);
+    fireEvent.click(screen.getByRole("button", { name: "Settings", exact: true }));
+    const tablist = screen.getByRole("tablist", { name: "Settings and filter sections" });
+    const tabs = screen.getAllByRole("tab");
+
+    expect(tabs[0].querySelector(".settings-menu__tab-pill")).toBeInTheDocument();
+    expect(tabs[1].querySelector(".settings-menu__tab-pill")).not.toBeInTheDocument();
+
+    fireEvent.keyDown(tablist, { key: "ArrowRight" });
+    expect(tabs[1]).toHaveAttribute("aria-selected", "true");
+    expect(tabs[1]).toHaveFocus();
+    expect(tabs[1].querySelector(".settings-menu__tab-pill")).toBeInTheDocument();
+    expect(tabs[0].querySelector(".settings-menu__tab-pill")).not.toBeInTheDocument();
+    expect(events.at(-1)).toEqual({ notch: "settings", tab: "genres", direction: 1 });
+
+    fireEvent.keyDown(tablist, { key: "End" });
+    expect(tabs[2]).toHaveAttribute("aria-selected", "true");
+    expect(tabs[2]).toHaveFocus();
+    expect(events.at(-1)).toEqual({ notch: "settings", tab: "settings", direction: 1 });
+
+    fireEvent.keyDown(tablist, { key: "Home" });
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+    expect(tabs[0]).toHaveFocus();
+    expect(events.at(-1)).toEqual({ notch: "settings", tab: "filters", direction: -1 });
+  } finally {
+    window.removeEventListener("dynamic-notch:tab-change", onTabChange);
+  }
+});
+

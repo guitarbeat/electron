@@ -23,8 +23,9 @@ import React, {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { motion, useReducedMotion } from "motion/react";
 import { CornerDownLeft, SlidersHorizontal, X } from "lucide-react";
-import { burstConfetti } from "@/components/movies/settingsFun";
+import { burstConfetti } from "@/components/movies/movieWallUtils";
 import { AccountPinViewport, TopFramePanel, TopFrameViewport, useTopFrame } from "@/app/TopFramePanels";
 import {
   collapseAllNotches,
@@ -32,14 +33,14 @@ import {
   useNotchGripDrag,
   useNotchMagneticPhysics,
 } from "@/app/dynamicNotch";
-import { lazyWithRetry } from "@/utils/lazyWithRetry";
+import { lazyWithRetry } from "@/utils/core";
 import { Button, ProfileMenu } from "@/components/ui";
-import { concurrentMap } from "@/utils/concurrency";
+import { concurrentMap } from "@/utils/core";
 import { PlusIcon } from "@/common/Icons";
 import { NavbarToastViewport, useUser, useToast } from "@/app/providerContexts";
-import { useProfileSelection } from "@/app/ProfilePinContext";
-import { useMovies } from "@/hooks/movies";
-import { useSuggestions } from "@/hooks/suggestions";
+import { useProfileSelection } from "@/app/providers";
+import { useMovies } from "@/hooks/useLibraryData";
+import { useSuggestions } from "@/hooks/useLibraryData";
 import {
   searchMovieAutocomplete,
   getCachedMovieAutocomplete,
@@ -67,7 +68,7 @@ import {
   useWorkspaceAutocompleteDismiss,
   useWorkspaceAutocompleteNavigation,
   useWorkspaceSearchInputHandle,
-} from "@/components/ui/lib/workspaceListAutocomplete";
+} from "@/components/ui/uiUtils";
 import {
   buildLibraryAutocompleteRows,
   libraryAutocompleteGroupLabel,
@@ -77,7 +78,7 @@ import {
   type LibraryAutocompleteRow,
   type LibrarySelection,
   type LibrarySubmitKind,
-} from "./lib";
+} from "./libraryUtils";
 
 const MoviePickerPanel = lazyWithRetry(() => import("@/components/spin-wheel/SpinWheelGame"));
 const MessageBoardPanel = lazyWithRetry(() =>
@@ -105,7 +106,42 @@ export interface LibrarySearchProps {
   /** Titles left on the wall after the search, shown inside the expanded Search notch. */
   searchResultCount?: number;
   libraryCount?: number;
+  /** Currently selected movie ID on the wall, triggering subtle dynamic notch entry/expand motion. */
+  selectedMovieId?: string | null;
   onOpenMovie: (movieId: string) => void;
+}
+
+const RECENT_SEARCHES_KEY = "electron_recent_library_searches_v1";
+const MAX_RECENT_SEARCHES = 4;
+
+function loadRecentSearches(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(RECENT_SEARCHES_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      .slice(0, MAX_RECENT_SEARCHES);
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentSearch(term: string, current: string[]): string[] {
+  const clean = term.trim();
+  if (clean.length < 2) return current;
+  const next = [
+    clean,
+    ...current.filter((item) => item.toLowerCase() !== clean.toLowerCase()),
+  ].slice(0, MAX_RECENT_SEARCHES);
+  try {
+    window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota / privacy mode failures
+  }
+  return next;
 }
 
 /* ==========================================================================
@@ -125,12 +161,15 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
       onOpenMovie,
       searchResultCount,
       libraryCount,
+      selectedMovieId = null,
     },
     forwardedRef,
   ) => {
     const [query, setQuery] = useState("");
     const [isFocused, setIsFocused] = useState(false);
     const { modalOpen } = useTopFrame();
+    const shouldReduceMotion = useReducedMotion();
+    const [movieSelectPulse, setMovieSelectPulse] = useState(0);
     const [pickerOpen, setPickerOpen] = useState(false);
     const [messagesOpen, setMessagesOpen] = useState(false);
     const pickerTriggerRef = useRef<HTMLButtonElement>(null);
@@ -185,6 +224,43 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
         window.removeEventListener("open-chat-experience", handleOpenMessages);
         window.removeEventListener("open-messages-experience", handleOpenMessages);
         window.removeEventListener("toggle-chat-panel", handleToggleMessages);
+      };
+    }, []);
+
+    useEffect(() => {
+      if (!selectedMovieId) return;
+      setMovieSelectPulse((prev) => prev + 1);
+    }, [selectedMovieId]);
+
+    useEffect(() => {
+      const handleMovieSelected = () => {
+        setMovieSelectPulse((prev) => prev + 1);
+      };
+      window.addEventListener("workspace:movie-selected", handleMovieSelected);
+      return () => {
+        window.removeEventListener("workspace:movie-selected", handleMovieSelected);
+      };
+    }, []);
+
+    const [tabSwitchPulse, setTabSwitchPulse] = useState<{
+      notch: string;
+      seq: number;
+      direction: number;
+    }>({ notch: "", seq: 0, direction: 1 });
+    const [recentSearches, setRecentSearches] = useState<string[]>(loadRecentSearches);
+
+    useEffect(() => {
+      const handleTabChange = (event: Event) => {
+        const detail = (event as CustomEvent<{ notch?: string; direction?: number }>).detail;
+        setTabSwitchPulse((prev) => ({
+          notch: detail?.notch ?? "settings",
+          seq: prev.seq + 1,
+          direction: detail?.direction ?? 1,
+        }));
+      };
+      window.addEventListener("dynamic-notch:tab-change", handleTabChange);
+      return () => {
+        window.removeEventListener("dynamic-notch:tab-change", handleTabChange);
       };
     }, []);
 
@@ -283,6 +359,53 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
     const primaryLabel = librarySubmitLabel(submitKind, isGuest);
     const hasQuery = trimmed.length > 0;
     const addExpanded = isAddExpanded || (Boolean(query) && !isSearchExpanded) || isBusy;
+
+    const quickPickChips = useMemo(() => {
+      const chips: Array<{ label: string; kind: "recent" | "genre" }> = [];
+      const seen = new Set<string>();
+      for (const term of recentSearches) {
+        const key = term.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        chips.push({ label: term, kind: "recent" });
+      }
+      const genreCounts = new Map<string, number>();
+      for (const movie of movies) {
+        if (!movie.genre) continue;
+        for (const rawGenre of movie.genre.split(",")) {
+          const g = rawGenre.trim();
+          if (!g || g.toLowerCase() === "n/a") continue;
+          genreCounts.set(g, (genreCounts.get(g) ?? 0) + 1);
+        }
+      }
+      const topGenres = Array.from(genreCounts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .map(([g]) => g);
+      for (const genre of topGenres) {
+        if (chips.length >= 6) break;
+        const key = genre.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        chips.push({ label: genre, kind: "genre" });
+      }
+      return chips;
+    }, [movies, recentSearches]);
+
+    const applyQuickPick = useCallback(
+      (term: string, kind: "recent" | "genre") => {
+        const alreadySelected = searchQuery.trim().toLowerCase() === term.toLowerCase();
+        setIsSearchPinnedCollapsed(false);
+        if (alreadySelected) {
+          onSearchQueryChange("");
+        } else {
+          onSearchQueryChange(term);
+          if (kind === "recent") {
+            setRecentSearches((prev) => saveRecentSearch(term, prev));
+          }
+        }
+      },
+      [onSearchQueryChange, searchQuery],
+    );
 
     /* Exclusive notch expansion controller */
     useExclusiveNotch("search", isSearchExpanded, () => {
@@ -583,7 +706,7 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
     const saveMovieEntry = useCallback(
       async (
         movieTitle: string,
-        movieMeta?: { imdbID?: string; type?: string },
+        movieMeta?: Pick<MovieAutocompleteResult, "imdbID" | "type">,
       ) => {
         const cleanTitle = movieTitle.trim();
         if (isBusy || !cleanTitle) return;
@@ -645,6 +768,7 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
 
     const selectRow = useCallback(
       async (row: LibraryAutocompleteRow) => {
+        setMovieSelectPulse((prev) => prev + 1);
         if (row.selection?.kind === "library-movie") {
           revealLibraryItem(row.selection);
           hideAutocomplete();
@@ -774,6 +898,70 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
         Boolean(fetchError) ||
         trimmed.length >= 2);
 
+    const getNotchMotionProps = useCallback(
+      (edge: "top" | "bottom", staggerIndex: number, notchName?: string) => {
+        if (shouldReduceMotion) {
+          return {
+            initial: { opacity: 0 },
+            animate: { opacity: 1 },
+            transition: { duration: 0.14 },
+          };
+        }
+        const dirY = edge === "top" ? -8 : 8;
+        const isTabSwitchTarget =
+          Boolean(notchName) &&
+          tabSwitchPulse.seq > 0 &&
+          tabSwitchPulse.notch === notchName;
+        if (isTabSwitchTarget) {
+          const shiftX = tabSwitchPulse.direction * 2;
+          return {
+            initial: false as const,
+            animate: {
+              opacity: 1,
+              x: [shiftX, 0],
+              y: [edge === "top" ? -2 : 2, 0],
+              scaleX: [0.992, 1.006, 1],
+              scaleY: [0.985, 1.008, 1],
+            },
+            transition: {
+              type: "spring" as const,
+              stiffness: 430,
+              damping: 32,
+              mass: 0.65,
+            },
+          };
+        }
+        if (movieSelectPulse > 0) {
+          return {
+            initial: false as const,
+            animate: {
+              opacity: 1,
+              y: [dirY * 0.65, 0],
+              scaleY: [0.92, 1.035, 1],
+              scaleX: [0.97, 1.015, 1],
+            },
+            transition: {
+              duration: 0.42,
+              ease: [0.22, 1, 0.36, 1] as [number, number, number, number],
+              delay: staggerIndex * 0.025,
+            },
+          };
+        }
+        return {
+          initial: { opacity: 0, y: dirY, scaleY: 0.9, scaleX: 0.96 },
+          animate: { opacity: 1, y: 0, scaleY: 1, scaleX: 1 },
+          transition: {
+            type: "spring" as const,
+            stiffness: 380,
+            damping: 28,
+            mass: 0.65,
+            delay: staggerIndex * 0.03,
+          },
+        };
+      },
+      [movieSelectPulse, shouldReduceMotion, tabSwitchPulse],
+    );
+
     /* ==========================================================================
        Section 6: JSX Render Tree
        ========================================================================== */
@@ -802,15 +990,22 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                 }
               }}
             >
-              <span className="dyn-notch" data-notch="search" aria-hidden="true">
+              <motion.span
+                key={`notch-search-${movieSelectPulse}`}
+                className="dyn-notch"
+                data-notch="search"
+                aria-hidden="true"
+                {...getNotchMotionProps("top", 0, "search")}
+              >
                 <i className="dyn-notch__grip" {...searchGrip} />
-              </span>
+              </motion.span>
               <button
                 ref={searchTriggerRef}
                 type="button"
                 className="y2k-symbol-control__trigger y2k-symbol-control__trigger--artwork"
                 aria-label="Search movies (/)"
                 title="Search watchlist (/)"
+                data-notch-trigger="top"
                 aria-expanded={searchExpanded}
                 aria-controls={searchInputId}
                 onClick={focusSearchInput}
@@ -822,7 +1017,13 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
               </button>
 
               {searchQuery && !searchExpanded ? (
-                <span className="dyn-notch-status-badge" aria-live="polite">
+                <motion.span
+                  className="dyn-notch-status-badge"
+                  aria-live="polite"
+                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: -8, scale: 0.92 }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 28 }}
+                >
                   <button
                     type="button"
                     className="dyn-notch-status-badge__text"
@@ -845,7 +1046,7 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                   >
                     <X size={11} />
                   </button>
-                </span>
+                </motion.span>
               ) : null}
 
               <div className="y2k-symbol-control__field" hidden={!searchExpanded}>
@@ -864,6 +1065,10 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                   autoComplete="off"
                   onKeyDown={(event) => {
                     if (event.nativeEvent.isComposing) return;
+                    if (event.key === "Enter" && searchQuery.trim().length >= 2) {
+                      setRecentSearches((prev) => saveRecentSearch(searchQuery, prev));
+                      return;
+                    }
                     if (event.key === "Escape") {
                       event.preventDefault();
                       event.stopPropagation();
@@ -893,17 +1098,59 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
               </div>
 
               {searchExpanded ? (
-                <p className="dyn-notch-hint" aria-live="polite">
-                  {searchQuery && searchResultCount !== undefined ? (
-                    <span>
-                      <strong>{searchResultCount}</strong> of {libraryCount ?? searchResultCount}{" "}
-                      {(libraryCount ?? searchResultCount) === 1 ? "title" : "titles"} match
-                    </span>
-                  ) : (
-                    <span>Filters the wall as you type</span>
-                  )}
-                  <span className="dyn-notch-hint__keys" aria-hidden="true">Esc closes</span>
-                </p>
+                <>
+                  <motion.p
+                    className="dyn-notch-hint"
+                    aria-live="polite"
+                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    {searchQuery && searchResultCount !== undefined ? (
+                      <span>
+                        <strong>{searchResultCount}</strong> of {libraryCount ?? searchResultCount}{" "}
+                        {(libraryCount ?? searchResultCount) === 1 ? "title" : "titles"} match
+                      </span>
+                    ) : (
+                      <span>Filters the wall as you type</span>
+                    )}
+                    <span className="dyn-notch-hint__keys" aria-hidden="true">Esc closes</span>
+                  </motion.p>
+                  {quickPickChips.length > 0 ? (
+                    <motion.div
+                      className="dyn-notch-quick-picks"
+                      role="group"
+                      aria-label="Quick search suggestions"
+                      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={
+                        shouldReduceMotion
+                          ? { duration: 0.14 }
+                          : { type: "spring", stiffness: 420, damping: 32, mass: 0.65 }
+                      }
+                    >
+                      {quickPickChips.map((chip) => {
+                        const isActiveChip =
+                          searchQuery.trim().toLowerCase() === chip.label.toLowerCase();
+                        return (
+                          <button
+                            key={chip.label.toLowerCase()}
+                            type="button"
+                            className={`dyn-notch-quick-picks__chip${isActiveChip ? " is-active" : ""}`}
+                            aria-pressed={isActiveChip}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => applyQuickPick(chip.label, chip.kind)}
+                          >
+                            {chip.kind === "recent" ? (
+                              <span className="dyn-notch-quick-picks__tag" aria-hidden="true">Recent</span>
+                            ) : null}
+                            <span>{chip.label}</span>
+                          </button>
+                        );
+                      })}
+                    </motion.div>
+                  ) : null}
+                </>
               ) : null}
             </div>
 
@@ -928,9 +1175,15 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                 handlePrimary();
               }}
             >
-              <span className="dyn-notch" data-notch="add" aria-hidden="true">
+              <motion.span
+                key={`notch-add-${movieSelectPulse}`}
+                className="dyn-notch"
+                data-notch="add"
+                aria-hidden="true"
+                {...getNotchMotionProps("top", 2, "add")}
+              >
                 <i className="dyn-notch__grip" {...addGrip} />
-              </span>
+              </motion.span>
               <div
                 className={`y2k-search-capsule${isFocused ? " is-focused" : ""}${isLoading || isBusy ? " is-loading" : ""}`}
               >
@@ -940,6 +1193,7 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                   className="y2k-symbol-control__trigger y2k-symbol-control__trigger--artwork"
                   aria-label="Add a movie or show (Cmd+K)"
                   title="Add a movie or show (Cmd/Ctrl+K)"
+                  data-notch-trigger="top"
                   aria-expanded={addExpanded}
                   aria-controls={addInputId}
                   onClick={focusAddInput}
@@ -1055,10 +1309,15 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
               </div>
 
               {addExpanded && !(showPanel && isOpen) ? (
-                <p className="dyn-notch-hint">
+                <motion.p
+                  className="dyn-notch-hint"
+                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                >
                   <span>{hasQuery ? "Enter adds it to the wall" : "Type a movie or show"}</span>
                   <span className="dyn-notch-hint__keys" aria-hidden="true">Esc closes</span>
-                </p>
+                </motion.p>
               ) : null}
             </form>
 
@@ -1081,9 +1340,15 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                     }
                   }}
                 >
-                  <span className="dyn-notch" data-notch="settings" aria-hidden="true">
+                  <motion.span
+                    key={`notch-settings-${movieSelectPulse}`}
+                    className="dyn-notch"
+                    data-notch="settings"
+                    aria-hidden="true"
+                    {...getNotchMotionProps("bottom", 3, "settings")}
+                  >
                     <i className="dyn-notch__grip" {...settingsGrip} />
-                  </span>
+                  </motion.span>
                   {renderFilterSlot(
                     <div className="settings-menu__switches">
                       {viewSlot}
@@ -1101,19 +1366,29 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                   role="region"
                   aria-label="Activities and messages"
                 >
-                  <span className="dyn-notch" data-notch="activities" aria-hidden="true">
+                  <motion.span
+                    key={`notch-activities-${movieSelectPulse}`}
+                    className="dyn-notch"
+                    data-notch="activities"
+                    aria-hidden="true"
+                    {...getNotchMotionProps("top", 1, "activities")}
+                  >
                     <i className="dyn-notch__grip" {...activitiesGrip} />
-                  </span>
+                  </motion.span>
                   <button
                     ref={pickerTriggerRef}
                     type="button"
                     className="frame-picker-trigger"
                     data-closes-settings
+                    data-notch-trigger="top"
                     aria-label="Pick a movie"
                     aria-expanded={pickerOpen}
                     aria-controls="top-frame-movie-picker"
                     onClick={(event) => {
                       if (!pickerOpen) burstConfetti(event.currentTarget);
+                      if (messagesOpen) {
+                        setTabSwitchPulse((prev) => ({ notch: "activities", seq: prev.seq + 1, direction: -1 }));
+                      }
                       setMessagesOpen(false);
                       setPickerOpen((open) => !open);
                     }}
@@ -1129,10 +1404,14 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                     type="button"
                     className="frame-messages-trigger"
                     data-closes-settings
+                    data-notch-trigger="top"
                     aria-label="Messages"
                     aria-expanded={messagesOpen}
                     aria-controls="top-frame-messages"
                     onClick={() => {
+                      if (pickerOpen) {
+                        setTabSwitchPulse((prev) => ({ notch: "activities", seq: prev.seq + 1, direction: 1 }));
+                      }
                       setPickerOpen(false);
                       setMessagesOpen((open) => !open);
                     }}
@@ -1207,7 +1486,7 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                       <SlidersHorizontal size={14} aria-hidden="true" />
                       <span>Settings</span>
                     </button>
-                    <button type="button" onClick={closePicker} aria-label="Close movie picker">
+                    <button type="button" data-tv-close="" onClick={closePicker} aria-label="Close movie picker">
                       <X size={20} />
                     </button>
                   </div>
@@ -1254,9 +1533,22 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
 
           {/* Subbar Selection & Recommendation Bar */}
           {selection?.kind === "movie-result" || (hasQuery && submitKind === "movie" && currentUser) ? (
-            <div className="y2k-command-dock__subbar">
+            <motion.div
+              className="y2k-command-dock__subbar"
+              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -10, scaleY: 0.9, scaleX: 0.96 }}
+              animate={{ opacity: 1, y: 0, scaleY: 1, scaleX: 1 }}
+              transition={{ type: "spring", stiffness: 420, damping: 28, mass: 0.65 }}
+            >
               {selection?.kind === "movie-result" ? (
-                <div className="curved-library-search__selection" role="status" aria-live="polite">
+                <motion.div
+                  key={selection.imdbID ?? selection.title}
+                  className="curved-library-search__selection"
+                  role="status"
+                  aria-live="polite"
+                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.94 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ type: "spring", stiffness: 440, damping: 26 }}
+                >
                   <span>
                     <span aria-hidden="true">✓</span> Selected <strong>{selection.title}</strong>
                   </span>
@@ -1272,7 +1564,7 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                   >
                     Change
                   </button>
-                </div>
+                </motion.div>
               ) : null}
 
               {hasQuery && submitKind === "movie" && currentUser ? (
@@ -1292,7 +1584,7 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                   </Button>
                 </WorkspaceSearchActions>
               ) : null}
-            </div>
+            </motion.div>
           ) : null}
 
           {/* Autocomplete Dropdown Listbox */}
@@ -1391,9 +1683,15 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                   aria-label="Account controls"
                   inert={modalOpen}
                 >
-                  <span className="dyn-notch" data-notch="profiles" aria-hidden="true">
+                  <motion.span
+                    key={`notch-profiles-${movieSelectPulse}`}
+                    className="dyn-notch"
+                    data-notch="profiles"
+                    aria-hidden="true"
+                    {...getNotchMotionProps("bottom", 4, "profiles")}
+                  >
                     <i className="dyn-notch__grip" {...profilesGrip} />
-                  </span>
+                  </motion.span>
                   <ProfileMenu />
                 </div>
                 <AccountPinViewport />
