@@ -145,6 +145,7 @@ if (existsSync(scriptsDir)) {
     'run-node-tests.mjs',
     'smoke-test-deployment.mjs',
     'verify-repo-hygiene.mjs',
+    'verify-api-runtime.mjs',
     'verify-vercel-output.mjs',
   ]);
 

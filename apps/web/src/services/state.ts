@@ -10,7 +10,7 @@ import {
   isValidUrl,
   parseJsonContent,
   sanitizeInput,
-} from "../utils/core.ts";
+} from "../utils/core.js";
 import type {
   MatchmakerGame,
   Message,
@@ -28,7 +28,7 @@ import {
   isLegacyDefaultQuizQuestions,
   type QuizCharacter,
   type QuizQuestion,
-} from "../shared/quizData.ts";
+} from "../shared/quizData.js";
 import { reconcileMatchmakerStatus } from "../components/matchmaker/matchmakerGame.js";
 
 
