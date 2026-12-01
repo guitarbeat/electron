@@ -2692,7 +2692,7 @@ body:has(.movie-details-modal) .frame-corner-profiles {
 .workspace-search__stage.y2k-command-dock {
   position: fixed;
   inset: 0;
-  z-index: auto;
+  z-index: 1100; /* above .dyn-notch-scrim (79) so open notch panels take clicks */
   width: auto;
   padding: 0;
   transform: none;
@@ -2706,7 +2706,7 @@ body:has(.movie-details-modal) .frame-corner-profiles {
 .library-workspace > .workspace-search__stage:has(.is-autocomplete-active),
 .workspace-search__stage.y2k-command-dock:focus-within,
 .workspace-search__stage.y2k-command-dock:has(.is-autocomplete-active) {
-  z-index: auto;
+  z-index: 1250;
 }
 
 @keyframes searchBarSlideIn {

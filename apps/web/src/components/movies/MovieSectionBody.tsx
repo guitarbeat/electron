@@ -157,6 +157,10 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
     DEFAULT_MOVIE_WALL_FILTERS,
   );
 
+  // Keyboard/remote users must not be dropped onto <body> when a booklet opens or folds shut:
+  // move focus into the opened booklet, and back to its poster once it closes.
+  const pendingBookletFocusRef = React.useRef<{ movieId: string; target: "booklet" | "card" } | null>(null);
+
   const openMovieSet = React.useMemo(() => new Set(openMovieIds), [openMovieIds]);
   const closingMovieSet = React.useMemo(() => new Set(closingMovieIds), [closingMovieIds]);
 
@@ -212,6 +216,7 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
         setMovieOrigins((prev) => ({ ...prev, [movie.id]: origin }));
       }
       setClosingMovieIds((prev) => prev.filter((id) => id !== movie.id));
+      pendingBookletFocusRef.current = { movieId: movie.id, target: "booklet" };
       setOpenMovieIds((prev) =>
         prev.includes(movie.id) ? prev : [...prev, movie.id],
       );
@@ -237,6 +242,13 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
   );
 
   const closeMovieBooklet = React.useCallback((movieId: string) => {
+    if (typeof document !== "undefined") {
+      const active = document.activeElement;
+      const item = gridCanvasRef.current?.querySelector(`[data-movie-id="${CSS.escape(movieId)}"]`);
+      if (!active || active === document.body || (item && item.contains(active))) {
+        pendingBookletFocusRef.current = { movieId, target: "card" };
+      }
+    }
     setClosingMovieIds((prev) => prev.filter((id) => id !== movieId));
     setOpenMovieIds((prev) => prev.filter((id) => id !== movieId));
     setBookletClosedIds((prev) => {
@@ -246,6 +258,35 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
       return next;
     });
   }, []);
+
+  React.useEffect(() => {
+    const pending = pendingBookletFocusRef.current;
+    if (!pending || typeof window === "undefined") return undefined;
+    let frame = 0;
+    const startedAt = performance.now();
+    const tryFocus = () => {
+      const elapsed = performance.now() - startedAt;
+      const canvas = gridCanvasRef.current;
+      const item = canvas?.querySelector<HTMLElement>(`[data-movie-id="${CSS.escape(pending.movieId)}"]`);
+      const target =
+        pending.target === "booklet"
+          ? (item?.querySelector<HTMLElement>('[data-book-row="actions"] :is(a[href], button)') ??
+            (elapsed > 1500 ? item?.querySelector<HTMLElement>("[data-book-row] button") : null))
+          : item?.querySelector<HTMLElement>(".movie-item-details-hit-area");
+      if (target) {
+        target.focus({ preventScroll: true });
+        // Leaves are inert while the cover turns; keep trying until focus actually lands.
+        if (document.activeElement === target) {
+          pendingBookletFocusRef.current = null;
+          return;
+        }
+      }
+      // The spread mounts once the cover has turned; give up quietly if it never does.
+      if (elapsed < 2500) frame = window.requestAnimationFrame(tryFocus);
+    };
+    frame = window.requestAnimationFrame(tryFocus);
+    return () => window.cancelAnimationFrame(frame);
+  }, [openMovieIds, closingMovieIds]);
 
   const toggleMovieBooklet = React.useCallback(
     (movie: Movie) => {
