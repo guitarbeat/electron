@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 
 async function open(page: Page) {
   await page.route("https://**/*", (route) => route.abort());
@@ -9,7 +9,7 @@ async function open(page: Page) {
 }
 
 const notchBox = (page: Page, name: string) =>
-  page.locator(`.dyn-notch[data-notch="${name}"]`).evaluate((element) => {
+  page.locator(`.dyn-notch:not(.dyn-notch--frame)[data-notch="${name}"]`).evaluate((element) => {
     const { width, height } = element.getBoundingClientRect();
     return { width: Math.round(width), height: Math.round(height) };
   });
@@ -32,7 +32,7 @@ test.describe("dynamic notches", () => {
     // The panel sits inside the notch body, flush with it, and fits on screen.
     const fit = await panel.evaluate((element) => {
       const panelBox = element.getBoundingClientRect();
-      const notch = document.querySelector('.dyn-notch[data-notch="settings"]')!.getBoundingClientRect();
+      const notch = document.querySelector('.dyn-notch:not(.dyn-notch--frame)[data-notch="settings"]')!.getBoundingClientRect();
       return { top: panelBox.top >= 0, insideLeft: panelBox.left >= notch.left - 1, insideRight: panelBox.right <= notch.right + 1, insideTop: panelBox.top >= notch.top - 1 };
     });
     expect(fit).toEqual({ top: true, insideLeft: true, insideRight: true, insideTop: true });

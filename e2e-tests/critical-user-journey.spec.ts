@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 test.describe("Critical User Journey - Movies & Exploration", () => {
   test("user can browse the library, view movie details, and search for suggestions", async ({
@@ -68,39 +68,36 @@ test.describe("Critical User Journey - Movies & Exploration", () => {
     const movieCards = page.locator(".movie-item-container");
     await expect(movieCards.first()).toBeVisible();
 
-    // 4. Open a known movie rather than a pending suggestion card.
+    // 4. Close the add menu (its scrim covers the wall), then open a known movie rather than a
+    //    pending suggestion card.
+    await page.keyboard.press("Escape");
+    await expect(searchInput).toBeHidden();
     await page
       .getByRole("button", {
         name: 'View details for "Everything Everywhere All at Once"',
       })
-      .click({ force: true });
+      .click();
 
-    // 5. Verify Movie Details dialog is opened
-    const detailsDialog = page.getByRole("dialog");
-    await expect(detailsDialog).toBeVisible();
-    await expect(page.locator(".movie-library-grid--modal-open")).toHaveCSS(
-      "filter",
-      "blur(5px) brightness(0.68) saturate(0.78)",
-    );
-    await expect(
-      detailsDialog.locator(".movie-details-modal__backdrop"),
-    ).toHaveCSS("backdrop-filter", "blur(2px)");
-    await expect(
-      detailsDialog.getByRole("button", {
-        name: "Page 1 of 2 (turned)",
-      }),
-    ).toHaveAttribute("aria-pressed", "true");
-    const closeDetailsButton = page.getByRole("button", {
-      name: "Close details",
-      exact: true,
+    // 5. Details open in place as a booklet on the wall (no modal since the inline-booklet redesign).
+    const booklet = page.getByRole("region", {
+      name: "Everything Everywhere All at Once booklet",
     });
-    await expect(closeDetailsButton).toBeVisible();
+    await expect(booklet).toBeVisible();
+    await expect(
+      booklet.getByRole("button", { name: "Page 1 of 2 (turned)" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("status").filter({ hasText: "1 booklet open" })).toBeVisible();
 
-    // 6. Closing the selected movie details.
-    await closeDetailsButton.click();
-    await expect(detailsDialog).toBeHidden();
+    // 6. Closing the booklet folds it back into its poster.
+    await booklet.getByRole("button", { name: "Close booklet", exact: true }).click();
+    await expect(booklet).toHaveCount(0);
+    await expect(
+      page.getByRole("button", {
+        name: 'View details for "Everything Everywhere All at Once"',
+      }),
+    ).toBeVisible();
 
-    // 7. Choosing a catalog result stages it without mutating shared state.
+    // 7. Choosing a catalog result adds it in one step and confirms with a toast.
     await page
       .getByRole("button", { name: "Add a movie or show (Cmd+K)", exact: true })
       .click();
@@ -110,23 +107,12 @@ test.describe("Critical User Journey - Movies & Exploration", () => {
     });
     await expect(catalogResult).toBeVisible();
     await catalogResult.click();
-    await expect(page.getByText("Selected Flow State Test")).toBeVisible();
+    await expect(page.getByText('"Flow State Test" added to movies!')).toBeVisible();
     await expect(
       page.getByRole("button", { name: 'View details for "Flow State Test"' }),
-    ).toHaveCount(0);
+    ).toHaveCount(1);
 
-    // 8. The explicit add action saves and reveals the new title as an open book.
-    await page.getByRole("button", { name: "Add movie" }).click();
-    const addedDetails = page.getByRole("dialog");
-    await expect(addedDetails).toBeVisible();
-    await expect(
-      addedDetails.getByRole("heading", { name: "Flow State Test" }),
-    ).toBeVisible();
-    await addedDetails
-      .getByRole("button", { name: "Close details", exact: true })
-      .click();
-
-    // 9. Creation is reversible from the success toast.
+    // 8. Creation is reversible from the success toast.
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(
       page.getByRole("button", { name: 'View details for "Flow State Test"' }),

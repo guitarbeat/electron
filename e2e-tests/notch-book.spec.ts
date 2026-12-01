@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 
 const TV_UA = "Mozilla/5.0 (Linux; Android 11; AFTKM) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36 ElectronTV/1.0 (AFTKM)";
 
@@ -25,7 +25,10 @@ test.describe("notch sheets open like the movie book", () => {
     await expect.poll(() => cover(page, SETTINGS)).toMatchObject({ name: "bookCoverOpen", display: "flex" });
     // Once open the cover is gone and never blocks the controls.
     await expect.poll(async () => (await cover(page, SETTINGS)).visibility, { timeout: 3000 }).toBe("hidden");
-    const sort = page.locator('[data-notch-panel="settings"]:not(.dyn-notch-ghost)').getByRole("radiogroup", { name: "Sort by" });
+    const sheet = page.locator('[data-notch-panel="settings"]:not(.dyn-notch-ghost)');
+    // Sort lives on the "Genres & Sort" tab.
+    await sheet.getByRole("tab", { name: "Genres & Sort", exact: true }).click();
+    const sort = sheet.getByRole("radiogroup", { name: "Sort by" });
     await sort.getByRole("radio").first().focus();
     await page.keyboard.press("ArrowRight");
     await expect(sort.getByRole("radio").nth(1)).toBeFocused();

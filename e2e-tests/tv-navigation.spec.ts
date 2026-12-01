@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 test.describe("Fire TV remote navigation", () => {
   test.use({ viewport: { width: 960, height: 540 }, userAgent: "Mozilla/5.0 (Linux; Android 11; AFTKM) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36 ElectronTV/1.0" });
@@ -28,14 +28,19 @@ test.describe("Fire TV remote navigation", () => {
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[data-movie-id]"))).toBe(true);
     const selectedId = await page.evaluate(() => document.activeElement?.closest("[data-movie-id]")?.getAttribute("data-movie-id"));
     await page.keyboard.press("Enter");
-    const dialog = page.locator('[role="dialog"][aria-modal="true"]').last();
-    await expect(dialog).toBeVisible();
-    for (const key of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"]) {
+    // Details open in place as an inline booklet (no modal); the remote stays inside it.
+    const booklet = page.locator(`[data-movie-id="${selectedId}"][role="region"][aria-label$=" booklet"]`);
+    await expect(booklet).toBeVisible();
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-inline-booklet="true"]'))).toBe(true);
+    // Row keys are handled once the cover has finished turning.
+    await page.waitForTimeout(500);
+    // Walk the booklet rows: Watch on Stremio -> Edit -> back, then up to the people row and down again.
+    for (const key of ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"]) {
       await page.keyboard.press(key);
-      await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
+      await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-inline-booklet="true"]'))).toBe(true);
     }
     expect(await page.evaluate(() => window.electronTvBack?.())).toBe(true);
-    await expect(dialog).not.toBeVisible();
+    await expect(booklet).not.toBeVisible();
     await expect.poll(() => page.evaluate(() => document.activeElement?.closest("[data-movie-id]")?.getAttribute("data-movie-id"))).toBe(selectedId);
     await expect(page.locator(".viewport-frame")).toHaveCSS("mix-blend-mode", "difference");
   });
@@ -46,22 +51,32 @@ test.describe("Fire TV remote navigation", () => {
     await page.keyboard.press("Enter");
     const settings = page.getByRole("dialog", { name: "Settings", exact: true });
     await expect(settings).toBeVisible();
+    await expect(settings.getByRole("button", { name: /Queue:/ })).toBeFocused();
+    // The view switches live on the Preferences tab; Pick a movie moved to the activities dock.
+    await settings.getByRole("tab", { name: "Preferences", exact: true }).focus();
+    await page.keyboard.press("Enter");
     await settings.getByRole("switch", { name: "Moving wall", exact: true }).focus();
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("button", { name: "Pick a movie", exact: true })).toBeFocused();
-    await page.keyboard.press("Enter");
+    await expect(settings.getByRole("switch", { name: "Menu sounds", exact: true })).toBeFocused();
+    expect(await page.evaluate(() => window.electronTvBack?.())).toBe(true);
     await expect(settings).not.toBeVisible();
+    const pick = page.getByRole("region", { name: "Activities and messages" }).getByRole("button", { name: "Pick a movie", exact: true });
+    await pick.focus();
+    await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Movie picker", exact: true })).toBeVisible();
     await page.keyboard.press("ArrowDown");
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest(".frame-movie-picker"))).toBe(true);
     expect(await page.evaluate(() => window.electronTvBack?.())).toBe(true);
     await expect(page.getByRole("dialog", { name: "Movie picker", exact: true })).not.toBeVisible();
-    await expect(menu).toBeFocused();
+    await expect(pick).toBeFocused();
     await menu.focus();
     await page.keyboard.press("Enter");
     const filters = page.getByRole("dialog", { name: "Settings", exact: true });
     await expect(filters).toBeVisible();
-    await expect(filters.getByRole("button", { name: /Queue:/ })).toBeFocused();
+    // The sheet reopens on the last tab used (Preferences), so step back to Filters.
+    await filters.getByRole("tab", { name: "Filters", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await filters.getByRole("button", { name: /Queue:/ }).focus();
     await page.keyboard.press("ArrowRight");
     await expect(filters.getByRole("button", { name: /Watching:/ })).toBeFocused();
     await page.keyboard.press("Enter");
@@ -94,7 +109,9 @@ test.describe("Fire TV remote navigation", () => {
     await expect(suggestion.locator(".suggestion-poster-details")).not.toBeVisible();
     await page.getByRole("button", { name: "Settings", exact: true }).focus();
     await page.keyboard.press("Enter");
-    const wallSwitch = page.getByRole("dialog", { name: "Settings", exact: true }).getByRole("switch", { name: "Moving wall", exact: true });
+    const settingsSheet = page.getByRole("dialog", { name: "Settings", exact: true });
+    await settingsSheet.getByRole("tab", { name: "Preferences", exact: true }).click();
+    const wallSwitch = settingsSheet.getByRole("switch", { name: "Moving wall", exact: true });
     await wallSwitch.focus();
     await page.keyboard.press("Enter");
     await expect(wallSwitch).toHaveAttribute("aria-checked", "true");
@@ -108,14 +125,15 @@ test.describe("Fire TV remote navigation", () => {
 
   test("D-pad reaches Watch on Stremio without turning the page instead", async ({ page }) => {
     await page.locator(".movie-library-grid [data-movie-id] .movie-item-details-hit-area").first().click();
-    const dialog = page.locator('[role="dialog"][aria-modal="true"]').last();
-    await expect(dialog).toBeVisible();
-    const link = dialog.locator("a.stremio-btn");
+    // Details are an inline booklet beside the card rather than a modal dialog.
+    const booklet = page.locator('[data-inline-booklet="true"]').first();
+    await expect(booklet).toBeVisible();
+    const link = booklet.locator("a.stremio-btn");
     await expect(link).toBeVisible();
     // The title opens directly in Stremio (three slashes, IMDb id), not a search, and on TV it autoplays.
     await expect(link).toHaveAttribute("href", /^stremio:\/\/\/detail\/movie\/tt\d+\/tt\d+\?autoPlay=true$/);
     await expect(link).toHaveAttribute("aria-label", /^Open ".+" in Stremio$/);
-    await dialog.getByRole("button", { name: /Close details/ }).first().focus();
+    await booklet.getByRole("button", { name: "Close booklet" }).first().focus();
 
     const reached = await page.evaluate(async () => {
       const controls = [...document.querySelectorAll<HTMLElement>('a[href],button,[tabindex]')]
@@ -190,7 +208,8 @@ test("grid follows the focused poster at its center for both desktop arrows and 
     const page = await context.newPage();
     await page.route("https://**/*", route => route.abort());
     await page.addInitScript(() => localStorage.setItem("useMockData", "true"));
-    await page.route("**/api/session", route => route.fulfill({ contentType: "application/json", body: JSON.stringify({ hasAccess: true, currentUser: null, activeUsers: [], pinProtectedUsers: ["Aaron", "Electra"], usersMissingPins: [] }) }));
+    // Signed in so pending suggestions render too (guests only see saved movies) and the grid has a second row.
+    await page.route("**/api/session", route => route.fulfill({ contentType: "application/json", body: JSON.stringify({ hasAccess: true, currentUser: "Aaron", activeUsers: ["Aaron"], pinProtectedUsers: ["Aaron", "Electra"], usersMissingPins: [] }) }));
     await page.goto("/", { waitUntil: "domcontentloaded" });
     const cards = page.locator(".movie-library-grid__item .movie-item-details-hit-area");
     await expect(cards.first()).toBeVisible();

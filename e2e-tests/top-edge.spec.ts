@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 
 async function openWall(page: Page) {
   await page.route("https://**/*", (route) => route.abort());
@@ -22,6 +22,7 @@ const edges = (page: Page) => page.evaluate(() => {
     bottomEdge: parseFloat(frame.borderBottomWidth),
     workspaceBand: getComputedStyle(document.querySelector(".library-workspace")!, "::before").content,
     wallMask: getComputedStyle(document.querySelector(".movies-wall-container")!).maskSize,
+    wallMaskImage: getComputedStyle(document.querySelector(".movies-wall-container")!).maskImage,
   };
 });
 
@@ -39,7 +40,8 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
       // The fade reaches the same distance past each frame edge.
       expect(Math.abs((e.top.height - e.topEdge) - (e.bottom.height - e.bottomEdge))).toBeLessThanOrEqual(1);
       // Posters run up between the top notches instead of stopping at a cropped band.
-      expect(e.wallMask.startsWith("100% 100%")).toBe(true);
+      // (Either a full-height mask, or, since the frame refactor, no wall mask at all.)
+      expect(e.wallMaskImage === "none" || e.wallMask.startsWith("100% 100%")).toBe(true);
     });
   });
 }

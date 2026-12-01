@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 
 const TV_UA = "Mozilla/5.0 (Linux; Android 11; AFTKM) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36 ElectronTV/1.0";
 
@@ -64,6 +64,9 @@ for (const { name, ...use } of viewports) {
       await expect(panel).toBeVisible();
       await expectTidySegments(page);
 
+      // Sort lives on the "Genres & Sort" tab; its segments must be tidy too.
+      await panel.getByRole("tab", { name: "Genres & Sort", exact: true }).click();
+      await expectTidySegments(page);
       // The last Sort option is the one that used to drop under the pill.
       const sort = panel.getByRole("radiogroup", { name: "Sort by" });
       const last = sort.getByRole("radio").last();

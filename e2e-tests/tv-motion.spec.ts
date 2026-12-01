@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 
 const TV_UA = "Mozilla/5.0 (Linux; Android 11; AFTKM) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36 ElectronTV/1.0 (AFTKM)";
 
@@ -24,7 +24,7 @@ test.describe("Fire TV keeps the desktop motion", () => {
 
   test("the Settings notch morphs and its status pill slides on TV", async ({ page }) => {
     await openTv(page);
-    const notch = page.locator('.dyn-notch[data-notch="settings"]');
+    const notch = page.locator('.dyn-notch:not(.dyn-notch--frame)[data-notch="settings"]');
     expect(durationMs(await notch.evaluate((element) => getComputedStyle(element).transitionDuration))).toBeGreaterThan(100);
     await page.locator('[data-notch-trigger="bottom"]').first().focus();
     await page.keyboard.press("Enter");
@@ -36,7 +36,7 @@ test.describe("Fire TV keeps the desktop motion", () => {
   test("reduced motion still turns the notch morph off on TV", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openTv(page);
-    const notch = page.locator('.dyn-notch[data-notch="settings"]');
+    const notch = page.locator('.dyn-notch:not(.dyn-notch--frame)[data-notch="settings"]');
     expect(durationMs(await notch.evaluate((element) => getComputedStyle(element).transitionDuration))).toBe(0);
   });
 });

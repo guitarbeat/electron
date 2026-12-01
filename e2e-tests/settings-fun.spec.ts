@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 
 async function openSettings(page: Page) {
   await page.route("https://**/*", (route) => route.abort());
@@ -17,7 +17,13 @@ test.describe("playful Settings sheet", () => {
 
   test("genres each get their own colour and icon, and people their own tint", async ({ page }) => {
     const panel = await openSettings(page);
+    // People are on the Filters tab (the default); genre chips moved to the "Genres & Sort" tab.
+    const pills = await panel.locator(".settings-menu__person .settings-menu__pill").evaluateAll((elements) => elements.map((element) => getComputedStyle(element).backgroundColor));
+    expect(pills).toHaveLength(2);
+    expect(pills[0]).not.toBe(pills[1]);
+    await panel.getByRole("tab", { name: "Genres & Sort", exact: true }).click();
     const chips = panel.locator(".settings-menu__chip");
+    await expect(chips.first()).toBeVisible();
     const looks = await chips.evaluateAll((elements) => elements.map((element) => ({
       background: getComputedStyle(element).backgroundColor,
       icon: element.querySelector(".settings-menu__chip-icon")?.textContent ?? "",
@@ -25,9 +31,6 @@ test.describe("playful Settings sheet", () => {
     expect(looks.length).toBeGreaterThan(3);
     expect(looks.every((look) => look.icon.length > 0)).toBe(true);
     expect(new Set(looks.map((look) => look.background)).size).toBeGreaterThan(3);
-    const pills = await panel.locator(".settings-menu__person .settings-menu__pill").evaluateAll((elements) => elements.map((element) => getComputedStyle(element).backgroundColor));
-    expect(pills).toHaveLength(2);
-    expect(pills[0]).not.toBe(pills[1]);
   });
 
   test("the status highlight takes the chosen shelf's colour and still works from the keyboard", async ({ page }) => {
@@ -41,9 +44,10 @@ test.describe("playful Settings sheet", () => {
     await expect(status).toHaveAttribute("data-active-tone", "watching");
   });
 
+  // Pick a movie moved from the Settings sheet to the top activities dock.
   test("Pick a movie throws pixel confetti", async ({ page }) => {
-    const panel = await openSettings(page);
-    await panel.locator(".frame-picker-trigger").click();
+    await openSettings(page);
+    await page.locator(".frame-picker-trigger").click();
     await expect(page.locator("body > .settings-confetti")).toHaveCount(1);
     await expect(page.locator("body > .settings-confetti")).toHaveCount(0, { timeout: 3000 });
   });
@@ -53,10 +57,11 @@ test.describe("reduced motion", () => {
   test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
 
   test("no confetti and no looping shimmer", async ({ page }) => {
-    const panel = await openSettings(page);
-    const shimmer = await panel.locator(".frame-picker-trigger").evaluate((element) => getComputedStyle(element, "::after").animationName);
+    await openSettings(page);
+    const trigger = page.locator(".frame-picker-trigger");
+    const shimmer = await trigger.evaluate((element) => getComputedStyle(element, "::after").animationName);
     expect(shimmer).toBe("none");
-    await panel.locator(".frame-picker-trigger").click();
+    await trigger.click();
     await page.waitForTimeout(100);
     await expect(page.locator("body > .settings-confetti")).toHaveCount(0);
   });

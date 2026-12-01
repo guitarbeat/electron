@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 
 async function openWall(page: Page) {
   await page.route("https://**/*", (route) => route.abort());
@@ -21,17 +21,20 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 800 }, { 
       await openWall(page);
       const topBorder = await page.locator(".viewport-frame").evaluate((element) => parseFloat(getComputedStyle(element).borderTopWidth));
       expect(topBorder).toBeLessThanOrEqual(8);
-      const search = await box(page, '.dyn-notch[data-notch="search"]');
-      const add = await box(page, '.dyn-notch[data-notch="add"]');
-      const settings = await box(page, '.dyn-notch[data-notch="settings"]');
-      const profiles = await box(page, '.dyn-notch[data-notch="profiles"]');
-      expect(search).toMatchObject({ left: 0, top: 0 });
-      expect(add.right).toBe(size.width);
-      expect(add.top).toBe(0);
+      const search = await box(page, '.dyn-notch:not(.dyn-notch--frame)[data-notch="search"]');
+      const add = await box(page, '.dyn-notch:not(.dyn-notch--frame)[data-notch="add"]');
+      const settings = await box(page, '.dyn-notch:not(.dyn-notch--frame)[data-notch="settings"]');
+      const profiles = await box(page, '.dyn-notch:not(.dyn-notch--frame)[data-notch="profiles"]');
+      // Notches sit in the corners, inset only by the thin frame edge (<= 8px, see topBorder above).
+      const EDGE = 8;
+      expect(search.left).toBeLessThanOrEqual(EDGE);
+      expect(search.top).toBeLessThanOrEqual(EDGE);
+      expect(add.right).toBeGreaterThanOrEqual(size.width - EDGE);
+      expect(add.top).toBeLessThanOrEqual(EDGE);
       // A real gap between the two top notches: they are corners, not one bar.
       expect(add.left - search.right).toBeGreaterThan(size.width / 3);
-      expect(settings.bottom).toBe(size.height);
-      expect(profiles.right).toBe(size.width);
+      expect(settings.bottom).toBeGreaterThanOrEqual(size.height - EDGE);
+      expect(profiles.right).toBeGreaterThanOrEqual(size.width - EDGE);
       for (const label of ["Search movies (/)", "Add a movie or show (Cmd+K)"]) {
         const target = await box(page, `[aria-label="${label}"]`);
         expect(target.width).toBeGreaterThanOrEqual(44);
@@ -46,7 +49,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 800 }, { 
       await expect(page.locator('[data-notch-panel="settings"]:not(.dyn-notch-ghost)')).toBeVisible();
       await expect.poll(async () => (await content.evaluate((element) => element.getBoundingClientRect().top))).toBeGreaterThan(0);
       const rect = await content.evaluate((element) => element.getBoundingClientRect().toJSON());
-      const searchNotch = await box(page, '.dyn-notch[data-notch="search"]');
+      const searchNotch = await box(page, '.dyn-notch:not(.dyn-notch--frame)[data-notch="search"]');
       expect(rect.top).toBeGreaterThanOrEqual(searchNotch.bottom);
       expect(rect.bottom).toBeLessThanOrEqual(size.height);
       expect(rect.right).toBeLessThanOrEqual(size.width);
