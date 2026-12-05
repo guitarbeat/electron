@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import type { Movie } from "@/shared/types";
 
@@ -140,5 +140,37 @@ describe("MovieSectionBody watchlist card entrance animations", () => {
     expect(wrappers).toHaveLength(3);
     expect(wrappers[0]).toHaveAttribute("data-motion-initial", "false");
     expect(wrappers[0]).toHaveAttribute("data-motion-spring", "");
+  });
+
+  it("hides mobile corner chrome while scrolling down the grid and reveals it on scroll up", () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(max-width: 600px)",
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    try {
+      const { container } = render(<MovieSectionBody {...baseProps} isMobile />);
+      const grid = container.querySelector<HTMLElement>(".movie-library-grid")!;
+      Object.defineProperty(grid, "scrollHeight", { value: 1600, configurable: true });
+      Object.defineProperty(grid, "clientHeight", { value: 700, configurable: true });
+
+      grid.scrollTop = 120;
+      fireEvent.scroll(grid);
+      expect(document.documentElement.getAttribute("data-mobile-chrome-hidden")).toBe("true");
+
+      grid.scrollTop = 90;
+      fireEvent.scroll(grid);
+      expect(document.documentElement.getAttribute("data-mobile-chrome-hidden")).toBeNull();
+    } finally {
+      document.documentElement.removeAttribute("data-mobile-chrome-hidden");
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });

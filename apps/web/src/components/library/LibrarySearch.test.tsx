@@ -278,5 +278,24 @@ describe("independent command dock controls", () => {
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     expect(searchTrigger()).toHaveFocus();
   });
+
+  it("opens the Activities sheet from the compact mobile launcher and switches between Pick a movie and Messages", async () => {
+    render(<Dock withFilters />);
+    const activitiesBtn = screen.getByRole("button", { name: "Activities" });
+    expect(activitiesBtn).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(activitiesBtn);
+    expect(await screen.findByRole("dialog", { name: "Movie picker" })).toBeInTheDocument();
+    expect(activitiesBtn).toHaveAttribute("aria-expanded", "true");
+
+    const messagesTab = screen.getByRole("tab", { name: "Messages" });
+    fireEvent.click(messagesTab);
+    expect(await screen.findByRole("dialog", { name: "Messages" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Movie picker" })).not.toBeInTheDocument();
+
+    fireEvent.click(activitiesBtn);
+    expect(screen.queryByRole("dialog", { name: "Messages" })).not.toBeInTheDocument();
+    expect(activitiesBtn).toHaveAttribute("aria-expanded", "false");
+  });
 });
 

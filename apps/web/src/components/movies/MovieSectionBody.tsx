@@ -617,6 +617,92 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
     trapFocus: true,
   });
 
+  // Auto-hide mobile corner notches when scrolling down the poster grid; reveal on scroll up or edges.
+  React.useEffect(() => {
+    if (typeof window === "undefined" || typeof document === "undefined") {
+      return;
+    }
+    const root = document.documentElement;
+    const clearHidden = () => root.removeAttribute("data-mobile-chrome-hidden");
+
+    const grid = gridContainerRef.current;
+    if (
+      !grid ||
+      view !== "grid" ||
+      collectionState === "loading" ||
+      unifiedCards.length === 0 ||
+      shouldReduceMotion ||
+      openMovieIds.length > 0 ||
+      Boolean(editMovie)
+    ) {
+      clearHidden();
+      return;
+    }
+
+    const mobileMq = window.matchMedia?.("(max-width: 600px)");
+    if (mobileMq && !mobileMq.matches) {
+      clearHidden();
+      return;
+    }
+
+    let lastScrollTop = grid.scrollTop;
+    let directionAccum = 0;
+
+    const handleScroll = () => {
+      if (mobileMq && !mobileMq.matches) {
+        clearHidden();
+        return;
+      }
+
+      const currentTop = Math.max(0, grid.scrollTop);
+      const maxScroll = Math.max(0, grid.scrollHeight - grid.clientHeight);
+      const delta = currentTop - lastScrollTop;
+      lastScrollTop = currentTop;
+
+      if (currentTop <= 24 || (maxScroll > 0 && currentTop >= maxScroll - 24)) {
+        directionAccum = 0;
+        clearHidden();
+        return;
+      }
+
+      if (delta === 0) return;
+
+      if ((delta > 0 && directionAccum < 0) || (delta < 0 && directionAccum > 0)) {
+        directionAccum = delta;
+      } else {
+        directionAccum += delta;
+      }
+
+      if (directionAccum >= 32 && currentTop > 48) {
+        root.setAttribute("data-mobile-chrome-hidden", "true");
+        directionAccum = 0;
+      } else if (directionAccum <= -12) {
+        clearHidden();
+        directionAccum = 0;
+      }
+    };
+
+    const handleMediaChange = (event: MediaQueryListEvent) => {
+      if (!event.matches) clearHidden();
+    };
+
+    grid.addEventListener("scroll", handleScroll, { passive: true });
+    mobileMq?.addEventListener?.("change", handleMediaChange);
+
+    return () => {
+      grid.removeEventListener("scroll", handleScroll);
+      mobileMq?.removeEventListener?.("change", handleMediaChange);
+      clearHidden();
+    };
+  }, [
+    view,
+    collectionState,
+    unifiedCards.length,
+    shouldReduceMotion,
+    openMovieIds.length,
+    editMovie,
+  ]);
+
   // ── Full section body ─────────────────────────────────────────────────────
   return (
     <div

@@ -24,7 +24,7 @@ import React, {
 } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
-import { CornerDownLeft, SlidersHorizontal, X } from "lucide-react";
+import { Clapperboard, CornerDownLeft, SlidersHorizontal, X } from "lucide-react";
 import { burstConfetti } from "@/components/movies/movieWallUtils";
 import { AccountPinViewport, TopFramePanel, TopFrameViewport, useTopFrame } from "@/app/TopFramePanels";
 import {
@@ -1547,6 +1547,31 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                     <span>Messages</span>
                   </button>
 
+                  <button
+                    type="button"
+                    className="frame-activities-trigger"
+                    data-closes-settings
+                    data-notch-trigger="top"
+                    aria-label="Activities"
+                    title="Activities"
+                    aria-expanded={pickerOpen || messagesOpen}
+                    aria-controls={messagesOpen ? "top-frame-messages" : "top-frame-movie-picker"}
+                    onClick={(event) => {
+                      if (pickerOpen || messagesOpen) {
+                        setPickerOpen(false);
+                        setMessagesOpen(false);
+                        return;
+                      }
+                      burstConfetti(event.currentTarget);
+                      setMessagesOpen(false);
+                      setPickerOpen(true);
+                    }}
+                  >
+                    <span className="frame-activities-trigger__icon" aria-hidden="true">
+                      <Clapperboard size={25} strokeWidth={2.2} />
+                    </span>
+                  </button>
+
                   {currentUser ? (
                     <button
                       type="button"
@@ -1609,6 +1634,48 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                     </button>
                   </div>
                 </div>
+                <div className="frame-activities-tabs" role="tablist" aria-label="Switch activity">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected="true"
+                    className="frame-activities-tabs__tab"
+                    onClick={() => {
+                      setMessagesOpen(false);
+                      setPickerOpen(true);
+                    }}
+                  >
+                    Pick a movie
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    className="frame-activities-tabs__tab"
+                    onClick={() => {
+                      setTabSwitchPulse((prev) => ({ notch: "activities", seq: prev.seq + 1, direction: 1 }));
+                      setPickerOpen(false);
+                      setMessagesOpen(true);
+                    }}
+                  >
+                    Messages
+                  </button>
+                  {currentUser ? (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected="false"
+                      className="frame-activities-tabs__tab"
+                      onClick={() => {
+                        setPickerOpen(false);
+                        setMessagesOpen(false);
+                        window.dispatchEvent(new CustomEvent("open-quiz-experience"));
+                      }}
+                    >
+                      Movie quiz
+                    </button>
+                  ) : null}
+                </div>
                 <React.Suspense fallback={<p role="status">Loading movie picker…</p>}>
                   <MoviePickerPanel />
                 </React.Suspense>
@@ -1641,6 +1708,49 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                       <X size={20} />
                     </button>
                   </div>
+                </div>
+                <div className="frame-activities-tabs" role="tablist" aria-label="Switch activity">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    className="frame-activities-tabs__tab"
+                    onClick={(event) => {
+                      burstConfetti(event.currentTarget);
+                      setTabSwitchPulse((prev) => ({ notch: "activities", seq: prev.seq + 1, direction: -1 }));
+                      setMessagesOpen(false);
+                      setPickerOpen(true);
+                    }}
+                  >
+                    Pick a movie
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected="true"
+                    className="frame-activities-tabs__tab"
+                    onClick={() => {
+                      setPickerOpen(false);
+                      setMessagesOpen(true);
+                    }}
+                  >
+                    Messages
+                  </button>
+                  {currentUser ? (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected="false"
+                      className="frame-activities-tabs__tab"
+                      onClick={() => {
+                        setPickerOpen(false);
+                        setMessagesOpen(false);
+                        window.dispatchEvent(new CustomEvent("open-quiz-experience"));
+                      }}
+                    >
+                      Movie quiz
+                    </button>
+                  ) : null}
                 </div>
                 <React.Suspense fallback={<p role="status">Loading messages…</p>}>
                   <MessageBoardPanel />

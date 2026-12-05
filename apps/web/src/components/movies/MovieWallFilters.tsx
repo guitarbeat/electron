@@ -500,7 +500,7 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
           </span>
         ) : null}
 
-        <ChevronDown
+        <ChevronUp
           size={13}
           aria-hidden="true"
           className={`movie-wall-filters__chevron${isOpen ? " is-open" : ""}`}
