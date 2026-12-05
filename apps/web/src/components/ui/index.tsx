@@ -800,6 +800,20 @@ export const ProfileMenu: FC<Props_ProfileMenu> = ({ onOpenChange }) => {
               aria-expanded={isProfileLoggedIn ? isMenuTarget : undefined}
               aria-controls={isProfileLoggedIn && isMenuTarget ? "profile-settings-menu" : undefined}
               data-notch-trigger={isProfileLoggedIn ? "bottom" : undefined}
+              data-notch-tip={
+                currentUser === profile
+                  ? `${profile} · Active`
+                  : isProfileLoggedIn
+                    ? `${profile} · Options`
+                    : `Sign in · ${profile}`
+              }
+              title={
+                currentUser === profile
+                  ? `${profile} (active)`
+                  : isProfileLoggedIn
+                    ? `${profile} options`
+                    : `Sign in as ${profile}`
+              }
               aria-haspopup={isProfileLoggedIn ? "menu" : undefined}
               aria-label={
                 isProfileLoggedIn
@@ -3903,12 +3917,14 @@ export function MagicToggle<T extends string>({
 
 const WATCHER_USER_PHOTOS: Record<string, string[]> = {
   Aaron: [
+    USER_PHOTOS.Aaron,
     "/avatars/aaron-avatar-eyes.png",
     "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSa2Qa_ao3GRvb5R5TyT7lET-s_0iqlHUxWMg&s",
     "https://i.pinimg.com/236x/3e/5b/8d/3e5b8d5105f7570eac355fea06998ba0.jpg",
     "https://preview.redd.it/rbdzmbhsxbw11.png?width=315&format=png&auto=webp&s=6282a8216d66d51684af9efc992b8b423463c941",
   ],
   Electra: [
+    USER_PHOTOS.Electra,
     "/electra-button.png",
     "/electra-avatar.png",
     "https://i.redd.it/vkmos70wqw641.jpg",

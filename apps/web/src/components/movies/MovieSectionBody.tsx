@@ -77,6 +77,20 @@ const CARD_ENTRANCE_SPRING = {
   mass: 0.68,
 };
 
+const DRAG_SCROLL_BLOCKED_SELECTOR =
+  'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="alertdialog"], [data-notch-panel], .movie-inline-booklet, .movie-booklets-floating-bar, .settings-menu, .y2k-library-search.is-expanded, .y2k-add-form.is-expanded';
+const DRAG_THRESHOLD_PX = 6;
+const MOMENTUM_MIN_VELOCITY = 0.12;
+const MOMENTUM_STOP_VELOCITY = 0.03;
+const GENTLE_SNAP_DURATION_MS = 220;
+const TOUCH_SNAP_SETTLE_MS = 140;
+
+function computeMobileGridColumns(cardCount: number): number {
+  if (cardCount <= 2) return 2;
+  if (cardCount <= 4) return 3;
+  return Math.min(6, Math.max(4, Math.ceil(Math.sqrt(cardCount * 1.15))));
+}
+
 export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
   sections,
   isLoading,
@@ -319,12 +333,12 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
 
   const { tileWidth, tileHeight, gap, dynamicColumns } = React.useMemo(() => {
     if (isMobile || viewportWidth < 640) {
-      const width = Math.max(136, Math.min(220, (viewportWidth - 40) / 2));
+      const width = Math.max(144, Math.min(172, Math.round(viewportWidth * 0.41)));
       return {
         tileWidth: width,
-        tileHeight: width * 1.5,
-        gap: 14,
-        dynamicColumns: 2,
+        tileHeight: Math.round(width * 1.5),
+        gap: 12,
+        dynamicColumns: 4,
       };
     }
     if (viewportWidth < 1024) {
@@ -703,6 +717,367 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
     editMovie,
   ]);
 
+  // 2D grab-and-drag scrolling with momentum glide and gentle, interruptible column snap
+  // (works for mouse/pen pointer drag and pairs with native 2D touch panning on phones).
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const grid = gridContainerRef.current;
+    if (!grid || view !== "grid" || collectionState === "loading" || unifiedCards.length === 0) {
+      return;
+    }
+
+    let activePointerId: number | null = null;
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let lastY = 0;
+    let lastTime = 0;
+    let startScrollLeft = 0;
+    let startScrollTop = 0;
+    let vx = 0;
+    let vy = 0;
+    let isDragging = false;
+    let isTouching = false;
+    let isSnapping = false;
+    let lastSeenScrollLeft = grid.scrollLeft;
+    let suppressNextClick = false;
+    let suppressTimer: number | null = null;
+    let momentumRafId: number | null = null;
+    let snapRafId: number | null = null;
+    let snapSettleTimer: number | null = null;
+
+    const clearSnapSettleTimer = () => {
+      if (snapSettleTimer !== null) {
+        window.clearTimeout(snapSettleTimer);
+        snapSettleTimer = null;
+      }
+    };
+
+    const stopSnap = () => {
+      clearSnapSettleTimer();
+      isSnapping = false;
+      if (snapRafId !== null) {
+        window.cancelAnimationFrame(snapRafId);
+        snapRafId = null;
+      }
+    };
+
+    const stopMomentum = () => {
+      if (momentumRafId !== null) {
+        window.cancelAnimationFrame(momentumRafId);
+        momentumRafId = null;
+      }
+    };
+
+    const stopMotion = () => {
+      stopMomentum();
+      stopSnap();
+    };
+
+    const clearSuppressClick = () => {
+      suppressNextClick = false;
+      if (suppressTimer !== null) {
+        window.clearTimeout(suppressTimer);
+        suppressTimer = null;
+      }
+    };
+
+    const getColumnPitch = (): number => {
+      const canvas = gridCanvasRef.current;
+      if (!canvas) return 0;
+      const firstItem = canvas.querySelector<HTMLElement>(".movie-library-grid__item");
+      if (!firstItem) return 0;
+      const itemWidth = firstItem.offsetWidth || firstItem.getBoundingClientRect().width;
+      if (itemWidth <= 0) return 0;
+      const gapValue = Number.parseFloat(window.getComputedStyle(canvas).columnGap);
+      const gapPx = Number.isFinite(gapValue) ? gapValue : 12;
+      return itemWidth + gapPx;
+    };
+
+    const startGentleColumnSnap = () => {
+      if (shouldReduceMotion || isDragging || isTouching) return;
+      const maxScrollLeft = Math.max(0, grid.scrollWidth - grid.clientWidth);
+      if (maxScrollLeft <= 4) return;
+      const pitch = getColumnPitch();
+      if (pitch <= 0) return;
+
+      const currentLeft = grid.scrollLeft;
+      const nearestColIndex = Math.round(currentLeft / pitch);
+      let targetLeft = Math.min(maxScrollLeft, Math.max(0, nearestColIndex * pitch));
+      if (Math.abs(maxScrollLeft - currentLeft) < Math.abs(targetLeft - currentLeft)) {
+        targetLeft = maxScrollLeft;
+      }
+
+      const delta = targetLeft - currentLeft;
+      if (Math.abs(delta) < 2) return;
+
+      stopSnap();
+      isSnapping = true;
+      const fromLeft = currentLeft;
+      const startedAt = performance.now();
+
+      const stepSnap = (ts: number) => {
+        const progress = Math.min(1, Math.max(0, (ts - startedAt) / GENTLE_SNAP_DURATION_MS));
+        const eased = 1 - Math.pow(1 - progress, 3);
+        grid.scrollLeft = fromLeft + delta * eased;
+        lastSeenScrollLeft = grid.scrollLeft;
+
+        if (progress < 1) {
+          snapRafId = window.requestAnimationFrame(stepSnap);
+        } else {
+          grid.scrollLeft = targetLeft;
+          lastSeenScrollLeft = grid.scrollLeft;
+          isSnapping = false;
+          snapRafId = null;
+        }
+      };
+
+      snapRafId = window.requestAnimationFrame(stepSnap);
+    };
+
+    const scheduleGentleSnap = () => {
+      if (shouldReduceMotion || isDragging || isTouching || isSnapping || momentumRafId !== null) {
+        return;
+      }
+      if (grid.scrollWidth <= grid.clientWidth + 4) return;
+      clearSnapSettleTimer();
+      snapSettleTimer = window.setTimeout(() => {
+        snapSettleTimer = null;
+        startGentleColumnSnap();
+      }, TOUCH_SNAP_SETTLE_MS);
+    };
+
+    const handlePointerMove = (e: PointerEvent) => {
+      if (activePointerId === null || e.pointerId !== activePointerId) return;
+
+      const totalDx = e.clientX - startX;
+      const totalDy = e.clientY - startY;
+
+      if (!isDragging) {
+        if (Math.hypot(totalDx, totalDy) < DRAG_THRESHOLD_PX) return;
+        isDragging = true;
+        grid.dataset.dragging = "true";
+      }
+
+      e.preventDefault();
+
+      const now = performance.now();
+      const dt = Math.max(1, now - lastTime);
+      const instVy = (lastY - e.clientY) / dt;
+      const instVx = (lastX - e.clientX) / dt;
+      vy = vy * 0.4 + instVy * 0.6;
+      vx = vx * 0.4 + instVx * 0.6;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      lastTime = now;
+
+      grid.scrollTop = startScrollTop - totalDy;
+      if (grid.scrollWidth > grid.clientWidth) {
+        grid.scrollLeft = startScrollLeft - totalDx;
+        lastSeenScrollLeft = grid.scrollLeft;
+      }
+    };
+
+    const startMomentum = (initialVx: number, initialVy: number) => {
+      if (shouldReduceMotion) return;
+      stopMotion();
+      let curVx = initialVx;
+      let curVy = initialVy;
+      let prevTs = performance.now();
+
+      const step = (ts: number) => {
+        const frameDt = Math.min(32, Math.max(1, ts - prevTs));
+        prevTs = ts;
+
+        const prevTop = grid.scrollTop;
+        const prevLeft = grid.scrollLeft;
+
+        if (Math.abs(curVy) >= MOMENTUM_STOP_VELOCITY) {
+          grid.scrollTop = prevTop + curVy * frameDt;
+        }
+        if (Math.abs(curVx) >= MOMENTUM_STOP_VELOCITY && grid.scrollWidth > grid.clientWidth) {
+          grid.scrollLeft = prevLeft + curVx * frameDt;
+          lastSeenScrollLeft = grid.scrollLeft;
+        }
+
+        const decay = Math.pow(0.92, frameDt / 16);
+        curVy *= decay;
+        curVx *= decay;
+
+        const movedY = Math.abs(grid.scrollTop - prevTop) > 0.1;
+        const movedX = Math.abs(grid.scrollLeft - prevLeft) > 0.1;
+        if (
+          (!movedY && !movedX) ||
+          (Math.abs(curVy) < MOMENTUM_STOP_VELOCITY && Math.abs(curVx) < MOMENTUM_STOP_VELOCITY)
+        ) {
+          momentumRafId = null;
+          startGentleColumnSnap();
+          return;
+        }
+        momentumRafId = window.requestAnimationFrame(step);
+      };
+
+      momentumRafId = window.requestAnimationFrame(step);
+    };
+
+    const detachWindowListeners = () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerEnd);
+      window.removeEventListener("pointercancel", handlePointerEnd);
+    };
+
+    const handlePointerEnd = (e: PointerEvent) => {
+      if (activePointerId === null || e.pointerId !== activePointerId) return;
+      activePointerId = null;
+      detachWindowListeners();
+
+      if (!isDragging) return;
+      isDragging = false;
+      delete grid.dataset.dragging;
+
+      clearSuppressClick();
+      suppressNextClick = true;
+      suppressTimer = window.setTimeout(() => {
+        suppressNextClick = false;
+        suppressTimer = null;
+      }, 160);
+
+      const sinceLastMove = performance.now() - lastTime;
+      if (
+        sinceLastMove < 90 &&
+        (Math.abs(vy) > MOMENTUM_MIN_VELOCITY || Math.abs(vx) > MOMENTUM_MIN_VELOCITY)
+      ) {
+        startMomentum(vx, vy);
+      } else {
+        startGentleColumnSnap();
+      }
+    };
+
+    const handlePointerDown = (e: PointerEvent) => {
+      if (e.button !== 0 || e.pointerType === "touch") return;
+      if (e.target instanceof Element && e.target.closest(DRAG_SCROLL_BLOCKED_SELECTOR)) {
+        return;
+      }
+
+      stopMotion();
+      activePointerId = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      lastTime = performance.now();
+      startScrollLeft = grid.scrollLeft;
+      startScrollTop = grid.scrollTop;
+      vx = 0;
+      vy = 0;
+      isDragging = false;
+
+      window.addEventListener("pointermove", handlePointerMove, { passive: false });
+      window.addEventListener("pointerup", handlePointerEnd);
+      window.addEventListener("pointercancel", handlePointerEnd);
+    };
+
+    const handleTouchStart = () => {
+      isTouching = true;
+      stopMotion();
+    };
+
+    const handleTouchEnd = () => {
+      isTouching = false;
+      scheduleGentleSnap();
+    };
+
+    const handleGridScroll = () => {
+      if (isSnapping) return;
+      const nextLeft = grid.scrollLeft;
+      if (Math.abs(nextLeft - lastSeenScrollLeft) < 0.5) return;
+      lastSeenScrollLeft = nextLeft;
+      if (!isDragging && !isTouching && momentumRafId === null) {
+        scheduleGentleSnap();
+      }
+    };
+
+    const handleGridScrollEnd = () => {
+      if (isSnapping || isDragging || isTouching || momentumRafId !== null) return;
+      clearSnapSettleTimer();
+      startGentleColumnSnap();
+    };
+
+    const handleClickCapture = (e: MouseEvent) => {
+      if (!suppressNextClick) return;
+      clearSuppressClick();
+      e.preventDefault();
+      e.stopPropagation();
+    };
+
+    const handleDragStart = (e: DragEvent) => {
+      if (e.target instanceof Element && e.target.closest(DRAG_SCROLL_BLOCKED_SELECTOR)) {
+        return;
+      }
+      e.preventDefault();
+    };
+
+    grid.addEventListener("pointerdown", handlePointerDown);
+    grid.addEventListener("touchstart", handleTouchStart, { passive: true });
+    grid.addEventListener("touchend", handleTouchEnd, { passive: true });
+    grid.addEventListener("touchcancel", handleTouchEnd, { passive: true });
+    grid.addEventListener("scroll", handleGridScroll, { passive: true });
+    grid.addEventListener("scrollend", handleGridScrollEnd, { passive: true });
+    grid.addEventListener("click", handleClickCapture, true);
+    grid.addEventListener("dragstart", handleDragStart);
+    grid.addEventListener("wheel", stopMotion, { passive: true });
+
+    return () => {
+      stopMotion();
+      clearSuppressClick();
+      detachWindowListeners();
+      delete grid.dataset.dragging;
+      grid.removeEventListener("pointerdown", handlePointerDown);
+      grid.removeEventListener("touchstart", handleTouchStart);
+      grid.removeEventListener("touchend", handleTouchEnd);
+      grid.removeEventListener("touchcancel", handleTouchEnd);
+      grid.removeEventListener("scroll", handleGridScroll);
+      grid.removeEventListener("scrollend", handleGridScrollEnd);
+      grid.removeEventListener("click", handleClickCapture, true);
+      grid.removeEventListener("dragstart", handleDragStart);
+      grid.removeEventListener("wheel", stopMotion);
+    };
+  }, [view, collectionState, unifiedCards.length, shouldReduceMotion]);
+
+  // Smoothly center a newly opened inline movie booklet inside a horizontally pannable mobile grid.
+  const latestOpenMovieId = openMovieIds[openMovieIds.length - 1] ?? null;
+  React.useEffect(() => {
+    if (!latestOpenMovieId || view !== "grid" || typeof window === "undefined") return;
+    const grid = gridContainerRef.current;
+    const canvas = gridCanvasRef.current;
+    if (!grid || !canvas || grid.scrollWidth <= grid.clientWidth + 4) return;
+
+    const frameId = window.requestAnimationFrame(() => {
+      const targetItem = canvas.querySelector<HTMLElement>(
+        `[data-movie-id="${CSS.escape(latestOpenMovieId)}"]`,
+      )?.closest<HTMLElement>(".movie-library-grid__item");
+      if (!targetItem) return;
+      const gridRect = grid.getBoundingClientRect();
+      const itemRect = targetItem.getBoundingClientRect();
+      const desiredLeft =
+        grid.scrollLeft + (itemRect.left - gridRect.left) - (gridRect.width - itemRect.width) / 2;
+      const maxScrollLeft = Math.max(0, grid.scrollWidth - grid.clientWidth);
+      const clampedLeft = Math.min(maxScrollLeft, Math.max(0, desiredLeft));
+      if (typeof grid.scrollTo === "function") {
+        grid.scrollTo({
+          left: clampedLeft,
+          behavior: shouldReduceMotion ? "auto" : "smooth",
+        });
+      } else {
+        grid.scrollLeft = clampedLeft;
+      }
+    });
+
+    return () => window.cancelAnimationFrame(frameId);
+  }, [latestOpenMovieId, view, shouldReduceMotion]);
+
+  const mobileGridColumns = computeMobileGridColumns(unifiedCards.length);
+
   // ── Full section body ─────────────────────────────────────────────────────
   return (
     <div
@@ -756,7 +1131,16 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
               aria-label="Movie grid"
               data-tv-focus-boundary="workspace-grid"
             >
-              <div ref={gridCanvasRef} className="movie-library-grid__canvas">
+              <div
+                ref={gridCanvasRef}
+                className="movie-library-grid__canvas"
+                data-mobile-pan={mobileGridColumns > 2 ? "true" : "false"}
+                style={
+                  {
+                    "--mobile-grid-cols": String(mobileGridColumns),
+                  } as React.CSSProperties
+                }
+              >
                 {unifiedCards.map((card, index) => {
                   const cardMovie = React.isValidElement(card)
                     ? (card.props as { movie?: Movie })?.movie

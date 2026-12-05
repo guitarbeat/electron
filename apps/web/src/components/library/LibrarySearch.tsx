@@ -24,7 +24,7 @@ import React, {
 } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
-import { Clapperboard, CornerDownLeft, SlidersHorizontal, X } from "lucide-react";
+import { CornerDownLeft, SlidersHorizontal, X } from "lucide-react";
 import { burstConfetti } from "@/components/movies/movieWallUtils";
 import { AccountPinViewport, TopFramePanel, TopFrameViewport, useTopFrame } from "@/app/TopFramePanels";
 import {
@@ -35,6 +35,7 @@ import {
 } from "@/app/dynamicNotch";
 import { lazyWithRetry } from "@/utils/lazyWithRetry";
 import { Button, ProfileMenu } from "@/components/ui";
+import { PixelNotchIcon } from "@/components/ui/PixelNotchIcons";
 import { concurrentMap } from "@/utils/core";
 import { PlusIcon } from "@/common/Icons";
 import { NavbarToastViewport, useUser, useToast } from "@/app/providerContexts";
@@ -1052,13 +1053,12 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                 aria-label="Search movies (/)"
                 title="Search watchlist (/)"
                 data-notch-trigger="top"
+                data-notch-tip="Search (/)"
                 aria-expanded={searchExpanded}
                 aria-controls={searchInputId}
                 onClick={focusSearchInput}
               >
-                <svg className="frame-command-art" viewBox="0 145 865 550" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-                  <image href="/avatars/search_aaron_electra_pixel_icon.png" width="865" height="865" />
-                </svg>
+                <PixelNotchIcon name="search" className="frame-command-art" />
                 <span className="frame-command-label" aria-hidden="true">Search</span>
               </button>
 
@@ -1286,13 +1286,12 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                   aria-label="Add a movie or show (Cmd+K)"
                   title="Add a movie or show (Cmd/Ctrl+K)"
                   data-notch-trigger="top"
+                  data-notch-tip="Add (⌘K)"
                   aria-expanded={addExpanded}
                   aria-controls={addInputId}
                   onClick={focusAddInput}
                 >
-                  <svg className="frame-command-art" viewBox="0 145 823 540" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-                    <image href="/avatars/add_aaron_electra_pixel_icon.png" width="823" height="823" />
-                  </svg>
+                  <PixelNotchIcon name="add" className="frame-command-art" />
                   <span className="frame-command-label" aria-hidden="true">{isBusy ? "Saving…" : "Add"}</span>
                 </button>
                 <div className="y2k-symbol-control__field" hidden={!addExpanded}>
@@ -1499,6 +1498,8 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                     className="frame-picker-trigger"
                     data-closes-settings
                     data-notch-trigger="top"
+                    data-notch-tip="Pick a movie"
+                    title="Pick a movie"
                     aria-label="Pick a movie"
                     aria-expanded={pickerOpen}
                     aria-controls="top-frame-movie-picker"
@@ -1511,9 +1512,7 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                       setPickerOpen((open) => !open);
                     }}
                   >
-                    <svg className="frame-picker-art" viewBox="300 185 1170 465" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-                      <image href="/avatars/pick-a-movie-pixel-button.png" width="1773" height="887" />
-                    </svg>
+                    <PixelNotchIcon name="clapper" className="frame-picker-art" />
                     <span>Pick a movie</span>
                   </button>
 
@@ -1523,6 +1522,8 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                     className="frame-messages-trigger"
                     data-closes-settings
                     data-notch-trigger="top"
+                    data-notch-tip="Messages"
+                    title="Messages"
                     aria-label="Messages"
                     aria-expanded={messagesOpen}
                     aria-controls="top-frame-messages"
@@ -1534,16 +1535,7 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                       setMessagesOpen((open) => !open);
                     }}
                   >
-                    <img
-                      className="frame-messages-art"
-                      src="/avatars/pixel-orbit-speech-bubble.png"
-                      alt=""
-                      aria-hidden="true"
-                      width={256}
-                      height={256}
-                      draggable={false}
-                      decoding="async"
-                    />
+                    <PixelNotchIcon name="message" className="frame-messages-art" />
                     <span>Messages</span>
                   </button>
 
@@ -1552,6 +1544,7 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                     className="frame-activities-trigger"
                     data-closes-settings
                     data-notch-trigger="top"
+                    data-notch-tip="Activities"
                     aria-label="Activities"
                     title="Activities"
                     aria-expanded={pickerOpen || messagesOpen}
@@ -1568,7 +1561,7 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                     }}
                   >
                     <span className="frame-activities-trigger__icon" aria-hidden="true">
-                      <Clapperboard size={25} strokeWidth={2.2} />
+                      <PixelNotchIcon name="clapper" className="frame-activities-art" />
                     </span>
                   </button>
 
@@ -1577,6 +1570,7 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                       type="button"
                       className="frame-quiz-trigger"
                       data-closes-settings
+                      data-notch-tip="Movie quiz"
                       aria-label="Movie quiz"
                       aria-haspopup="dialog"
                       title="Which movie character are you?"

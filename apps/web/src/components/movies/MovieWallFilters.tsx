@@ -24,7 +24,8 @@ import {
 import { WatchStatusArtwork } from "./shared";
 import { SlidingSegments } from "./shared";
 import { getGenreLook } from "./movieWallUtils";
-import type { Movie, User } from "@/shared/types";
+import { USER_PHOTOS, type Movie, type User } from "@/shared/types";
+import { PixelNotchIcon } from "@/components/ui/PixelNotchIcons";
 import {
   cycleProgressFilter,
   DEFAULT_MOVIE_WALL_FILTERS,
@@ -103,12 +104,12 @@ const PARTNER_CONFIG: Record<
 > = {
   Aaron: {
     playerTag: "P1",
-    avatarSrc: "/avatars/aaron-avatar-eyes.png",
+    avatarSrc: USER_PHOTOS.Aaron,
     toneClass: "is-aaron",
   },
   Electra: {
     playerTag: "P2",
-    avatarSrc: "/electra-button.png",
+    avatarSrc: USER_PHOTOS.Electra,
     toneClass: "is-electra",
   },
 };
@@ -441,6 +442,13 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
         aria-expanded={isOpen}
         aria-controls="movie-wall-filter-panel"
         data-notch-trigger="bottom"
+        data-notch-tip={
+          activeWatchStatus
+            ? `Settings · ${activeWatchStatus.label}`
+            : isActive && activeTags.length > 0
+              ? `Settings · ${activeTags.length} active`
+              : "Settings & Filters"
+        }
         aria-label={activeWatchStatus ? `Settings, ${activeWatchStatus.label}` : "Settings"}
         {...(activeWatchStatus ? { "data-watch-status": activeWatchStatus.artwork } : {})}
         onClick={() => {
@@ -453,15 +461,10 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
             className="movie-wall-filters__trigger-art"
           />
         ) : (
-          <svg
+          <PixelNotchIcon
+            name="sliders"
             className="movie-wall-filters__trigger-art"
-            viewBox="240 325 970 460"
-            preserveAspectRatio="xMidYMid meet"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <image href="/avatars/aaron-electra-filter-sliders.png" width="1448" height="1086" />
-          </svg>
+          />
         )}
         <span className="movie-wall-filters__trigger-label">
           {activeWatchStatus ? activeWatchStatus.label : "Settings"}
@@ -476,6 +479,12 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
             </span>
           ) : null}
         </span>
+
+        {isActive ? (
+          <span className="movie-wall-filters__active-badge" aria-hidden="true">
+            {activeTags.length > 0 ? activeTags.length : "•"}
+          </span>
+        ) : null}
 
         {/* Mini avatar pips when Aaron or Electra filters are active */}
         {isAaronFiltered || isElectraFiltered ? (
@@ -507,8 +516,8 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
         />
       </button>
 
-      {/* Color-coded active tags ribbon below the command dock */}
-      {activeTags.length > 0 ? (
+      {/* Color-coded active tags ribbon anchored along bottom edge when Settings panel is closed */}
+      {activeTags.length > 0 && !isOpen ? (
         <div
           className="movie-wall-filters__tags"
           role="list"

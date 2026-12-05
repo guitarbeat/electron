@@ -173,4 +173,93 @@ describe("MovieSectionBody watchlist card entrance animations", () => {
       window.matchMedia = originalMatchMedia;
     }
   });
+
+  it("scrolls the poster grid when dragged with a mouse pointer and suppresses the trailing click", () => {
+    const { container, getByTestId } = render(<MovieSectionBody {...baseProps} />);
+    const grid = container.querySelector<HTMLElement>(".movie-library-grid")!;
+    const firstCard = getByTestId("movie-card-m1");
+    const onCardClick = vi.fn();
+    firstCard.addEventListener("click", onCardClick);
+
+    grid.scrollTop = 100;
+    fireEvent.pointerDown(firstCard, { pointerId: 1, button: 0, pointerType: "mouse", clientX: 120, clientY: 300 });
+    fireEvent.pointerMove(window, { pointerId: 1, pointerType: "mouse", clientX: 120, clientY: 220 });
+
+    expect(grid.getAttribute("data-dragging")).toBe("true");
+    expect(grid.scrollTop).toBe(180);
+
+    fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", clientX: 120, clientY: 220 });
+    expect(grid.getAttribute("data-dragging")).toBeNull();
+
+    // Synthetic click right after drag should be suppressed so dragging never opens a booklet
+    fireEvent.click(firstCard);
+    expect(onCardClick).not.toHaveBeenCalled();
+
+    // A normal click without dragging still fires
+    fireEvent.click(firstCard);
+    expect(onCardClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("enables a wide multi-column mobile pan canvas when 3+ movies are visible and stays compact for <= 2", () => {
+    const { container, rerender } = render(<MovieSectionBody {...baseProps} isMobile />);
+    const canvas = container.querySelector<HTMLElement>(".movie-library-grid__canvas")!;
+    expect(canvas.getAttribute("data-mobile-pan")).toBe("true");
+    expect(canvas.style.getPropertyValue("--mobile-grid-cols")).toBe("3");
+
+    rerender(
+      <MovieSectionBody
+        {...baseProps}
+        isMobile
+        sections={{ queue: movies.slice(0, 2), completed: [], suggestions: [] }}
+      />,
+    );
+    expect(canvas.getAttribute("data-mobile-pan")).toBe("false");
+    expect(canvas.style.getPropertyValue("--mobile-grid-cols")).toBe("2");
+  });
+
+  it("pans both horizontally and vertically on drag and gently snaps horizontally to the nearest column", () => {
+    const rafCallbacks: FrameRequestCallback[] = [];
+    const origRaf = window.requestAnimationFrame;
+    const origCancelRaf = window.cancelAnimationFrame;
+    window.requestAnimationFrame = vi.fn((cb: FrameRequestCallback) => {
+      rafCallbacks.push(cb);
+      return rafCallbacks.length;
+    });
+    window.cancelAnimationFrame = vi.fn();
+
+    try {
+      const { container, getByTestId } = render(<MovieSectionBody {...baseProps} isMobile />);
+      const grid = container.querySelector<HTMLElement>(".movie-library-grid")!;
+      const firstItem = container.querySelector<HTMLElement>(".movie-library-grid__item")!;
+      const firstCard = getByTestId("movie-card-m1");
+
+      Object.defineProperty(grid, "scrollWidth", { value: 900, configurable: true });
+      Object.defineProperty(grid, "clientWidth", { value: 390, configurable: true });
+      Object.defineProperty(firstItem, "offsetWidth", { value: 160, configurable: true });
+
+      grid.scrollLeft = 40;
+      grid.scrollTop = 100;
+
+      // Drag diagonally left-and-up (moving content right and down)
+      fireEvent.pointerDown(firstCard, { pointerId: 2, button: 0, pointerType: "mouse", clientX: 250, clientY: 300 });
+      fireEvent.pointerMove(window, { pointerId: 2, pointerType: "mouse", clientX: 160, clientY: 230 });
+
+      expect(grid.scrollLeft).toBe(130);
+      expect(grid.scrollTop).toBe(170);
+
+      // Pause briefly before release so momentum does not kick in, triggering immediate gentle snap
+      const nowSpy = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 200);
+      fireEvent.pointerUp(window, { pointerId: 2, pointerType: "mouse", clientX: 160, clientY: 230 });
+
+      // Advance the gentle snap animation past its 220ms duration; column pitch = 160 + 12 = 172px
+      const snapCb = rafCallbacks[rafCallbacks.length - 1];
+      expect(snapCb).toBeDefined();
+      snapCb(performance.now() + 400);
+      expect(grid.scrollLeft).toBe(172);
+      nowSpy.mockRestore();
+    } finally {
+      window.requestAnimationFrame = origRaf;
+      window.cancelAnimationFrame = origCancelRaf;
+    }
+  });
 });

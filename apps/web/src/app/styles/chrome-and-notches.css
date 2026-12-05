@@ -570,8 +570,9 @@
 
 .frame-command-art {
   display: block;
-  width: 4.15rem;
-  height: 2.85rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
   pointer-events: none;
 }
 
@@ -593,8 +594,8 @@
 }
 
 .y2k-symbol-control.is-expanded .frame-command-art {
-  width: 2.75rem;
-  height: 1.9rem;
+  width: 1.75rem;
+  height: 1.75rem;
 }
 
 .y2k-symbol-control.is-expanded .frame-command-label {
@@ -785,9 +786,15 @@
 .movie-wall-filters__trigger-art {
   display: block;
   flex: 0 0 auto;
-  width: 3.9rem;
-  height: 2.5rem;
+  width: 2.4rem;
+  height: 2.4rem;
+  object-fit: contain;
   pointer-events: none;
+}
+
+.movie-wall-filters__trigger[data-watch-status] .movie-wall-filters__trigger-art {
+  width: 3.45rem;
+  height: 2.3rem;
 }
 
 .movie-wall-filters__trigger-label {
@@ -811,6 +818,33 @@
 
 .movie-wall-filters__trigger-count {
   font-variant-numeric: tabular-nums;
+}
+
+.y2k-command-dock .movie-wall-filters__trigger {
+  position: relative;
+}
+
+.movie-wall-filters__active-badge {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.22rem;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.28rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #14130e;
+  color: #f5c451;
+  border: 1.5px solid #faf6eb;
+  font-size: 0.65rem;
+  font-weight: 850;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  z-index: 3;
 }
 
 .y2k-command-dock .movie-wall-filters__trigger[data-watch-status] {
@@ -940,8 +974,9 @@
 
 .frame-picker-art {
   display: block;
-  width: 5rem;
-  height: 3rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
   pointer-events: none;
 }
 
@@ -975,17 +1010,19 @@
 .frame-panel-heading button {
   display: grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border: 0;
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 1px solid rgba(21, 20, 15, 0.22);
   border-radius: 999px;
-  background: transparent;
+  background: rgba(255, 251, 242, 0.78);
   color: inherit;
   cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 .frame-panel-heading button:hover {
-  background: rgba(21, 20, 15, 0.08);
+  background: #fffdf7;
+  border-color: rgba(21, 20, 15, 0.42);
 }
 
 .frame-panel-heading button.frame-panel-heading__switch {
@@ -1712,40 +1749,58 @@ body:has(.movie-details-modal) .frame-corner-profiles {
   transform: rotate(-20deg) scale(1.04);
 }
 
-/* Color-coded active tags ribbon anchored below the unified command dock */
+/* Color-coded active tags ribbon anchored visibly along the bottom bar beside the Settings notch */
 .movie-wall-filters__tags {
-  position: absolute;
-  top: calc(100% + 0.45rem);
-  right: 0.25rem;
-  z-index: 30;
+  position: fixed;
+  left: calc(var(--frame-left-edge, var(--frame-border-width, 5px)) + var(--frame-filter-width, 4.75rem) + 0.65rem);
+  bottom: calc(var(--frame-bottom-edge, var(--frame-border-width, 5px)) + 0.5rem);
+  z-index: 1090;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
   align-items: center;
-  gap: 0.35rem;
-  max-width: 100%;
+  gap: 0.4rem;
+  max-width: calc(
+    100vw - var(--frame-left-edge, 5px) - var(--frame-right-edge, 5px)
+    - var(--frame-filter-width, 4.75rem) - var(--frame-account-width, 6.35rem) - 1.5rem
+  );
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0.15rem 0.1rem;
+  pointer-events: auto;
+}
+
+.movie-wall-filters__tags::-webkit-scrollbar {
+  display: none;
 }
 
 .movie-wall-filters__tag {
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 0.38rem;
-  height: 1.95rem;
-  padding: 0 0.68rem;
+  gap: 0.4rem;
+  min-height: 2.05rem;
+  padding: 0 0.72rem;
   border-radius: 999px;
-  border: 1px solid rgba(125, 211, 252, 0.38);
-  background: rgba(9, 14, 28, 0.9);
-  color: var(--color-text-primary);
-  font-size: 0.72rem;
-  font-weight: 700;
+  border: 1.5px solid rgba(125, 211, 252, 0.52);
+  background: rgba(8, 13, 25, 0.94);
+  color: #f8fafc;
+  font-size: 0.76rem;
+  font-weight: 750;
+  white-space: nowrap;
   cursor: pointer;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   box-shadow:
-    0 2px 0 rgba(2, 6, 23, 0.75),
-    0 4px 12px rgba(0, 0, 0, 0.35);
-  transition: all 140ms cubic-bezier(0.16, 1, 0.3, 1);
+    0 2px 0 rgba(2, 6, 23, 0.8),
+    0 6px 16px rgba(0, 0, 0, 0.52);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms ease, background-color 140ms ease;
   user-select: none;
+}
+
+.movie-wall-filters__tag:focus-visible {
+  outline: 2.5px solid #f5c451;
+  outline-offset: 2px;
 }
 
 .movie-wall-filters__tag-avatar {
@@ -3747,60 +3802,117 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 .profile-switcher-label { display: none; }
 
 .y2k-command-dock__profiles .profiles-switcher-row {
-  gap: 0.15rem;
+  gap: 0.25rem;
 }
 
-.y2k-command-dock__profiles .profile-switcher-btn {
+.y2k-command-dock__profiles .profile-switcher-btn,
+.y2k-command-dock__profiles .profile-switcher-btn.is-logged-in,
+.y2k-command-dock__profiles .profile-switcher-btn.is-active,
+.y2k-command-dock__profiles .profile-switcher-btn.is-logged-out {
+  position: relative;
   flex-direction: column;
   gap: 0;
-  width: 2.9rem;
+  width: 2.85rem;
   height: 100%;
   min-height: 2.75rem;
   margin: 0;
-}
-
-.y2k-command-dock__profiles .profile-switcher-btn.is-logged-out {
   opacity: 1;
   transform: none;
+  filter: none;
+  transition: opacity 160ms ease, transform 160ms ease;
 }
 
 .y2k-command-dock__profiles .profile-switcher-btn .profile-switcher-face-wrap,
-.y2k-command-dock__profiles .profile-switcher-btn .profile-switcher-face-wrap img {
-  width: 2.75rem;
-  height: 2.75rem;
+.y2k-command-dock__profiles .profile-switcher-btn.is-logged-in .profile-switcher-face-wrap,
+.y2k-command-dock__profiles .profile-switcher-btn.is-active .profile-switcher-face-wrap,
+.y2k-command-dock__profiles .profile-switcher-btn.is-logged-out .profile-switcher-face-wrap {
+  width: 2.6rem;
+  height: 2.6rem;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  filter: none;
+  overflow: visible !important;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), opacity 160ms ease;
+}
+
+.y2k-command-dock__profiles .profile-switcher-btn .profile-switcher-face-wrap img,
+.y2k-command-dock__profiles .profile-switcher-btn.is-logged-in .profile-switcher-face-wrap img,
+.y2k-command-dock__profiles .profile-switcher-btn.is-active .profile-switcher-face-wrap img,
+.y2k-command-dock__profiles .profile-switcher-btn.is-logged-out .profile-switcher-face-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain !important;
+  filter:
+    drop-shadow(0 1px 1px rgba(12, 16, 28, 0.72))
+    drop-shadow(0 2px 4px rgba(0, 0, 0, 0.38));
 }
 
 .y2k-command-dock__profiles .profile-switcher-label {
   display: none;
 }
 
-/* The current account has a clear active ring and contrast hierarchy. */
-.y2k-command-dock__profiles .profile-switcher-btn {
-  position: relative;
-  transform: none;
-  transition: opacity 160ms ease, transform 160ms ease;
-}
+/* The current account gets a crisp floating silhouette lift and active dot with no background circle. */
 .y2k-command-dock__profiles .profile-switcher-btn[data-current="true"] .profile-switcher-face-wrap {
-  border-radius: 9999px !important;
-  background: rgb(255 251 242 / 0.88) !important;
-  box-shadow:
-    0 0 0 2px #f5c451,
-    0 2px 6px rgb(21 20 15 / 0.26) !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  transform: scale(1.06);
 }
+
+.y2k-command-dock__profiles .profile-switcher-btn[data-current="true"] .profile-switcher-face-wrap img {
+  filter:
+    drop-shadow(0 1px 1px rgba(12, 16, 28, 0.85))
+    drop-shadow(0 0 6px rgba(245, 183, 43, 0.55))
+    drop-shadow(0 2px 5px rgba(0, 0, 0, 0.42));
+}
+
 .y2k-command-dock__profiles .profile-switcher-btn[data-current="true"]::after {
   content: "";
   position: absolute;
-  top: 0.1rem;
-  right: 0.25rem;
-  width: 0.4rem;
-  height: 0.4rem;
+  inset: auto;
+  top: auto;
+  left: auto;
+  bottom: 0.14rem;
+  right: 0.14rem;
+  width: 0.5rem;
+  height: 0.5rem;
   border-radius: 50%;
-  background: #f5c451;
-  box-shadow: 0 0 0 1.5px #202c2c;
+  background: #22c55e;
+  box-shadow: 0 0 0 1.5px #0d1321;
+  z-index: 3;
 }
-.y2k-command-dock__profiles .profile-switcher-btn.is-logged-out {
-  opacity: 0.56;
-  filter: saturate(0.65);
+
+.y2k-command-dock__profiles .profile-switcher-btn.is-logged-out .profile-switcher-face-wrap {
+  opacity: 0.86;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.y2k-command-dock__profiles .profile-switcher-btn.is-logged-out .profile-switcher-face-wrap img {
+  filter:
+    saturate(0.86)
+    contrast(1.08)
+    drop-shadow(0 1px 1px rgba(12, 16, 28, 0.72))
+    drop-shadow(0 2px 4px rgba(0, 0, 0, 0.36));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .y2k-command-dock__profiles .profile-switcher-btn:hover:not(:disabled) .profile-switcher-face-wrap {
+    opacity: 1;
+    transform: translateY(-1px) scale(1.08);
+  }
+  .y2k-command-dock__profiles .profile-switcher-btn.is-logged-out:hover:not(:disabled) .profile-switcher-face-wrap img {
+    filter:
+      saturate(1.04)
+      contrast(1.08)
+      drop-shadow(0 1px 1px rgba(12, 16, 28, 0.8))
+      drop-shadow(0 2px 5px rgba(0, 0, 0, 0.44));
+  }
 }
 .watch-expression-art {
   display: block;
@@ -3848,7 +3960,7 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 }
 
 .frame-corner-profiles {
-  height: 4.5rem;
+  height: var(--frame-account-height, 3.55rem);
   transition: width 220ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -4136,15 +4248,45 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 /* === simple-library.css === */
 /* Grid and moving wall share the original blended frame and corner controls. */
 .movie-library-grid {
-  height: 100%; overflow: auto; overscroll-behavior: contain;
-  scrollbar-color: #8b887b #111824;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  cursor: grab;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.movie-library-grid[data-dragging="true"] {
+  cursor: grabbing;
+  user-select: none;
+  scroll-behavior: auto;
+}
+.movie-library-grid[data-dragging="true"] * {
+  cursor: grabbing !important;
+}
+.movie-library-grid img {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+.movie-library-grid::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .movie-library-grid__canvas {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-  align-content: start; gap: 16px;
-  padding: calc(var(--frame-top-edge, 2px) + var(--frame-corner-height, 3.55rem) + 0.25rem)
-    20px
-    calc(var(--frame-bottom-edge, 5px) + var(--frame-corner-height, 3.55rem) + 0.5rem);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  align-content: start;
+  justify-content: center;
+  justify-items: stretch;
+  gap: 16px;
+  margin-inline: auto;
+  padding-top: calc(var(--frame-top-edge, 2px) + var(--frame-corner-height, 3.55rem) + 0.25rem);
+  padding-right: calc(var(--frame-right-edge, var(--frame-border-width, 5px)) + 15px);
+  padding-bottom: calc(var(--frame-bottom-edge, 5px) + var(--frame-corner-height, 3.55rem) + 0.5rem);
+  padding-left: calc(var(--frame-left-edge, var(--frame-border-width, 5px)) + 15px);
   width: 100%;
 }
 /* Extra space lets the first/last row and column reach the same central focus point. */
@@ -4190,12 +4332,28 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   }
 }
 @media (max-width: 600px) {
+  .movie-library-grid {
+    touch-action: pan-x pan-y;
+    overscroll-behavior: contain;
+  }
   .movie-library-grid__canvas {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
-    padding: calc(var(--frame-top-edge, 4px) + var(--frame-corner-height, 3.15rem) + 0.2rem)
-      12px
-      calc(var(--frame-bottom-edge, 4px) + max(var(--frame-account-height, 3.15rem), var(--frame-corner-height, 3.15rem)) + 0.45rem);
+    padding-top: calc(var(--frame-top-edge, 4px) + var(--frame-corner-height, 3.15rem) + 0.2rem);
+    padding-right: calc(var(--frame-right-edge, var(--frame-border-width, 4px)) + 10px);
+    padding-bottom: calc(var(--frame-bottom-edge, 4px) + max(var(--frame-account-height, 3.15rem), var(--frame-corner-height, 3.15rem)) + 0.45rem);
+    padding-left: calc(var(--frame-left-edge, var(--frame-border-width, 4px)) + 10px);
+  }
+  .movie-library-grid__canvas[data-mobile-pan="true"] {
+    --mobile-poster-w: clamp(144px, 41vw, 172px);
+    --mobile-poster-gap: 12px;
+    width: max-content;
+    min-width: 100%;
+    grid-template-columns: repeat(var(--mobile-grid-cols, 4), var(--mobile-poster-w));
+    justify-content: start;
+    gap: var(--mobile-poster-gap);
+    padding-right: calc(var(--frame-right-edge, var(--frame-border-width, 4px)) + 12px);
+    padding-left: calc(var(--frame-left-edge, var(--frame-border-width, 4px)) + 12px);
   }
   .movie-library-grid[data-centered-navigation="true"] .movie-library-grid__canvas { width: calc(100% - 24px); }
   .movie-library-grid__item--booklet-open {
@@ -4203,6 +4361,7 @@ body:has(.frame-corner-profiles) .movies-wall-container {
     grid-row: span 1;
     aspect-ratio: auto;
     min-height: 0;
+    max-width: calc(100vw - 24px);
   }
 }
 
@@ -4217,60 +4376,70 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 
 /* Settings menu: one compact sheet of segmented pills, small labels and no dividers. */
 .top-frame-panels .movie-wall-filters__panel.settings-menu {
-  --settings-ink: #14130e;
-  --settings-muted: #2e2b23;
-  --settings-line: rgba(21, 20, 15, 0.24);
-  --settings-on: #202c2c;
+  --settings-ink: #0c0d10;
+  --settings-muted: #26231c;
+  --settings-line: rgba(21, 20, 15, 0.28);
+  --settings-on: #182324;
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-  padding: 0.25rem 0.35rem 0.35rem;
+  gap: 0.65rem;
+  padding: 0.3rem 0.4rem 0.4rem;
   color: var(--settings-ink);
-  font-size: 0.78rem;
+  font-size: 0.82rem;
 }
 .top-frame-panels .settings-menu .settings-menu__header {
   display: flex;
   align-items: center;
   gap: 0.6rem;
 }
-.top-frame-panels .settings-menu .settings-menu__title { margin: 0; font-size: 1.05rem; font-weight: 850; color: var(--settings-ink); }
+.top-frame-panels .settings-menu .settings-menu__title { margin: 0; font-size: 1.08rem; font-weight: 850; color: var(--settings-ink); }
 .top-frame-panels .settings-menu .settings-menu__result {
   color: var(--settings-muted);
-  font-size: 0.76rem;
-  font-weight: 650;
+  font-size: 0.8rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__clear {
   margin-left: auto;
-  padding: 0.15rem 0.35rem;
+  padding: 0.25rem 0.5rem;
   border: 0;
+  border-radius: 999px;
   color: #5c4209;
-  font-size: 0.75rem;
-  font-weight: 750;
+  font-size: 0.78rem;
+  font-weight: 800;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__clear:hover {
+  background: rgba(92, 66, 9, 0.1);
 }
 .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__close {
   display: grid;
   place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 2.2rem;
+  height: 2.2rem;
   margin-left: auto;
   padding: 0;
-  border: 1px solid rgba(21, 20, 15, 0.16);
+  border: 1px solid rgba(21, 20, 15, 0.24);
   border-radius: 999px;
-  background: rgba(255, 251, 242, 0.55);
+  background: rgba(255, 252, 245, 0.84);
   color: var(--settings-ink);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__close:hover {
+  background: #fffdf7;
+  border-color: rgba(21, 20, 15, 0.45);
 }
 .top-frame-panels .settings-menu .settings-menu__clear + .settings-menu__close { margin-left: 0; }
-.top-frame-panels .settings-menu .settings-menu__section { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; margin: 0; }
+.top-frame-panels .settings-menu .settings-menu__section { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; margin: 0; }
 .top-frame-panels .settings-menu .settings-menu__label {
   margin: 0;
   padding: 0;
   color: var(--settings-muted);
-  font-size: 0.66rem;
+  font-size: 0.72rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 .top-frame-panels .settings-menu .settings-menu__seg {
@@ -4285,24 +4454,25 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   padding: 2px;
   border: 1px solid var(--settings-line);
   border-radius: 999px;
+  background: rgba(255, 252, 244, 0.46);
 }
 .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__seg > .settings-menu__opt { flex: 0 1 auto; min-width: 0; }
 .top-frame-panels .movie-wall-filters__panel.settings-menu :is(.settings-menu__opt, .settings-menu__chip, .settings-switch) {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  min-height: 1.85rem;
-  padding: 0.2rem 0.6rem;
+  gap: 0.32rem;
+  min-height: 2.05rem;
+  padding: 0.25rem 0.65rem;
   border: 0;
   border-radius: 999px;
   color: var(--settings-ink);
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: 0.81rem;
+  font-weight: 750;
   line-height: 1;
   white-space: nowrap;
 }
 .top-frame-panels .movie-wall-filters__panel.settings-menu :is(.settings-menu__opt, .settings-menu__chip, .settings-switch):hover:not(:disabled) {
-  background: rgba(23, 23, 23, 0.07);
+  background: rgba(23, 23, 23, 0.09);
 }
 .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__chip.is-active,
 .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__picked.is-active {
@@ -4312,11 +4482,11 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 }
 .top-frame-panels .settings-menu .settings-menu__count {
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  opacity: 0.7;
+  font-weight: 700;
+  opacity: 0.84;
 }
 /* Empty options stay reachable but recede, so a selected one never vanishes. */
-.top-frame-panels .settings-menu .settings-menu__opt.is-empty:not(.is-active) { opacity: 0.5; }
+.top-frame-panels .settings-menu .settings-menu__opt.is-empty:not(.is-active) { opacity: 0.56; }
 .top-frame-panels .settings-menu .settings-menu__status-art { width: 2.6rem; height: 1.45rem; margin: -0.2rem 0 -0.2rem -0.35rem; }
 .top-frame-panels .settings-menu .settings-menu__people { display: flex; flex-direction: column; gap: 0.3rem; }
 .top-frame-panels .settings-menu .settings-menu__person {
@@ -4603,17 +4773,17 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 }
 .y2k-command-dock__activities .frame-picker-art {
   display: block;
-  width: 4.85rem;
-  height: 2.85rem;
+  width: 2.5rem;
+  height: 2.5rem;
   margin: 0;
+  object-fit: contain;
   pointer-events: none;
 }
 .y2k-command-dock__activities .frame-messages-art {
   display: block;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 999px;
-  object-fit: cover;
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
   pointer-events: none;
 }
 .y2k-command-dock__activities .frame-quiz-art {
@@ -4673,6 +4843,13 @@ body:has(.frame-corner-profiles) .movies-wall-container {
     height: 2.35rem;
     color: var(--notch-ink);
     filter: var(--notch-icon-shadow);
+  }
+  .y2k-command-dock__activities .frame-activities-art {
+    display: block;
+    width: 2.2rem;
+    height: 2.2rem;
+    object-fit: contain;
+    pointer-events: none;
   }
   .frame-activities-tabs {
     display: flex;
@@ -4745,15 +4922,14 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 .y2k-command-dock .top-frame-panels .settings-menu .settings-menu__view > :is(.frame-messages-trigger, .frame-quiz-trigger):hover { background: rgba(255, 255, 255, 0.85); }
 .y2k-command-dock .top-frame-panels .settings-menu .settings-menu__view > :is(.frame-messages-trigger, .frame-quiz-trigger):focus-visible { outline: 3px solid #202c2c; outline-offset: 3px; }
 .top-frame-panels .settings-menu .frame-messages-art {
-  display: block; width: 2.35rem; height: 2.35rem; border-radius: 999px; object-fit: cover;
-  box-shadow: 0 2px 6px rgba(8, 12, 36, 0.35), 0 0 0 1px rgba(245, 196, 81, 0.45);
+  display: block; width: 2.2rem; height: 2.2rem;
   pointer-events: none;
 }
 .top-frame-panels .settings-menu .frame-quiz-art {
   display: block; width: 1.9rem; height: 2.85rem; border-radius: 0.3rem; object-fit: cover;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); pointer-events: none;
 }
-.top-frame-panels .settings-menu .frame-picker-art { width: 6.75rem; height: 3.4rem; margin-block: -0.2rem; }
+.top-frame-panels .settings-menu .frame-picker-art { width: 2.5rem; height: 2.5rem; margin-block: 0; }
 /* The switches and the big button explain themselves; the heading stays for screen readers. */
 .top-frame-panels .settings-menu #settings-menu-view {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
@@ -4791,9 +4967,9 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   .y2k-command-dock .top-frame-panels .settings-menu .settings-menu__view > .frame-picker-trigger { grid-column: 1; grid-row: 2; min-height: 3.5rem; font-size: 0.92rem; padding-inline: 0.35rem 0.65rem; gap: 0.4rem; }
   .y2k-command-dock .top-frame-panels .settings-menu .settings-menu__view > .frame-messages-trigger { grid-column: 2; grid-row: 2; min-height: 3.5rem; min-width: 3.85rem; padding-inline: 0.3rem; }
   .y2k-command-dock .top-frame-panels .settings-menu .settings-menu__view > .frame-quiz-trigger { grid-column: 3; grid-row: 2; min-height: 3.5rem; min-width: 3.85rem; padding-inline: 0.3rem; }
-  .top-frame-panels .settings-menu .frame-messages-art { width: 2rem; height: 2rem; }
+  .top-frame-panels .settings-menu .frame-messages-art { width: 1.95rem; height: 1.95rem; }
   .top-frame-panels .settings-menu .frame-quiz-art { width: 1.6rem; height: 2.4rem; }
-  .top-frame-panels .settings-menu .frame-picker-art { width: 5.2rem; height: 2.65rem; }
+  .top-frame-panels .settings-menu .frame-picker-art { width: 2.15rem; height: 2.15rem; }
 }
 /* TV stays a little larger for couch distance. */
 .is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu { font-size: 1rem; gap: 0.85rem; }
@@ -5007,8 +5183,8 @@ body:has(.frame-corner-profiles) .movies-wall-container {
     rgb(0 0 0 / 0.35) 100%
   );
   --notch-frost-blur: blur(20px) saturate(1.25) brightness(1.03);
-  --notch-ink: #0d0f14;
-  --notch-ink-soft: #1f1d17;
+  --notch-ink: #090b10;
+  --notch-ink-soft: #26231c;
   --notch-label-halo:
     0 1px 0 rgb(255 255 255 / 0.84),
     0 0 8px rgb(255 255 255 / 0.68),
@@ -5151,7 +5327,7 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
   background: radial-gradient(circle at var(--fillet-at), transparent calc(var(--notch-fillet) - 0.5px), var(--frame-color, #c8c8c8) var(--notch-fillet));
 }
 
-/* Interactive host twin carrying feathered gradient frosted backfill & grip handle. */
+/* Interactive host twin carrying grip handle (surface overlay only appears when expanded). */
 .dyn-notch:not(.dyn-notch--frame) {
   z-index: 1;
   background: transparent;
@@ -5163,12 +5339,12 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: var(--notch-frost-gradient);
-  -webkit-backdrop-filter: var(--notch-frost-blur);
-  backdrop-filter: var(--notch-frost-blur);
-  -webkit-mask-image: var(--notch-frost-mask);
-  mask-image: var(--notch-frost-mask);
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  opacity: 0;
   pointer-events: none;
+  transition: opacity 180ms ease-out;
 }
 
 /* --- Positioning Rules --- */
@@ -5399,18 +5575,6 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
 :root:has(.frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost)) .dyn-notch[data-notch="profiles"],
 :root:has(.account-pin-viewport:not(:empty)) .dyn-notch[data-notch="profiles"] {
   --notch-radius: var(--notch-radius-open);
-  --notch-frost-gradient: radial-gradient(
-    75% 75% at 50% 50%,
-    rgb(252 249 242 / 0.94) 0%,
-    rgb(246 242 230 / 0.9) 68%,
-    rgb(240 235 221 / 0.82) 100%
-  );
-  --notch-frost-mask: radial-gradient(
-    80% 80% at 50% 50%,
-    #000 0%,
-    #000 84%,
-    rgb(0 0 0 / 0.9) 100%
-  );
   transition:
     width var(--notch-open),
     height var(--notch-open),
@@ -5475,18 +5639,18 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
 .dyn-notch-hint__keys {
   display: inline-flex;
   align-items: center;
-  gap: 0.28rem;
-  height: 1.45rem;
-  padding: 0 0.48rem;
+  gap: 0.3rem;
+  height: 1.7rem;
+  padding: 0 0.56rem;
   border-radius: 999px;
-  border: 1px solid rgb(21 20 15 / 0.26);
-  background: rgb(255 251 242 / 0.9);
+  border: 1px solid rgb(21 20 15 / 0.3);
+  background: rgb(255 253 247 / 0.96);
   color: var(--notch-ink);
   font: inherit;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 800;
   line-height: 1;
-  box-shadow: 0 1px 2px rgb(21 20 15 / 0.12);
+  box-shadow: 0 1px 3px rgb(21 20 15 / 0.14);
 }
 
 .dyn-notch-hint__action,
@@ -5944,8 +6108,8 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
 
 .y2k-command-dock :is(.y2k-library-search, .y2k-add-form).is-expanded .y2k-symbol-control__trigger .frame-command-art {
   display: block;
-  width: 2.1rem;
-  height: 1.4rem;
+  width: 1.55rem;
+  height: 1.55rem;
   margin: 0;
 }
 
@@ -5955,18 +6119,18 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
   gap: 0.3rem;
   padding: 0 0.3rem 0 calc(var(--island-icon-w) + 0.15rem);
   border-radius: 999px;
-  background: rgb(255 250 236 / 0.4);
-  box-shadow: inset 0 1px 2px rgb(21 20 15 / 0.18), inset 0 0 0 1px rgb(21 20 15 / 0.1);
+  background: rgb(255 253 248 / 0.88);
+  box-shadow: inset 0 1px 2px rgb(21 20 15 / 0.14), inset 0 0 0 1.25px rgb(21 20 15 / 0.24);
   transition: box-shadow 180ms ease-out, background-color 180ms ease-out;
 }
 
 .y2k-command-dock :is(.y2k-library-search, .y2k-add-form).is-expanded .y2k-symbol-control__field:focus-within {
-  background: rgb(255 251 240 / 0.62);
+  background: rgb(255 254 250 / 0.98);
   box-shadow:
-    inset 0 1px 2px rgb(21 20 15 / 0.14),
-    inset 0 0 0 1.5px rgb(255 240 200 / 0.95),
-    0 0 0 3px rgb(245 196 81 / 0.3),
-    0 0 18px rgb(245 196 81 / 0.38);
+    inset 0 1px 2px rgb(21 20 15 / 0.12),
+    inset 0 0 0 1.5px #182324,
+    0 0 0 3px rgb(245 196 81 / 0.48),
+    0 0 18px rgb(245 196 81 / 0.34);
 }
 
 .y2k-command-dock .y2k-symbol-control .y2k-search-capsule__input,
@@ -5975,14 +6139,14 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
   padding: 0 0.2rem;
   outline: none;
   color: var(--notch-ink);
-  font-size: 0.98rem;
+  font-size: 1rem;
   font-weight: 650;
   letter-spacing: 0;
 }
 
 .y2k-command-dock .y2k-symbol-control .y2k-search-capsule__input::placeholder {
-  color: color-mix(in srgb, var(--notch-ink-soft) 85%, transparent);
-  font-weight: 550;
+  color: color-mix(in srgb, var(--notch-ink-soft) 92%, transparent);
+  font-weight: 600;
 }
 
 .y2k-command-dock .y2k-symbol-control .y2k-search-capsule__kbd {
@@ -6286,8 +6450,8 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
     width: 3rem;
   }
   .y2k-command-dock .frame-command-art {
-    width: 3.45rem;
-    height: 2.4rem;
+    width: 2.15rem;
+    height: 2.15rem;
   }
   .y2k-command-dock .movie-wall-filters__trigger {
     min-width: 44px;
@@ -6297,8 +6461,12 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
     gap: 0.02rem !important;
   }
   .y2k-command-dock .movie-wall-filters__trigger-art {
-    width: 3.3rem;
-    height: 2.15rem;
+    width: 2.05rem;
+    height: 2.05rem;
+  }
+  .y2k-command-dock .movie-wall-filters__trigger[data-watch-status] .movie-wall-filters__trigger-art {
+    width: 3.1rem;
+    height: 2.05rem;
   }
   .y2k-command-dock .movie-wall-filters__chevron {
     width: 10px;
@@ -6309,18 +6477,30 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
     padding: 0.08rem 0.14rem;
   }
   .y2k-command-dock__profiles .profiles-switcher-row {
-    gap: 0.1rem;
+    gap: 0.18rem;
   }
-  .y2k-command-dock__profiles .profile-switcher-btn {
-    width: 2.6rem;
+  .y2k-command-dock__profiles .profile-switcher-btn,
+  .y2k-command-dock__profiles .profile-switcher-btn.is-logged-in,
+  .y2k-command-dock__profiles .profile-switcher-btn.is-active,
+  .y2k-command-dock__profiles .profile-switcher-btn.is-logged-out {
+    width: 2.55rem;
     min-height: 44px;
     gap: 0;
     margin: 0;
   }
   .y2k-command-dock__profiles .profile-switcher-btn .profile-switcher-face-wrap,
-  .y2k-command-dock__profiles .profile-switcher-btn .profile-switcher-face-wrap img {
-    width: 2.45rem;
-    height: 2.45rem;
+  .y2k-command-dock__profiles .profile-switcher-btn.is-logged-in .profile-switcher-face-wrap,
+  .y2k-command-dock__profiles .profile-switcher-btn.is-active .profile-switcher-face-wrap,
+  .y2k-command-dock__profiles .profile-switcher-btn.is-logged-out .profile-switcher-face-wrap {
+    width: 2.35rem;
+    height: 2.35rem;
+    padding: 0;
+  }
+  .y2k-command-dock__profiles .profile-switcher-btn[data-current="true"]::after {
+    bottom: 0.24rem;
+    right: 0.14rem;
+    width: 0.46rem;
+    height: 0.46rem;
   }
   .y2k-command-dock .y2k-command-dock__subbar {
     top: calc(var(--frame-top-edge) + var(--frame-corner-height));
@@ -6332,9 +6512,134 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
   .dyn-notch-hint__close kbd {
     display: none;
   }
+  .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__close,
+  .frame-panel-heading button:not(.frame-panel-heading__switch) {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .top-frame-panels .movie-wall-filters__panel.settings-menu :is(.settings-menu__opt, .settings-menu__chip, .settings-switch) {
+    min-height: 2.45rem;
+    padding: 0.3rem 0.72rem;
+    font-size: 0.82rem;
+  }
+  .movie-wall-filters__tags {
+    left: calc(var(--frame-left-edge, 4px) + var(--frame-filter-width, 4.1rem) + 0.45rem);
+    bottom: calc(var(--frame-bottom-edge, 4px) + 0.38rem);
+    max-width: calc(
+      100vw - var(--frame-left-edge, 4px) - var(--frame-right-edge, 4px)
+      - var(--frame-filter-width, 4.1rem) - var(--frame-account-width, 5.6rem) - 1rem
+    );
+  }
+  .movie-wall-filters__tag {
+    min-height: 2.25rem;
+    font-size: 0.76rem;
+  }
   :root:has(.y2k-command-dock__subbar) {
     --dyn-sub-h: 3.5rem;
   }
+}
+
+/* Instant high-contrast tooltips on hover/focus-visible for icon-only notch triggers (never visible at rest) */
+.y2k-command-dock [data-notch-tip],
+.frame-corner-profiles [data-notch-tip] {
+  position: relative;
+}
+
+.y2k-command-dock [data-notch-tip]::before,
+.frame-corner-profiles [data-notch-tip]::before {
+  content: attr(data-notch-tip);
+  position: absolute;
+  z-index: 1260;
+  padding: 0.28rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 246, 235, 0.24);
+  background: rgba(11, 14, 22, 0.95);
+  color: #faf6eb;
+  font-family: var(--font-interface, var(--font-body, system-ui, sans-serif));
+  font-size: 0.72rem;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 130ms ease, transform 130ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.y2k-command-dock .y2k-library-search [data-notch-tip]::before {
+  top: calc(100% + 0.5rem);
+  left: 0.15rem;
+  transform: translateY(-4px);
+}
+
+.y2k-command-dock .y2k-add-form [data-notch-tip]::before {
+  top: calc(100% + 0.5rem);
+  right: 0.15rem;
+  transform: translateY(-4px);
+}
+
+.y2k-command-dock .y2k-command-dock__activities [data-notch-tip]::before {
+  top: calc(100% + 0.5rem);
+  left: 50%;
+  transform: translateX(-50%) translateY(-4px);
+}
+
+.y2k-command-dock .y2k-command-dock__filters [data-notch-tip]::before {
+  bottom: calc(100% + 0.5rem);
+  left: 0.15rem;
+  transform: translateY(4px);
+}
+
+.frame-corner-profiles [data-notch-tip]::before {
+  bottom: calc(100% + 0.5rem);
+  right: 0.1rem;
+  transform: translateY(4px);
+}
+
+.y2k-command-dock [data-notch-tip]:not([aria-expanded="true"]):focus-visible::before,
+.frame-corner-profiles [data-notch-tip]:not([aria-expanded="true"]):focus-visible::before {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.y2k-command-dock .y2k-command-dock__activities [data-notch-tip]:not([aria-expanded="true"]):focus-visible::before {
+  transform: translateX(-50%) translateY(0);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .y2k-command-dock :not(.is-expanded) > [data-notch-tip]:not([aria-expanded="true"]):hover::before,
+  .y2k-command-dock :not(.is-expanded) > .y2k-search-capsule > [data-notch-tip]:not([aria-expanded="true"]):hover::before,
+  .y2k-command-dock .y2k-command-dock__filters [data-notch-tip]:not([aria-expanded="true"]):hover::before,
+  .frame-corner-profiles [data-notch-tip]:not([aria-expanded="true"]):hover::before {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
+
+  .y2k-command-dock .y2k-command-dock__activities [data-notch-tip]:not([aria-expanded="true"]):hover::before {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* Uniform high-contrast keyboard focus rings across all notch triggers */
+.y2k-command-dock :is(
+  .y2k-symbol-control__trigger,
+  .movie-wall-filters__trigger,
+  .frame-picker-trigger,
+  .frame-messages-trigger,
+  .frame-quiz-trigger,
+  .frame-activities-trigger
+):focus-visible,
+.frame-corner-profiles .profile-switcher-btn:focus-visible {
+  outline: 2.5px solid #090b10 !important;
+  outline-offset: -3px !important;
+  box-shadow: 0 0 0 3px #f5c451 !important;
+  border-radius: 0.75rem !important;
 }
 
 /* Mobile scroll-to-hide chrome (compositor-only transforms, paused when any notch/panel is open) */
@@ -6342,7 +6647,8 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
   .y2k-command-dock :is(.y2k-library-search, .y2k-add-form) > :not(.dyn-notch),
   .y2k-command-dock__activities > :not(.dyn-notch),
   .y2k-command-dock__filters > :not(.dyn-notch),
-  .frame-corner-profiles > :not(.dyn-notch) {
+  .frame-corner-profiles > :not(.dyn-notch),
+  .movie-wall-filters__tags {
     transition:
       transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
       opacity 180ms ease;
@@ -6371,9 +6677,9 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
     .dyn-notch[data-notch="add"],
     .dyn-notch[data-notch="activities"]
   ) {
-    transform: translate3d(0, calc(-100% - var(--frame-top-edge, 4px) - 24px), 0);
-    opacity: 0;
-    pointer-events: none;
+    transform: translate3d(0, calc(-100% - var(--frame-top-edge, 4px) - 24px), 0) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
   }
 
   :root[data-mobile-chrome-hidden="true"]:not(
@@ -6386,12 +6692,13 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
   ) :is(
     .y2k-command-dock__filters > :not(.dyn-notch),
     .frame-corner-profiles > :not(.dyn-notch),
+    .movie-wall-filters__tags,
     .dyn-notch[data-notch="settings"],
     .dyn-notch[data-notch="profiles"]
   ) {
-    transform: translate3d(0, calc(100% + var(--frame-bottom-edge, 4px) + 24px), 0);
-    opacity: 0;
-    pointer-events: none;
+    transform: translate3d(0, calc(100% + var(--frame-bottom-edge, 4px) + 24px), 0) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
   }
 }
 
@@ -6793,15 +7100,15 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
 .y2k-command-dock .top-frame-panel:is([data-frame-panel="picker"], [data-frame-panel="messages"])::before {
   border-radius: 0 0 var(--notch-radius-open) var(--notch-radius-open);
 }
-.y2k-command-dock .top-frame-panel[data-frame-panel="filters"] { --book-cover-art: url("/avatars/aaron-electra-filter-sliders.png"); --book-cover-title: "Settings"; }
+.y2k-command-dock .top-frame-panel[data-frame-panel="filters"] { --book-cover-art: url("/icons/pixel-sliders.png"); --book-cover-title: "Settings"; }
 .y2k-command-dock .top-frame-panel[data-frame-panel="picker"] {
-  --book-cover-art: url("/avatars/pick-a-movie-pixel-button.png");
+  --book-cover-art: url("/icons/pixel-clapper.png");
   --book-cover-title: "Pick a movie";
   --book-cover-a: #f7d77a;
   --book-cover-b: #c8922f;
 }
 .y2k-command-dock .top-frame-panel[data-frame-panel="messages"] {
-  --book-cover-art: url("/avatars/pixel-orbit-speech-bubble.png");
+  --book-cover-art: url("/icons/pixel-message.png");
   --book-cover-title: "Messages";
   --book-cover-a: #243263;
   --book-cover-b: #101a3a;
@@ -6920,6 +7227,8 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
   width: 100%;
   height: 100%;
   overflow: hidden;
+  cursor: grab;
+  user-select: none;
   perspective: var(--dw-perspective, 1200px);
   perspective-origin: 50% 50%;
   --dw-tile-w: 200px;
@@ -6945,6 +7254,14 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
     #000 97%,
     transparent 100%
   );
+}
+.drift-wall[data-dragging="true"],
+.drift-wall[data-dragging="true"] * {
+  cursor: grabbing !important;
+}
+.drift-wall img {
+  -webkit-user-drag: none;
+  user-select: none;
 }
 
 .drift-wall__plane {
@@ -7996,17 +8313,17 @@ body:has(.frame-corner-profiles) .viewport-frame:not(.viewport-frame--compact) .
    -------------------------------------------------------------------------- */
 :root {
   /* Blur Intensity & Glow Settings */
-  --vignette-blur-strength: 70px;
-  --vignette-blur-saturation: 2.2;
-  --vignette-blur-fallback-opacity: 0.6;
-  --vignette-blur-glow-color: rgba(255, 255, 255, 0.14);
+  --vignette-blur-strength: 18px;
+  --vignette-blur-saturation: 1.2;
+  --vignette-blur-fallback-opacity: 0.28;
+  --vignette-blur-glow-color: rgba(255, 255, 255, 0.04);
   --vignette-z-index: 15;
 
   /* Baseline edge parameters */
-  --vignette-edge-size-desktop: 5rem;
-  --vignette-edge-size-mobile: 5rem;
-  --vignette-edge-blur: 48px;
-  --vignette-edge-stop: 80%;
+  --vignette-edge-size-desktop: 2.1rem;
+  --vignette-edge-size-mobile: 1.75rem;
+  --vignette-edge-blur: 14px;
+  --vignette-edge-stop: 72%;
 
   /* Directional token fallbacks (preserves backwards-compatibility for external overrides) */
   --vignette-bottom-height-desktop: var(--vignette-edge-size-desktop);
@@ -8030,10 +8347,10 @@ body:has(.frame-corner-profiles) .viewport-frame:not(.viewport-frame--compact) .
 
   /* Gradient Color Stops */
   --vignette-gradient-light-start: rgba(255, 255, 255, 0);
-  --vignette-gradient-light-end: rgba(255, 255, 255, 1);
+  --vignette-gradient-light-end: rgba(255, 255, 255, 0.72);
   --vignette-gradient-dark-start: rgba(0, 0, 0, 0);
-  --vignette-gradient-dark-end: rgba(0, 0, 0, 1);
-  --vignette-gradient-dark-middle: rgba(0, 0, 0, 0.92);
+  --vignette-gradient-dark-end: rgba(0, 0, 0, 0.78);
+  --vignette-gradient-dark-middle: rgba(0, 0, 0, 0.42);
 }
 
 /* --------------------------------------------------------------------------
@@ -8102,7 +8419,7 @@ body:has(.frame-corner-profiles) .viewport-frame:not(.viewport-frame--compact) .
   content: "";
   position: absolute;
   inset: 0;
-  box-shadow: 0 0 60px var(--vignette-blur-glow-color), 0 0 30px var(--vignette-blur-glow-color);
+  box-shadow: 0 0 20px var(--vignette-blur-glow-color);
   -webkit-backdrop-filter: blur(var(--edge-blur, var(--vignette-edge-blur))) saturate(var(--vignette-blur-saturation));
   backdrop-filter: blur(var(--edge-blur, var(--vignette-edge-blur))) saturate(var(--vignette-blur-saturation));
   -webkit-mask-image: linear-gradient(
@@ -8137,7 +8454,7 @@ body:has(.frame-corner-profiles) .viewport-frame:not(.viewport-frame--compact) .
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: none;
-  background: rgb(6 10 18 / 0.82);
+  background: rgb(6 10 18 / 0.45);
 }
 
 /* Light Theme Adjustments */

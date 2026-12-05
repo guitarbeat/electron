@@ -212,6 +212,20 @@ export const MovieCard: React.FC<MovieCardProps> = ({
                 />
               )}
 
+              <div className="movie-item-caption" aria-hidden="true">
+                <span className="movie-item-caption__title">{movie.title}</span>
+                {movie.year || movie.imdbRating ? (
+                  <span className="movie-item-caption__meta">
+                    {[
+                      movie.year ? String(movie.year) : null,
+                      movie.imdbRating && movie.imdbRating !== "N/A" ? `★ ${movie.imdbRating}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                ) : null}
+              </div>
+
               <button
                 type="button"
                 className="movie-item-details-hit-area"

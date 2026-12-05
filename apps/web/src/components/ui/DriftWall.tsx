@@ -91,7 +91,12 @@ export const DriftWall: React.FC<DriftWallProps> = ({
   const beltOffsetRef = useRef<number>(0);
   const beltVelocityRef = useRef<number>(speed);
   const scrollVelocityRef = useRef<number>(0);
+  const panXRef = useRef<number>(0);
+  const panVelocityXRef = useRef<number>(0);
+  const maxPanXRef = useRef<number>(0);
   const isDraggingTouchRef = useRef<boolean>(false);
+  const isDraggingPointerRef = useRef<boolean>(false);
+  const touchLastXRef = useRef<number>(0);
   const touchLastYRef = useRef<number>(0);
   const hoveredColRef = useRef<number>(-1);
   const wallHoveredRef = useRef<boolean>(false);
@@ -254,6 +259,16 @@ export const DriftWall: React.FC<DriftWallProps> = ({
     [tilt, turn, roll, depth, parallax],
   );
 
+  const maxPanX = useMemo(() => {
+    const contentWidth = safeCols * slotWidth - gap;
+    return Math.max(0, (contentWidth - containerWidth) / 2 + 12);
+  }, [safeCols, slotWidth, gap, containerWidth]);
+
+  useLayoutEffect(() => {
+    maxPanXRef.current = maxPanX;
+    panXRef.current = Math.max(-maxPanX, Math.min(maxPanX, panXRef.current));
+  }, [maxPanX]);
+
   // Position tiles initially
   useLayoutEffect(() => {
     if (totalSlots <= 0 || totalBeltLength <= 0) return;
@@ -266,14 +281,14 @@ export const DriftWall: React.FC<DriftWallProps> = ({
       const colIndex = Math.floor(u) % safeCols;
       const t_col = u - Math.floor(u);
 
-      const x = (colIndex - (safeCols - 1) / 2) * (tileWidth + gap);
+      const x = (colIndex - (safeCols - 1) / 2) * (tileWidth + gap) + panXRef.current;
       const isEvenUp = direction !== "down";
       const isUp = isEvenUp ? colIndex % 2 === 0 : colIndex % 2 !== 0;
       const y = isUp ? (0.5 - t_col) * columnHeight : (t_col - 0.5) * columnHeight;
 
       el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
     }
-  }, [totalSlots, totalBeltLength, safeCols, tileWidth, gap, columnHeight, direction]);
+  }, [totalSlots, totalBeltLength, safeCols, tileWidth, gap, columnHeight, direction, maxPanX]);
 
   // ============================================================================
   // 3. User Input & Scrolling (Wheel / Touch)
@@ -282,16 +297,32 @@ export const DriftWall: React.FC<DriftWallProps> = ({
     const container = containerRef.current;
     if (!container) return;
 
+    const clampPanX = (value: number) =>
+      Math.max(-maxPanXRef.current, Math.min(maxPanXRef.current, value));
+
     const handleWheel = (e: WheelEvent) => {
       if (isScrollBlockedElement(e.target)) return;
 
-      let delta = e.deltaY;
-      if (e.deltaMode === 1) delta *= 32;
-      else if (e.deltaMode === 2) delta *= 600;
+      let deltaY = e.deltaY;
+      let deltaX = e.deltaX;
+      if (e.deltaMode === 1) {
+        deltaY *= 32;
+        deltaX *= 32;
+      } else if (e.deltaMode === 2) {
+        deltaY *= 600;
+        deltaX *= 600;
+      }
 
-      if (Math.abs(delta) < 0.2 && Math.abs(e.deltaX) > 0.2) delta = e.deltaX;
+      if (Math.abs(deltaX) > 0.2 && maxPanXRef.current > 0) {
+        panVelocityXRef.current = Math.max(
+          -1400,
+          Math.min(1400, panVelocityXRef.current - deltaX * 2.5),
+        );
+      } else if (Math.abs(deltaY) < 0.2 && Math.abs(deltaX) > 0.2) {
+        deltaY = deltaX;
+      }
 
-      scrollVelocityRef.current += delta * 0.85;
+      scrollVelocityRef.current += deltaY * 0.85;
       scrollVelocityRef.current = Math.max(
         -1400,
         Math.min(1400, scrollVelocityRef.current),
@@ -302,6 +333,8 @@ export const DriftWall: React.FC<DriftWallProps> = ({
       if (isScrollBlockedElement(e.target)) return;
       if (e.touches.length === 1) {
         isDraggingTouchRef.current = true;
+        panVelocityXRef.current = 0;
+        touchLastXRef.current = e.touches[0].clientX;
         touchLastYRef.current = e.touches[0].clientY;
         touchStartPosRef.current = {
           x: e.touches[0].clientX,
@@ -317,7 +350,9 @@ export const DriftWall: React.FC<DriftWallProps> = ({
 
       const currentY = e.touches[0].clientY;
       const currentX = e.touches[0].clientX;
+      const dx = currentX - touchLastXRef.current;
       const dy = touchLastYRef.current - currentY;
+      touchLastXRef.current = currentX;
       touchLastYRef.current = currentY;
 
       if (
@@ -325,6 +360,11 @@ export const DriftWall: React.FC<DriftWallProps> = ({
         Math.abs(currentX - touchStartPosRef.current.x) > 10
       ) {
         hasDraggedRef.current = true;
+      }
+
+      if (maxPanXRef.current > 0 && Math.abs(dx) > 0) {
+        panXRef.current = clampPanX(panXRef.current + dx);
+        panVelocityXRef.current = Math.max(-1400, Math.min(1400, dx * 28));
       }
 
       scrollVelocityRef.current += dy * 3.5;
@@ -344,20 +384,116 @@ export const DriftWall: React.FC<DriftWallProps> = ({
       }
     };
 
+    let activePointerId: number | null = null;
+    let pointerStartX = 0;
+    let pointerStartY = 0;
+    let pointerLastX = 0;
+    let pointerLastY = 0;
+    let isDraggingPointer = false;
+
+    const handlePointerMoveDrag = (e: PointerEvent) => {
+      if (activePointerId === null || e.pointerId !== activePointerId) return;
+      const dx = e.clientX - pointerLastX;
+      const dy = pointerLastY - e.clientY;
+      pointerLastX = e.clientX;
+      pointerLastY = e.clientY;
+
+      if (
+        !isDraggingPointer &&
+        (Math.abs(e.clientY - pointerStartY) > 6 ||
+          Math.abs(e.clientX - pointerStartX) > 6)
+      ) {
+        isDraggingPointer = true;
+        isDraggingPointerRef.current = true;
+        hasDraggedRef.current = true;
+        container.dataset.dragging = "true";
+      }
+
+      if (isDraggingPointer) {
+        e.preventDefault();
+        if (maxPanXRef.current > 0 && Math.abs(dx) > 0) {
+          panXRef.current = clampPanX(panXRef.current + dx);
+          panVelocityXRef.current = Math.max(-1400, Math.min(1400, dx * 28));
+        }
+        scrollVelocityRef.current += dy * 3.5;
+        scrollVelocityRef.current = Math.max(
+          -1400,
+          Math.min(1400, scrollVelocityRef.current),
+        );
+      }
+    };
+
+    const handlePointerEndDrag = (e: PointerEvent) => {
+      if (activePointerId === null || e.pointerId !== activePointerId) return;
+      activePointerId = null;
+      isDraggingPointerRef.current = false;
+      window.removeEventListener("pointermove", handlePointerMoveDrag);
+      window.removeEventListener("pointerup", handlePointerEndDrag);
+      window.removeEventListener("pointercancel", handlePointerEndDrag);
+      delete container.dataset.dragging;
+
+      if (isDraggingPointer) {
+        isDraggingPointer = false;
+        window.setTimeout(() => {
+          hasDraggedRef.current = false;
+        }, 180);
+      }
+    };
+
+    const handlePointerDownDrag = (e: PointerEvent) => {
+      if (e.button !== 0 || e.pointerType === "touch") return;
+      if (isScrollBlockedElement(e.target)) return;
+
+      panVelocityXRef.current = 0;
+      activePointerId = e.pointerId;
+      pointerStartX = e.clientX;
+      pointerStartY = e.clientY;
+      pointerLastX = e.clientX;
+      pointerLastY = e.clientY;
+      isDraggingPointer = false;
+      isDraggingPointerRef.current = false;
+      hasDraggedRef.current = false;
+
+      window.addEventListener("pointermove", handlePointerMoveDrag, { passive: false });
+      window.addEventListener("pointerup", handlePointerEndDrag);
+      window.addEventListener("pointercancel", handlePointerEndDrag);
+    };
+
+    const handleClickCapture = (e: MouseEvent) => {
+      if (!hasDraggedRef.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+
+    const handleDragStart = (e: DragEvent) => {
+      if (isScrollBlockedElement(e.target)) return;
+      e.preventDefault();
+    };
+
     container.addEventListener("wheel", handleWheel, { passive: true });
     container.addEventListener("touchstart", handleTouchStart, { passive: true });
     container.addEventListener("touchmove", handleTouchMove, { passive: true });
     container.addEventListener("touchend", handleTouchEnd, { passive: true });
     container.addEventListener("touchcancel", handleTouchEnd, { passive: true });
+    container.addEventListener("pointerdown", handlePointerDownDrag);
+    container.addEventListener("click", handleClickCapture, true);
+    container.addEventListener("dragstart", handleDragStart);
     window.addEventListener("touchend", handleTouchEnd, { passive: true });
     window.addEventListener("touchcancel", handleTouchEnd, { passive: true });
 
     return () => {
+      delete container.dataset.dragging;
       container.removeEventListener("wheel", handleWheel);
       container.removeEventListener("touchstart", handleTouchStart);
       container.removeEventListener("touchmove", handleTouchMove);
       container.removeEventListener("touchend", handleTouchEnd);
       container.removeEventListener("touchcancel", handleTouchEnd);
+      container.removeEventListener("pointerdown", handlePointerDownDrag);
+      container.removeEventListener("click", handleClickCapture, true);
+      container.removeEventListener("dragstart", handleDragStart);
+      window.removeEventListener("pointermove", handlePointerMoveDrag);
+      window.removeEventListener("pointerup", handlePointerEndDrag);
+      window.removeEventListener("pointercancel", handlePointerEndDrag);
       window.removeEventListener("touchend", handleTouchEnd);
       window.removeEventListener("touchcancel", handleTouchEnd);
     };
@@ -397,7 +533,7 @@ export const DriftWall: React.FC<DriftWallProps> = ({
 
       if (writeTransforms) applyPlaneTransform(pointerDampedRef.current.x, pointerDampedRef.current.y);
 
-      // --- Part B: Scroll Friction ---
+      // --- Part B: Scroll Friction (2D vertical + horizontal glide & gentle column snap) ---
       const scrollFriction = 0.9;
       const scrollDecay = Math.pow(scrollFriction, dt * 60);
       const scrollStep = scrollVelocityRef.current * dt;
@@ -405,6 +541,37 @@ export const DriftWall: React.FC<DriftWallProps> = ({
       scrollVelocityRef.current *= scrollDecay;
       if (Math.abs(scrollVelocityRef.current) < 0.15) {
         scrollVelocityRef.current = 0;
+      }
+
+      if (maxPanX > 0) {
+        const isActivelyPanning = isDraggingTouchRef.current || isDraggingPointerRef.current;
+        if (!isActivelyPanning) {
+          if (Math.abs(panVelocityXRef.current) >= 1) {
+            const nextPanX = panXRef.current + panVelocityXRef.current * dt;
+            if (nextPanX > maxPanX || nextPanX < -maxPanX) {
+              panXRef.current = Math.max(-maxPanX, Math.min(maxPanX, nextPanX));
+              panVelocityXRef.current = 0;
+            } else {
+              panXRef.current = nextPanX;
+              panVelocityXRef.current *= scrollDecay;
+            }
+          } else {
+            panVelocityXRef.current = 0;
+          }
+
+          if (Math.abs(panVelocityXRef.current) < 35 && slotWidth > 0) {
+            const snappedX = Math.max(
+              -maxPanX,
+              Math.min(maxPanX, Math.round(panXRef.current / slotWidth) * slotWidth),
+            );
+            const snapEase = 1 - Math.exp(-dt / 0.14);
+            const diffX = snappedX - panXRef.current;
+            panXRef.current = Math.abs(diffX) < 0.35 ? snappedX : panXRef.current + diffX * snapEase;
+          }
+        }
+      } else {
+        panXRef.current = 0;
+        panVelocityXRef.current = 0;
       }
 
       // --- Part C: Serpentine Belt Motion (Snake left-to-right, up and down) ---
@@ -433,7 +600,7 @@ export const DriftWall: React.FC<DriftWallProps> = ({
             const colIndex = Math.floor(u) % safeCols;
             const t_col = u - Math.floor(u);
 
-            const x = (colIndex - (safeCols - 1) / 2) * (tileWidth + gap);
+            const x = (colIndex - (safeCols - 1) / 2) * (tileWidth + gap) + panXRef.current;
             const isEvenUp = direction !== "down";
             const isUp = isEvenUp ? colIndex % 2 === 0 : colIndex % 2 !== 0;
             const y = isUp
@@ -452,7 +619,7 @@ export const DriftWall: React.FC<DriftWallProps> = ({
           if (!el) continue;
           const colIndex = i % safeCols;
           const rowInCol = Math.floor(i / safeCols);
-          const x = (colIndex - (safeCols - 1) / 2) * (tileWidth + gap);
+          const x = (colIndex - (safeCols - 1) / 2) * (tileWidth + gap) + panXRef.current;
           const y = (rowInCol - (totalRows - 1) / 2) * slotHeight;
           el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
         }
@@ -462,7 +629,8 @@ export const DriftWall: React.FC<DriftWallProps> = ({
         (reduced && lastPaintRef.current !== 0) ||
         (isPaused &&
           Math.abs(beltVelocityRef.current) < 0.25 &&
-          Math.abs(scrollVelocityRef.current) < 0.25);
+          Math.abs(scrollVelocityRef.current) < 0.25 &&
+          Math.abs(panVelocityXRef.current) < 0.25);
       if (settled) {
         rafRef.current = null;
         return;
@@ -489,6 +657,8 @@ export const DriftWall: React.FC<DriftWallProps> = ({
     totalBeltLength,
     totalSlots,
     slotHeight,
+    slotWidth,
+    maxPanX,
     rowsPerCol,
     safeCols,
     tileWidth,
