@@ -274,30 +274,32 @@
 .is-tv-runtime .book-overview__text { font-size: 0.95rem; }
 
 /* Projector / leanback: no rounded outer stroke, no inset shadow, no edge fade.
-   Desktop and phone keep the framed shell. Loaded after chrome-and-notches.css so
-   these beat the shared vignette and the ::after radius (!important there). */
-:is(.is-tv-runtime, .is-silk-browser) .viewport-frame,
-:is(.is-tv-runtime, .is-silk-browser) .viewport-frame::after {
+   Desktop, phone, and Silk tablets keep the framed shell. :not(.is-silk-browser)
+   matters because a Silk UA is also marked is-tv-runtime. Loaded after
+   chrome-and-notches.css so these beat the shared vignette and the ::after
+   radius (!important there). */
+.is-tv-runtime:not(.is-silk-browser) .viewport-frame,
+.is-tv-runtime:not(.is-silk-browser) .viewport-frame::after {
   border: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
   mix-blend-mode: normal;
 }
-:is(.is-tv-runtime, .is-silk-browser) .viewport-frame__corner {
+.is-tv-runtime:not(.is-silk-browser) .viewport-frame__corner {
   filter: none;
   box-shadow: none;
 }
-:is(.is-tv-runtime, .is-silk-browser) .app-shell--viewport::after {
+.is-tv-runtime:not(.is-silk-browser) .app-shell--viewport::after {
   box-shadow: none;
 }
-:is(.is-tv-runtime, .is-silk-browser) :is(.vignette-top, .vignette-bottom, .vignette-left, .vignette-right) {
+.is-tv-runtime:not(.is-silk-browser) :is(.vignette-top, .vignette-bottom, .vignette-left, .vignette-right) {
   display: none;
 }
-:is(.is-tv-runtime, .is-silk-browser) :is(.vignette-top, .vignette-bottom, .vignette-left, .vignette-right)::before {
+.is-tv-runtime:not(.is-silk-browser) :is(.vignette-top, .vignette-bottom, .vignette-left, .vignette-right)::before {
   background: transparent;
   box-shadow: none;
 }
-:is(.is-tv-runtime, .is-silk-browser) .drift-wall {
+.is-tv-runtime:not(.is-silk-browser) .drift-wall {
   mask-image: none;
   -webkit-mask-image: none;
 }

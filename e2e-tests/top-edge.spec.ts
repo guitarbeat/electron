@@ -12,7 +12,15 @@ const edges = (page: Page) => page.evaluate(() => {
   const read = (selector: string) => {
     const element = document.querySelector(selector)!;
     const before = getComputedStyle(element, "::before");
-    return { height: element.getBoundingClientRect().height, blur: before.backdropFilter, background: before.backgroundColor, image: before.backgroundImage, after: getComputedStyle(element, "::after").content };
+    return {
+      height: element.getBoundingClientRect().height,
+      display: getComputedStyle(element).display,
+      blur: before.backdropFilter,
+      background: before.backgroundColor,
+      shadow: before.boxShadow,
+      image: before.backgroundImage,
+      after: getComputedStyle(element, "::after").content,
+    };
   };
   const frame = getComputedStyle(document.querySelector(".viewport-frame")!);
   return {
@@ -53,10 +61,31 @@ test.describe("TV", () => {
     await openWall(page);
     const e = await edges(page);
     for (const edge of [e.top, e.bottom]) {
+      expect(edge.display).toBe("none");
+      expect(edge.shadow).toBe("none");
       expect(edge.blur).toBe("none");
       expect(edge.background).toBe("rgba(0, 0, 0, 0)");
     }
     expect(e.topEdge).toBe(0);
     expect(e.bottomEdge).toBe(0);
+  });
+});
+
+test.describe("Silk tablet", () => {
+  test.use({
+    viewport: { width: 1280, height: 800 },
+    userAgent: "Mozilla/5.0 (Linux; Android 9; KFMAWI) AppleWebKit/537.36 (KHTML, like Gecko) Silk/108.0.0 like Chrome/108.0.0 Safari/537.36",
+  });
+
+  test("keeps the framed shell and edge fade", async ({ page }) => {
+    await openWall(page);
+    await expect(page.locator("html")).toHaveClass(/is-silk-browser/);
+    await expect(page.locator("html")).toHaveClass(/is-tv-runtime/);
+    const e = await edges(page);
+    expect(e.top.display).not.toBe("none");
+    expect(e.topEdge).toBeGreaterThan(0);
+    expect(e.bottomEdge).toBeGreaterThan(0);
+    const safeX = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--tv-safe-x").trim());
+    expect(safeX).not.toBe("0px");
   });
 });

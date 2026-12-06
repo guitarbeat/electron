@@ -8290,15 +8290,23 @@ body:has(.frame-corner-profiles) .viewport-frame:not(.viewport-frame--compact) .
   :root:has(.y2k-add-form.is-expanded) { --frame-create-width: calc(100vw - 2 * var(--frame-border-width)); }
 }
 
-/* Fire TV / projector: a fake overscan inset plus the rounded beige stroke reads as a
-   floating card on the wall. The picture fills the viewport. Corner pockets stay so
-   the remote controls keep a surface. Phone safe-area insets are unchanged. */
-:root:is(.is-tv-runtime, .is-silk-browser) {
+/* Fire TV / projector (ElectronTV shell, not Silk on a Kindle or Fire tablet):
+   a fake overscan inset plus the rounded beige stroke reads as a floating card
+   on the wall. The picture fills the viewport. Corner pockets stay so the
+   remote controls keep a surface. Phone safe-area insets are unchanged. */
+:root.is-tv-runtime:not(.is-silk-browser) {
   --tv-safe-x: 0px;
   --tv-safe-y: 0px;
   --frame-border-width: 0px;
   --frame-border-top-width: 0px;
   --frame-border-radius: 0px;
+  --frame-color: #c6c2b8;
+}
+
+/* Silk on a tablet keeps the previous overscan inset and warm frame color. */
+:root.is-silk-browser {
+  --tv-safe-x: clamp(20px, 3.5vw, 48px);
+  --tv-safe-y: clamp(14px, 3vh, 28px);
   --frame-color: #c6c2b8;
 }
 
