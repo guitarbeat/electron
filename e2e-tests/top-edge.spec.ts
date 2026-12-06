@@ -49,12 +49,14 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
 test.describe("TV", () => {
   test.use({ viewport: { width: 960, height: 540 }, userAgent: "Mozilla/5.0 (Linux; Android 11; AFTKM) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36 ElectronTV/1.0 (AFTKM)" });
 
-  test("edges use a tinted fade without backdrop blur", async ({ page }) => {
+  test("edges are clear so the projection is not a floating panel", async ({ page }) => {
     await openWall(page);
     const e = await edges(page);
     for (const edge of [e.top, e.bottom]) {
       expect(edge.blur).toBe("none");
-      expect(edge.background).not.toBe("rgba(0, 0, 0, 0)");
+      expect(edge.background).toBe("rgba(0, 0, 0, 0)");
     }
+    expect(e.topEdge).toBe(0);
+    expect(e.bottomEdge).toBe(0);
   });
 });
