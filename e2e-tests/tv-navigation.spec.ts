@@ -42,7 +42,7 @@ test.describe("Fire TV remote navigation", () => {
     expect(await page.evaluate(() => window.electronTvBack?.())).toBe(true);
     await expect(booklet).not.toBeVisible();
     await expect.poll(() => page.evaluate(() => document.activeElement?.closest("[data-movie-id]")?.getAttribute("data-movie-id"))).toBe(selectedId);
-    await expect(page.locator(".viewport-frame")).toHaveCSS("mix-blend-mode", "difference");
+    await expect(page.locator(".viewport-frame")).toHaveCSS("mix-blend-mode", "normal");
   });
 
   test("view menu, picker, filter dialog, and text entry support the remote", async ({ page }) => {
@@ -120,7 +120,7 @@ test.describe("Fire TV remote navigation", () => {
     await page.getByRole("button", { name: "Search movies (/)", exact: true }).focus();
     await page.keyboard.press("ArrowDown");
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest(".drift-wall"))).toBe(true);
-    await expect(page.locator(".viewport-frame")).toHaveCSS("mix-blend-mode", "difference");
+    await expect(page.locator(".viewport-frame")).toHaveCSS("mix-blend-mode", "normal");
   });
 
   test("D-pad reaches Watch on Stremio without turning the page instead", async ({ page }) => {
@@ -177,10 +177,25 @@ test.describe("Fire TV remote navigation", () => {
 
 });
 
-test("desktop and Fire TV share the same grid density and frame geometry", async ({ browser }) => {
-  const layouts: unknown[] = [];
+test("Fire TV keeps desktop grid density and drops the floating frame", async ({ browser }) => {
+  const layouts: Array<{
+    columns: string;
+    gap: string;
+    searchWidth: string;
+    searchHeight: string;
+    borderTop: number;
+    borderRight: number;
+    radius: string;
+    blend: string;
+    frame: { top: number; left: number; width: number; height: number };
+    safeX: string;
+    safeY: string;
+    shellShadow: string;
+    vignette: string;
+    viewport: { width: number; height: number };
+  }> = [];
   for (const userAgent of ["Desktop browser", "ElectronTV/1.0 AFTKM"]) {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, userAgent });
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, userAgent });
     const page = await context.newPage();
     await page.route("https://**/*", route => route.abort());
     await page.addInitScript(() => localStorage.setItem("useMockData", "true"));
@@ -191,14 +206,54 @@ test("desktop and Fire TV share the same grid density and frame geometry", async
     await page.keyboard.press("ArrowRight");
     layouts.push(await page.evaluate(() => {
       const grid = getComputedStyle(document.querySelector(".movie-library-grid__canvas")!);
-      const frame = getComputedStyle(document.querySelector(".viewport-frame")!);
+      const frameEl = document.querySelector(".viewport-frame")!;
+      const frame = getComputedStyle(frameEl);
+      const after = getComputedStyle(frameEl, "::after");
+      const box = frameEl.getBoundingClientRect();
       const search = getComputedStyle(document.querySelector(".y2k-library-search")!);
-      return { columns: grid.gridTemplateColumns, gap: grid.gap, padding: grid.padding,
-        border: frame.borderWidth, blend: frame.mixBlendMode, searchWidth: search.width, searchHeight: search.height };
+      const root = getComputedStyle(document.documentElement);
+      const shell = getComputedStyle(document.querySelector(".app-shell--viewport")!, "::after");
+      const vignette = getComputedStyle(document.querySelector(".vignette-top")!, "::before");
+      return {
+        columns: grid.gridTemplateColumns,
+        gap: grid.gap,
+        searchWidth: search.width,
+        searchHeight: search.height,
+        borderTop: parseFloat(frame.borderTopWidth),
+        borderRight: parseFloat(frame.borderRightWidth),
+        radius: after.borderRadius,
+        blend: frame.mixBlendMode,
+        frame: { top: box.top, left: box.left, width: box.width, height: box.height },
+        safeX: root.getPropertyValue("--tv-safe-x").trim(),
+        safeY: root.getPropertyValue("--tv-safe-y").trim(),
+        shellShadow: shell.boxShadow,
+        vignette: vignette.backgroundColor,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+      };
     }));
     await context.close();
   }
-  expect(layouts[1]).toEqual(layouts[0]);
+  const [desktop, television] = layouts;
+  expect(television.columns.split(" ").length).toBe(desktop.columns.split(" ").length);
+  expect(television.gap).toBe(desktop.gap);
+  expect(television.searchWidth).toBe(desktop.searchWidth);
+  expect(television.searchHeight).toBe(desktop.searchHeight);
+  expect(desktop.borderTop).toBeGreaterThan(0);
+  expect(desktop.borderRight).toBeGreaterThan(0);
+  expect(desktop.radius).not.toBe("0px");
+  expect(television.borderTop).toBe(0);
+  expect(television.borderRight).toBe(0);
+  expect(television.radius).toBe("0px");
+  expect(television.blend).toBe("normal");
+  expect(television.safeX).toBe("0px");
+  expect(television.safeY).toBe("0px");
+  expect(television.frame.top).toBe(0);
+  expect(television.frame.left).toBe(0);
+  expect(television.frame.width).toBe(television.viewport.width);
+  expect(television.frame.height).toBe(television.viewport.height);
+  expect(television.shellShadow).toBe("none");
+  expect(desktop.shellShadow).not.toBe("none");
+  expect(television.vignette).toBe("rgba(0, 0, 0, 0)");
 });
 
 

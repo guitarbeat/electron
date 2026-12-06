@@ -273,6 +273,37 @@
 .is-tv-runtime .book-page--meta .flipbook-avatar-btn__status { font-size: 0.72rem; }
 .is-tv-runtime .book-overview__text { font-size: 0.95rem; }
 
+/* Projector / leanback: no rounded outer stroke, no inset shadow, no edge fade.
+   Desktop, phone, and Silk tablets keep the framed shell. :not(.is-silk-browser)
+   matters because a Silk UA is also marked is-tv-runtime. Loaded after
+   chrome-and-notches.css so these beat the shared vignette and the ::after
+   radius (!important there). */
+.is-tv-runtime:not(.is-silk-browser) .viewport-frame,
+.is-tv-runtime:not(.is-silk-browser) .viewport-frame::after {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  mix-blend-mode: normal;
+}
+.is-tv-runtime:not(.is-silk-browser) .viewport-frame__corner {
+  filter: none;
+  box-shadow: none;
+}
+.is-tv-runtime:not(.is-silk-browser) .app-shell--viewport::after {
+  box-shadow: none;
+}
+.is-tv-runtime:not(.is-silk-browser) :is(.vignette-top, .vignette-bottom, .vignette-left, .vignette-right) {
+  display: none;
+}
+.is-tv-runtime:not(.is-silk-browser) :is(.vignette-top, .vignette-bottom, .vignette-left, .vignette-right)::before {
+  background: transparent;
+  box-shadow: none;
+}
+.is-tv-runtime:not(.is-silk-browser) .drift-wall {
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+
 /* Desktop arrow-key navigation reaches the same frame controls and panels. :where keeps this
    a fallback ring, so components with their own focus styles keep them. */
 :where(:root:not(.is-tv-runtime)) :where(
