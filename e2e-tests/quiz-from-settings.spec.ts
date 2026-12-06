@@ -23,7 +23,16 @@ for (const viewport of [{ width: 1024, height: 640 }, { width: 390, height: 844 
       const panel = page.locator('[data-notch-panel="settings"]');
       await expect(panel).toBeVisible();
 
-      const quizButton = quizButtonIn(page);
+      // Phones fold Pick / Messages / Movie quiz into one Activities control.
+      // The dock's own Movie quiz button stays in the DOM but is not shown.
+      const phone = viewport.width <= 600;
+      const quizButton = phone
+        ? page.getByRole("tab", { name: "Movie quiz", exact: true })
+        : quizButtonIn(page);
+      if (phone) {
+        await page.getByRole("region", { name: "Activities and messages" }).getByRole("button", { name: "Activities", exact: true }).click();
+        await expect(panel).toBeHidden();
+      }
       await expect(quizButton).toBeInViewport({ ratio: 1 });
       await quizButton.click();
 
@@ -38,7 +47,8 @@ for (const viewport of [{ width: 1024, height: 640 }, { width: 390, height: 844 
 
       await page.keyboard.press("Escape");
       await expect(quiz).toBeHidden();
-      await expect(quizButton).toBeFocused();
+      // Closing the quiz returns to Settings. On a wide dock the opener keeps focus.
+      await expect(phone ? settings : quizButton).toBeFocused();
     });
   });
 }
