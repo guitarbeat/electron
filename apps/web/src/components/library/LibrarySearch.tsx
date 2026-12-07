@@ -1,76 +1,31 @@
-/* ==========================================================================
-   LibrarySearch Component
-   --------------------------------------------------------------------------
-   Section 1: Imports & Lazy Panels
-   Section 2: Component Interfaces & Types
-   Section 3: Component Setup & State Initialization
-   Section 4: Hotkey & Search Autocomplete Effects
-   Section 5: Handlers for Search, Submissions, & Recommendations
-   Section 6: JSX Render Tree (Command Dock, Search, Add, Activities, Profiles)
-   ========================================================================== */
-
-/* ==========================================================================
-   Section 1: Imports & Lazy Panels
-   ========================================================================== */
-
 import React, {
   useCallback,
   useEffect,
-  useId,
   useImperativeHandle,
-  useMemo,
   useRef,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { motion, useReducedMotion } from "motion/react";
-import { CornerDownLeft, X } from "lucide-react";
-import { AccountPinViewport, TopFrameViewport, useTopFrame } from "@/app/TopFramePanels";
+import { TopFrameViewport, useTopFrame } from "@/app/TopFramePanels";
 import {
   collapseAllNotches,
-  useExclusiveNotch,
-  useNotchGripDrag,
-  useNotchMagneticPhysics,
+  NOTCH_EVENTS,
+  type NotchName,
 } from "@/app/dynamicNotch";
-import { ProfileMenu } from "@/components/ui";
-import { PixelNotchIcon } from "@/components/ui/PixelNotchIcons";
-import { concurrentMap } from "@/utils/core";
-import { NavbarToastViewport, useUser, useToast } from "@/app/providerContexts";
-import { useProfileSelection } from "@/app/providers";
-import { useMovies, useSuggestions } from "@/hooks/useLibraryData";
-import {
-  searchMovieAutocomplete,
-  getCachedMovieAutocomplete,
-  fetchOmdbMetadataCached,
-} from "@/services/metadata";
-import type { MovieAutocompleteResult } from "@/services/metadata";
-import {
-  MOVIE_AUTOCOMPLETE_DEBOUNCE_MS,
-  MOVIE_AUTOCOMPLETE_MIN_QUERY_LENGTH,
-} from "@/components/movies/shared";
-
+import { NavbarToastViewport } from "@/app/providerContexts";
 import { MovieRecommendationComposer } from "@/components/movies/MovieRecommendationComposer";
 import {
-  useAutocompleteFocusBoundary,
-  useWorkspaceAutocompleteDismiss,
-  useWorkspaceAutocompleteNavigation,
-  useWorkspaceSearchInputHandle,
-} from "@/components/ui/uiUtils";
-import {
-  buildLibraryAutocompleteRows,
-  librarySubmitLabel,
-  normalizeLibraryQuery,
-  resolveLibrarySubmitKind,
-  type LibraryAutocompleteRow,
-  type LibrarySelection,
-  type LibrarySubmitKind,
-} from "./libraryUtils";
+  ActivitiesNotch,
+  AddNotchForm,
+  ProfilesNotch,
+  SearchNotch,
+  SettingsNotch,
+  useActivitiesNotch,
+  useAddNotch,
+  useNotchMotion,
+} from "@/components/notches";
 import { LibraryTopFramePanels } from "./LibraryTopFramePanels";
 import { LibraryAddAutocompletePanel } from "./LibraryAddAutocompletePanel";
-
-/* ==========================================================================
-   Section 2: Component Interfaces & Types
-   ========================================================================== */
 
 export interface LibrarySearchHandle {
   focusSearchInput: () => void;
@@ -94,43 +49,12 @@ export interface LibrarySearchProps {
   onOpenMovie: (movieId: string) => void;
 }
 
-const RECENT_SEARCHES_KEY = "electron_recent_library_searches_v1";
-const MAX_RECENT_SEARCHES = 4;
+type PanelOrigin = "games" | "picker" | "messages" | "add" | "filters";
 
-function loadRecentSearches(): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(RECENT_SEARCHES_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-      .slice(0, MAX_RECENT_SEARCHES);
-  } catch {
-    return [];
-  }
-}
-
-function saveRecentSearch(term: string, current: string[]): string[] {
-  const clean = term.trim();
-  if (clean.length < 2) return current;
-  const next = [
-    clean,
-    ...current.filter((item) => item.toLowerCase() !== clean.toLowerCase()),
-  ].slice(0, MAX_RECENT_SEARCHES);
-  try {
-    window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
-  } catch {
-    // Ignore storage quota / privacy mode failures
-  }
-  return next;
-}
-
-/* ==========================================================================
-   Section 3: Component Setup & State Initialization
-   ========================================================================== */
-
+/**
+ * Orchestrates the five dynamic viewport frame notches (Search, Add, Activities,
+ * Settings, Profiles) and their shared top-frame portal panels.
+ */
 const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
   (
     {
@@ -148,882 +72,119 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
     },
     forwardedRef,
   ) => {
-    const [query, setQuery] = useState("");
-    const [isFocused, setIsFocused] = useState(false);
     const { modalOpen } = useTopFrame();
-    const shouldReduceMotion = useReducedMotion();
-    const [movieSelectPulse, setMovieSelectPulse] = useState(0);
-    const [gamesOpen, setGamesOpen] = useState(false);
-    const [pickerOpen, setPickerOpen] = useState(false);
-    const [messagesOpen, setMessagesOpen] = useState(false);
-    const gamesTriggerRef = useRef<HTMLButtonElement>(null);
-    const messagesTriggerRef = useRef<HTMLButtonElement>(null);
-
-    const focusGamesButton = useCallback(() => {
-      window.requestAnimationFrame(() => {
-        const trigger = gamesTriggerRef.current?.isConnected
-          ? gamesTriggerRef.current
-          : document.querySelector<HTMLElement>(".y2k-command-dock .movie-wall-filters__trigger");
-        trigger?.focus({ preventScroll: true });
-      });
-    }, []);
-
-    const closeGames = useCallback(() => {
-      setGamesOpen(false);
-      focusGamesButton();
-    }, [focusGamesButton]);
-
-    const closePicker = useCallback(() => {
-      setPickerOpen(false);
-      focusGamesButton();
-    }, [focusGamesButton]);
-
-    const closeMessages = useCallback(() => {
-      setMessagesOpen(false);
-      window.requestAnimationFrame(() => {
-        const trigger =
-          messagesTriggerRef.current?.isConnected && messagesTriggerRef.current.offsetWidth > 0
-            ? messagesTriggerRef.current
-            : gamesTriggerRef.current?.isConnected
-              ? gamesTriggerRef.current
-              : document.querySelector<HTMLElement>(".y2k-command-dock .movie-wall-filters__trigger");
-        trigger?.focus({ preventScroll: true });
-      });
-    }, []);
-
-    useEffect(() => {
-      if ((!gamesOpen && !pickerOpen && !messagesOpen) || modalOpen) return;
-      const handleEscape = (event: KeyboardEvent) => {
-        if (event.key === "Escape" && !event.defaultPrevented) {
-          event.preventDefault();
-          if (gamesOpen) closeGames();
-          if (pickerOpen) closePicker();
-          if (messagesOpen) closeMessages();
-        }
-      };
-      document.addEventListener("keydown", handleEscape);
-      return () => document.removeEventListener("keydown", handleEscape);
-    }, [gamesOpen, pickerOpen, messagesOpen, modalOpen, closeGames, closePicker, closeMessages]);
-
-    useEffect(() => {
-      const handleOpenMessages = () => {
-        setGamesOpen(false);
-        setPickerOpen(false);
-        setMessagesOpen(true);
-      };
-      const handleToggleMessages = () => {
-        setGamesOpen(false);
-        setPickerOpen(false);
-        setMessagesOpen((open) => !open);
-      };
-      const handleOpenPicker = () => {
-        setGamesOpen(false);
-        setMessagesOpen(false);
-        setPickerOpen(true);
-      };
-      window.addEventListener("open-chat-experience", handleOpenMessages);
-      window.addEventListener("open-messages-experience", handleOpenMessages);
-      window.addEventListener("toggle-chat-panel", handleToggleMessages);
-      window.addEventListener("open-picker-experience", handleOpenPicker);
-      return () => {
-        window.removeEventListener("open-chat-experience", handleOpenMessages);
-        window.removeEventListener("open-messages-experience", handleOpenMessages);
-        window.removeEventListener("toggle-chat-panel", handleToggleMessages);
-        window.removeEventListener("open-picker-experience", handleOpenPicker);
-      };
-    }, []);
-
-    useEffect(() => {
-      if (!selectedMovieId) return;
-      setMovieSelectPulse((prev) => prev + 1);
-    }, [selectedMovieId]);
-
-    useEffect(() => {
-      const handleMovieSelected = () => {
-        setMovieSelectPulse((prev) => prev + 1);
-      };
-      window.addEventListener("workspace:movie-selected", handleMovieSelected);
-      return () => {
-        window.removeEventListener("workspace:movie-selected", handleMovieSelected);
-      };
-    }, []);
-
-    const [tabSwitchPulse, setTabSwitchPulse] = useState<{
-      notch: string;
-      seq: number;
-      direction: number;
-    }>({ notch: "", seq: 0, direction: 1 });
-    const [recentSearches, setRecentSearches] = useState<string[]>(loadRecentSearches);
-    const [latchedPanelOrigin, setLatchedPanelOrigin] = useState<
-      "games" | "picker" | "messages" | "add" | "filters"
-    >("filters");
-
-    useEffect(() => {
-      const handleTabChange = (event: Event) => {
-        const detail = (event as CustomEvent<{ notch?: string; direction?: number }>).detail;
-        setTabSwitchPulse((prev) => ({
-          notch: detail?.notch ?? "settings",
-          seq: prev.seq + 1,
-          direction: detail?.direction ?? 1,
-        }));
-      };
-      window.addEventListener("dynamic-notch:tab-change", handleTabChange);
-      return () => {
-        window.removeEventListener("dynamic-notch:tab-change", handleTabChange);
-      };
-    }, []);
-
-    useEffect(() => {
-      const handleNotchExpand = (event: Event) => {
-        const name = (event as CustomEvent<string>).detail;
-        if (name === "settings") {
-          setLatchedPanelOrigin("filters");
-        } else if (name === "add") {
-          setLatchedPanelOrigin("add");
-        }
-      };
-      window.addEventListener("dynamic-notch:expand", handleNotchExpand);
-      return () => {
-        window.removeEventListener("dynamic-notch:expand", handleNotchExpand);
-      };
-    }, []);
+    const motionState = useNotchMotion(selectedMovieId);
 
     const [isSearchExpanded, setIsSearchExpanded] = useState(false);
-    const [isSearchPinnedCollapsed, setIsSearchPinnedCollapsed] = useState(false);
-    const [isAddExpanded, setIsAddExpanded] = useState(false);
+    const [isSearchPinnedCollapsed, setIsSearchPinnedCollapsed] =
+      useState(false);
+    const [latchedPanelOrigin, setLatchedPanelOrigin] =
+      useState<PanelOrigin>("filters");
 
     const searchInputRef = useRef<HTMLInputElement>(null);
-    const searchTriggerRef = useRef<HTMLButtonElement>(null);
-    const addTriggerRef = useRef<HTMLButtonElement>(null);
-    const searchHostRef = useRef<HTMLDivElement>(null);
-    const addHostRef = useRef<HTMLFormElement>(null);
-    const settingsHostRef = useRef<HTMLDivElement>(null);
-    const activitiesHostRef = useRef<HTMLDivElement>(null);
-    const profilesHostRef = useRef<HTMLDivElement>(null);
-
-    const searchInputId = useId();
-    const addInputId = useId();
-    const searchExpanded =
-      isSearchExpanded ||
-      (Boolean(searchQuery) && !isAddExpanded && !isSearchPinnedCollapsed);
-
-    useNotchMagneticPhysics(searchHostRef);
-    useNotchMagneticPhysics(addHostRef);
-    useNotchMagneticPhysics(settingsHostRef);
-    useNotchMagneticPhysics(activitiesHostRef);
-    useNotchMagneticPhysics(profilesHostRef);
-
-    const { currentUser } = useUser();
-    const { showToast } = useToast();
-    const { movies, addMovie, deleteMovie } = useMovies(currentUser);
-    const { addSuggestion } = useSuggestions();
-
-    const inputRef = useRef<HTMLInputElement>(null);
     const autocompleteRegionRef = useRef<HTMLDivElement>(null);
-    const requestIdRef = useRef(0);
-    const dropdownInteractionPendingRef = useRef(false);
-    const listId = useId();
 
-    const revealLibraryItem = useCallback(
-      (item: LibrarySelection) => {
-        if (item?.kind === "library-movie") onOpenMovie(item.movieId);
+    const handleActivitiesTabSwitch = useCallback(
+      (direction: 1 | -1) => {
+        motionState.triggerTabSwitchPulse("activities", direction);
       },
-      [onOpenMovie],
+      [motionState],
     );
 
-    const [catalogRatings, setCatalogRatings] = useState<Record<string, string>>({});
-    const [selection, setSelection] = useState<LibrarySelection>(null);
-    const [movieResults, setMovieResults] = useState<MovieAutocompleteResult[]>([]);
-    const [isOpen, setIsOpen] = useState(false);
-    const [isMounted, setIsMounted] = useState(false);
-    const [isLoading, setIsLoading] = useState(false);
-    const [fetchError, setFetchError] = useState<string | null>(null);
-    const [actionError, setActionError] = useState<string | null>(null);
-    const [isBusy, setIsBusy] = useState(false);
-    const [showRecommend, setShowRecommend] = useState(false);
-    const [guestName, setGuestName] = useState("");
-    const [recommendReason, setRecommendReason] = useState("");
+    const activities = useActivitiesNotch(modalOpen, handleActivitiesTabSwitch);
 
-    const {
-      activeIndex,
-      setActiveIndex,
-      resetActiveIndex,
-      moveActiveIndex,
-      getEnterSelectionIndex,
-    } = useWorkspaceAutocompleteNavigation();
-
-    const trimmed = query.trim();
-    const normalized = normalizeLibraryQuery(query);
-    const isGuest = !currentUser;
-
-    const rows = useMemo(
-      () =>
-        buildLibraryAutocompleteRows({
-          query: trimmed,
-          movies,
-          places: [],
-          movieResults,
-        }).filter(
-          (row) =>
-            row.selection?.kind !== "place-draft" &&
-            row.selection?.kind !== "library-place",
-        ),
-      [movieResults, movies, trimmed],
-    );
-
-    const rawSubmitKind = resolveLibrarySubmitKind({
-      query: trimmed,
-      selection,
-      movieResultCount: movieResults.length,
+    const add = useAddNotch({
+      isSearchExpanded,
+      onSearchExpandedChange: setIsSearchExpanded,
+      onOpenMovie,
+      onMovieSelectedPulse: motionState.triggerMovieSelectPulse,
+      autocompleteRegionRef,
     });
-    const submitKind: LibrarySubmitKind =
-      rawSubmitKind === "place" || rawSubmitKind === "show-place"
-        ? "movie"
-        : rawSubmitKind;
-    const primaryLabel = librarySubmitLabel(submitKind, isGuest);
-    const hasQuery = trimmed.length > 0;
-    const addExpanded = isAddExpanded || (Boolean(query) && !isSearchExpanded) || isBusy;
-
-    const quickPickChips = useMemo(() => {
-      const chips: Array<{ label: string; kind: "recent" | "genre" }> = [];
-      const seen = new Set<string>();
-      for (const term of recentSearches) {
-        const key = term.toLowerCase();
-        if (seen.has(key)) continue;
-        seen.add(key);
-        chips.push({ label: term, kind: "recent" });
-      }
-      const genreCounts = new Map<string, number>();
-      for (const movie of movies) {
-        if (!movie.genre) continue;
-        for (const rawGenre of movie.genre.split(",")) {
-          const g = rawGenre.trim();
-          if (!g || g.toLowerCase() === "n/a") continue;
-          genreCounts.set(g, (genreCounts.get(g) ?? 0) + 1);
-        }
-      }
-      const topGenres = Array.from(genreCounts.entries())
-        .sort((a, b) => b[1] - a[1])
-        .map(([g]) => g);
-      for (const genre of topGenres) {
-        if (chips.length >= 6) break;
-        const key = genre.toLowerCase();
-        if (seen.has(key)) continue;
-        seen.add(key);
-        chips.push({ label: genre, kind: "genre" });
-      }
-      return chips;
-    }, [movies, recentSearches]);
-
-    const applyQuickPick = useCallback(
-      (term: string, kind: "recent" | "genre") => {
-        const alreadySelected = searchQuery.trim().toLowerCase() === term.toLowerCase();
-        setIsSearchPinnedCollapsed(false);
-        if (alreadySelected) {
-          onSearchQueryChange("");
-        } else {
-          onSearchQueryChange(term);
-          if (kind === "recent") {
-            setRecentSearches((prev) => saveRecentSearch(term, prev));
-          }
-        }
-      },
-      [onSearchQueryChange, searchQuery],
-    );
-
-    /* Exclusive notch expansion controller */
-    useExclusiveNotch("search", isSearchExpanded, () => {
-      setIsSearchExpanded(false);
-      if (searchQuery) setIsSearchPinnedCollapsed(true);
-    });
-    useExclusiveNotch("add", isAddExpanded || isOpen, () => {
-      setIsOpen(false);
-      setIsMounted(false);
-      setIsAddExpanded(false);
-    });
-    useExclusiveNotch("activities", gamesOpen, () => setGamesOpen(false));
-    useExclusiveNotch("activities", pickerOpen, () => setPickerOpen(false));
-    useExclusiveNotch("activities", messagesOpen, () => setMessagesOpen(false));
-
-    useEffect(() => {
-      if (currentUser) return;
-      setShowRecommend(false);
-      setGuestName("");
-      setRecommendReason("");
-    }, [currentUser]);
-
-    const hideAutocomplete = useCallback(() => {
-      setIsOpen(false);
-      resetActiveIndex();
-      setIsMounted(false);
-      setIsLoading(false);
-    }, [resetActiveIndex]);
-
-    const { onFocusCapture, onBlurCapture, clearFocusBoundaryCheck } =
-      useAutocompleteFocusBoundary(autocompleteRegionRef, hideAutocomplete, {
-        shouldSkipClose: () => dropdownInteractionPendingRef.current,
-      });
-
-    const { requestLogin, currentUser: profileUser } = useProfileSelection();
-    const focusAddInputHandle = useWorkspaceSearchInputHandle(inputRef);
-
-    const focusAddInput = useCallback(() => {
-      if (!currentUser) {
-        requestLogin();
-        return;
-      }
-      setIsSearchExpanded(false);
-      setIsAddExpanded(true);
-      window.requestAnimationFrame(focusAddInputHandle);
-    }, [currentUser, focusAddInputHandle, requestLogin]);
 
     const focusSearchInput = useCallback(() => {
-      setIsAddExpanded(false);
+      add.setIsAddExpanded(false);
       setIsSearchPinnedCollapsed(false);
       setIsSearchExpanded(true);
       window.requestAnimationFrame(() => {
         searchInputRef.current?.focus();
         searchInputRef.current?.select();
       });
-    }, []);
-
-    const collapseSearchNotch = useCallback(() => {
-      setIsSearchExpanded(false);
-      if (searchQuery) setIsSearchPinnedCollapsed(true);
-    }, [searchQuery]);
-
-    const collapseAddNotch = useCallback(() => {
-      hideAutocomplete();
-      setIsFocused(false);
-      setIsAddExpanded(false);
-    }, [hideAutocomplete]);
+    }, [add]);
 
     const switchSearchToAdd = useCallback(
       (seedTitle: string) => {
-        const cleanSeed = seedTitle.trim();
-        if (!currentUser) {
-          requestLogin();
-          return;
-        }
+        if (!add.seedFromSearch(seedTitle)) return;
         onSearchQueryChange("");
         setIsSearchPinnedCollapsed(false);
         setIsSearchExpanded(false);
-        if (cleanSeed) {
-          setQuery(cleanSeed);
-          setSelection(null);
-          setActionError(null);
-          setShowRecommend(false);
-        }
-        setIsAddExpanded(true);
-        setIsFocused(true);
-        window.requestAnimationFrame(focusAddInputHandle);
       },
-      [currentUser, focusAddInputHandle, onSearchQueryChange, requestLogin],
+      [add, onSearchQueryChange],
     );
 
-    const searchGrip = useNotchGripDrag({
-      edge: "top",
-      isOpen: searchExpanded,
-      onOpen: focusSearchInput,
-      onClose: collapseSearchNotch,
-      hostRef: searchHostRef,
-    });
+    useImperativeHandle(
+      forwardedRef,
+      () => ({ focusSearchInput, focusAddInput: add.focusAddInput }),
+      [add.focusAddInput, focusSearchInput],
+    );
 
-    const addGrip = useNotchGripDrag({
-      edge: "top",
-      isOpen: addExpanded,
-      onOpen: focusAddInput,
-      onClose: collapseAddNotch,
-      hostRef: addHostRef,
-    });
+    // Keep panel origin latched while the active panel fades out during collapse
+    useEffect(() => {
+      const handleNotchExpand = (event: Event) => {
+        const name = (event as CustomEvent<NotchName>).detail;
+        if (name === "settings") setLatchedPanelOrigin("filters");
+        else if (name === "add") setLatchedPanelOrigin("add");
+      };
+      window.addEventListener(NOTCH_EVENTS.expand, handleNotchExpand);
+      return () => {
+        window.removeEventListener(NOTCH_EVENTS.expand, handleNotchExpand);
+      };
+    }, []);
 
-    const settingsGrip = useNotchGripDrag({
-      edge: "bottom",
-      isOpen: false,
-      onOpen: () => window.dispatchEvent(new CustomEvent("dynamic-notch:toggle-settings")),
-      onClose: () => window.dispatchEvent(new CustomEvent("dynamic-notch:toggle-settings")),
-      hostRef: settingsHostRef,
-    });
+    useEffect(() => {
+      if (activities.activePanel) {
+        setLatchedPanelOrigin(activities.activePanel);
+      } else if (add.isOpen) {
+        setLatchedPanelOrigin("add");
+      }
+    }, [activities.activePanel, add.isOpen]);
 
-    const activitiesGrip = useNotchGripDrag({
-      edge: "top",
-      isOpen: gamesOpen || pickerOpen || messagesOpen,
-      onOpen: () => {
-        setMessagesOpen(false);
-        setPickerOpen(false);
-        setGamesOpen(true);
-      },
-      onClose: () => {
-        setGamesOpen(false);
-        setPickerOpen(false);
-        setMessagesOpen(false);
-      },
-      hostRef: activitiesHostRef,
-    });
-
-    const profilesGrip = useNotchGripDrag({
-      edge: "bottom",
-      isOpen: false,
-      onOpen: () => {
-        if (profileUser) {
-          const btn = document.querySelector<HTMLButtonElement>(
-            `.profile-switcher-btn--${profileUser.toLowerCase()}`,
-          );
-          btn?.click();
-        } else {
-          requestLogin();
-        }
-      },
-      onClose: collapseAllNotches,
-      hostRef: profilesHostRef,
-    });
-
-    useImperativeHandle(forwardedRef, () => ({ focusSearchInput, focusAddInput }), [
-      focusSearchInput,
-      focusAddInput,
-    ]);
-
-    useWorkspaceAutocompleteDismiss(autocompleteRegionRef, () => {
-      setIsFocused(false);
-      if (!query && !isBusy) setIsAddExpanded(false);
-      hideAutocomplete();
-    });
-
-    /* ==========================================================================
-       Section 4: Hotkey & Search Autocomplete Effects
-       ========================================================================== */
-
+    // Global keyboard shortcuts: "/" for Search, Cmd/Ctrl+K for Add
     useEffect(() => {
       const onKeyDown = (event: KeyboardEvent) => {
         if (event.defaultPrevented || event.isComposing || modalOpen) return;
         const target = event.target instanceof Element ? event.target : null;
         const editing = Boolean(
-          target?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]'),
+          target?.closest(
+            'input, textarea, select, [contenteditable="true"], [role="textbox"]',
+          ),
         );
-        if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
+        if (
+          (event.metaKey || event.ctrlKey) &&
+          !event.altKey &&
+          event.key.toLowerCase() === "k"
+        ) {
           event.preventDefault();
-          focusAddInput();
-        } else if (event.key === "/" && !editing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+          add.focusAddInput();
+        } else if (
+          event.key === "/" &&
+          !editing &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.altKey
+        ) {
           event.preventDefault();
           focusSearchInput();
         }
       };
       document.addEventListener("keydown", onKeyDown);
       return () => document.removeEventListener("keydown", onKeyDown);
-    }, [focusSearchInput, focusAddInput, modalOpen]);
+    }, [add, focusSearchInput, modalOpen]);
 
-    useEffect(() => {
-      if (!isFocused) {
-        hideAutocomplete();
-        return;
-      }
-      if (
-        selection?.kind === "movie-result" &&
-        normalizeLibraryQuery(selection.title) === normalized
-      ) {
-        requestIdRef.current += 1;
-        setIsOpen(false);
-        setIsLoading(false);
-        return;
-      }
-      if (normalized.length < MOVIE_AUTOCOMPLETE_MIN_QUERY_LENGTH) {
-        requestIdRef.current += 1;
-        setMovieResults([]);
-        setFetchError(null);
-        setIsLoading(false);
-        return;
-      }
-
-      const abortController = new AbortController();
-      const requestId = requestIdRef.current + 1;
-      requestIdRef.current = requestId;
-      setIsMounted(true);
-      setIsOpen(true);
-
-      const cachedResults = getCachedMovieAutocomplete(trimmed);
-      if (cachedResults) {
-        setMovieResults(cachedResults);
-        setIsLoading(false);
-        setFetchError(null);
-      } else {
-        setIsLoading(true);
-        setFetchError(null);
-      }
-
-      const timeoutId = window.setTimeout(async () => {
-        try {
-          const nextResults = await searchMovieAutocomplete(trimmed, {
-            signal: abortController.signal,
-          });
-          if (
-            requestIdRef.current !== requestId ||
-            abortController.signal.aborted
-          ) {
-            return;
-          }
-          setMovieResults(nextResults);
-          resetActiveIndex();
-        } catch (error) {
-          if (
-            requestIdRef.current !== requestId ||
-            abortController.signal.aborted
-          ) {
-            return;
-          }
-          if (!cachedResults) {
-            setMovieResults([]);
-            setFetchError(
-              error instanceof Error && error.message
-                ? error.message
-                : "Suggestions are unavailable right now.",
-            );
-          }
-        } finally {
-          if (
-            requestIdRef.current === requestId &&
-            !abortController.signal.aborted
-          ) {
-            setIsLoading(false);
-          }
-        }
-      }, MOVIE_AUTOCOMPLETE_DEBOUNCE_MS);
-
-      return () => {
-        window.clearTimeout(timeoutId);
-        abortController.abort();
-      };
-    }, [
-      hideAutocomplete,
-      isFocused,
-      normalized,
-      resetActiveIndex,
-      selection,
-      trimmed,
-    ]);
-
-    useEffect(() => {
-      if (
-        trimmed.length >= 2 &&
-        isFocused &&
-        !(
-          selection?.kind === "movie-result" &&
-          normalizeLibraryQuery(selection.title) === normalized
-        )
-      ) {
-        setIsMounted(true);
-        setIsOpen(true);
-      }
-    }, [isFocused, normalized, selection, trimmed.length]);
-
-    /* Enrich visible results with IMDb ratings asynchronously */
-    useEffect(() => {
-      if (!isFocused || !isOpen || isLoading) return;
-      const controller = new AbortController();
-      void concurrentMap(movieResults.slice(0, 6), 2, async (result) => {
-        if (!result.imdbID || controller.signal.aborted) return;
-        try {
-          const metadata = await fetchOmdbMetadataCached(
-            result.title,
-            result.type,
-            result.imdbID,
-            controller.signal,
-          );
-          if (!controller.signal.aborted && metadata.imdbRating && metadata.imdbRating !== "N/A") {
-            setCatalogRatings((ratings) => ({
-              ...ratings,
-              [result.imdbID!]: metadata.imdbRating!,
-            }));
-          }
-        } catch {
-          // Non-blocking rating fallback
-        }
-      });
-      return () => controller.abort();
-    }, [isFocused, isOpen, isLoading, movieResults]);
-
-    /* ==========================================================================
-       Section 5: Handlers for Search, Submissions, & Recommendations
-       ========================================================================== */
-
-    const clearQuery = useCallback(() => {
-      setQuery("");
-      setSelection(null);
-      setMovieResults([]);
-      setActionError(null);
-      setShowRecommend(false);
-      hideAutocomplete();
-    }, [hideAutocomplete]);
-
-    const saveMovieEntry = useCallback(
-      async (
-        movieTitle: string,
-        movieMeta?: Pick<MovieAutocompleteResult, "imdbID" | "type">,
-      ) => {
-        const cleanTitle = movieTitle.trim();
-        if (isBusy || !cleanTitle) return;
-
-        setIsBusy(true);
-        setActionError(null);
-        hideAutocomplete();
-
-        try {
-          if (isGuest) {
-            const suggestion = await addSuggestion(
-              cleanTitle,
-              undefined,
-              guestName.trim() || undefined,
-              movieMeta,
-            );
-            showToast({
-              message: `"${cleanTitle}" sent to movie suggestions as ${suggestion.suggestedBy}.`,
-              type: "success",
-            });
-          } else {
-            const added = await addMovie(cleanTitle, movieMeta);
-            showToast({
-              message: `"${cleanTitle}" added to movies!`,
-              type: "success",
-              actionLabel: "Undo",
-              onAction: () => void deleteMovie(added.id),
-            });
-          }
-          clearQuery();
-          setIsAddExpanded(true);
-          setIsFocused(true);
-          window.requestAnimationFrame(() => {
-            inputRef.current?.focus();
-          });
-        } catch (error) {
-          const message =
-            error instanceof Error
-              ? error.message
-              : "Could not save that right now.";
-          setActionError(message);
-          showToast({ message, type: "error" });
-        } finally {
-          setIsBusy(false);
-        }
-      },
-      [
-        addMovie,
-        addSuggestion,
-        clearQuery,
-        deleteMovie,
-        guestName,
-        hideAutocomplete,
-        isBusy,
-        isGuest,
-        showToast,
-      ],
-    );
-
-    const selectRow = useCallback(
-      async (row: LibraryAutocompleteRow) => {
-        setMovieSelectPulse((prev) => prev + 1);
-        if (row.selection?.kind === "library-movie") {
-          revealLibraryItem(row.selection);
-          hideAutocomplete();
-          clearQuery();
-          return;
-        }
-        if (row.selection?.kind === "movie-result") {
-          await saveMovieEntry(row.selection.title, {
-            imdbID: row.selection.imdbID,
-            type: row.selection.type,
-          });
-          return;
-        }
-        if (row.selection?.kind === "movie-draft") {
-          await saveMovieEntry(row.selection.title || row.title);
-          return;
-        }
-
-        setSelection(row.selection);
-        setQuery(row.title);
-        hideAutocomplete();
-        inputRef.current?.focus();
-      },
-      [clearQuery, hideAutocomplete, revealLibraryItem, saveMovieEntry],
-    );
-
-    const submitKindAction = useCallback(
-      async (kind: LibrarySubmitKind) => {
-        if (isBusy || !trimmed) return;
-
-        if (kind === "show-movie" || kind === "show-place") {
-          revealLibraryItem(selection);
-          hideAutocomplete();
-          return;
-        }
-
-        const movieTitle =
-          selection?.kind === "movie-result" ? selection.title : trimmed;
-        const movieMeta =
-          selection?.kind === "movie-result"
-            ? { imdbID: selection.imdbID, type: selection.type }
-            : undefined;
-
-        await saveMovieEntry(movieTitle, movieMeta);
-      },
-      [
-        hideAutocomplete,
-        isBusy,
-        revealLibraryItem,
-        saveMovieEntry,
-        selection,
-        trimmed,
-      ],
-    );
-
-    const handlePrimary = useCallback(() => {
-      void submitKindAction(submitKind);
-    }, [submitKind, submitKindAction]);
-
-    const handleRecommend = useCallback(async () => {
-      if (isBusy || !trimmed) return;
-
-      setIsBusy(true);
-      setActionError(null);
-
-      try {
-        const movieTitle =
-          selection?.kind === "movie-result" ? selection.title : trimmed;
-        const movieMeta =
-          selection?.kind === "movie-result"
-            ? { imdbID: selection.imdbID, type: selection.type }
-            : undefined;
-
-        const suggestion = await addSuggestion(
-          movieTitle,
-          recommendReason,
-          guestName.trim() || undefined,
-          movieMeta,
-        );
-        showToast({
-          message: `"${movieTitle}" recommended as ${suggestion.suggestedBy}.`,
-          type: "success",
-        });
-        setShowRecommend(false);
-        setRecommendReason("");
-        clearQuery();
-      } catch (error) {
-        const message =
-          error instanceof Error
-            ? error.message
-            : "Could not send that recommendation.";
-        setActionError(message);
-      } finally {
-        setIsBusy(false);
-      }
-    }, [
-      addSuggestion,
-      clearQuery,
-      guestName,
-      isBusy,
-      recommendReason,
-      selection,
-      showToast,
-      trimmed,
-    ]);
-
-    const groupedRows = useMemo(() => {
-      const groups: Array<{
-        group: LibraryAutocompleteRow["group"];
-        rows: LibraryAutocompleteRow[];
-      }> = [];
-      for (const row of rows) {
-        const last = groups[groups.length - 1];
-        if (last?.group === row.group) {
-          last.rows.push(row);
-        } else {
-          groups.push({ group: row.group, rows: [row] });
-        }
-      }
-      return groups;
-    }, [rows]);
-
-    const showPanel =
-      isMounted &&
-      (isLoading ||
-        rows.length > 0 ||
-        Boolean(fetchError) ||
-        trimmed.length >= 2);
-
-    const getNotchMotionProps = useCallback(
-      (edge: "top" | "bottom", staggerIndex: number, notchName?: string) => {
-        if (shouldReduceMotion) {
-          return {
-            initial: { opacity: 0 },
-            animate: { opacity: 1 },
-            transition: { duration: 0.14 },
-          };
-        }
-        const dirY = edge === "top" ? -6 : 6;
-        // Keep `animate` a plain steady target object (never inline keyframe arrays) so
-        // unrelated state updates or closing any notch never re-trigger motion on siblings.
-        if (notchName === "profiles" || (tabSwitchPulse.seq > 0 && tabSwitchPulse.notch === notchName)) {
-          return {
-            initial: false as const,
-            animate: { opacity: 1, x: 0, y: 0, scaleY: 1, scaleX: 1 },
-            transition: { duration: 0.2 },
-          };
-        }
-        if (movieSelectPulse > 0) {
-          return {
-            initial: {
-              opacity: 1,
-              y: dirY * 0.45,
-              scaleY: 0.96,
-              scaleX: 0.985,
-            },
-            animate: { opacity: 1, x: 0, y: 0, scaleY: 1, scaleX: 1 },
-            transition: {
-              duration: 0.32,
-              ease: [0.22, 1, 0.36, 1] as [number, number, number, number],
-              delay: staggerIndex * 0.02,
-            },
-          };
-        }
-        return {
-          initial: { opacity: 0, y: dirY, scaleY: 0.94, scaleX: 0.98 },
-          animate: { opacity: 1, x: 0, y: 0, scaleY: 1, scaleX: 1 },
-          transition: {
-            type: "spring" as const,
-            stiffness: 380,
-            damping: 30,
-            mass: 0.65,
-            delay: staggerIndex * 0.025,
-          },
-        };
-      },
-      [movieSelectPulse, shouldReduceMotion, tabSwitchPulse],
-    );
-
-    const activePanelOrigin = gamesOpen
-      ? "games"
-      : pickerOpen
-        ? "picker"
-        : messagesOpen
-          ? "messages"
-          : isOpen
-            ? "add"
-            : latchedPanelOrigin;
-
-    useEffect(() => {
-      if (gamesOpen) {
-        setLatchedPanelOrigin("games");
-      } else if (pickerOpen) {
-        setLatchedPanelOrigin("picker");
-      } else if (messagesOpen) {
-        setLatchedPanelOrigin("messages");
-      } else if (isOpen) {
-        setLatchedPanelOrigin("add");
-      }
-    }, [gamesOpen, pickerOpen, messagesOpen, isOpen]);
-
-    /* ==========================================================================
-       Section 6: JSX Render Tree
-       ========================================================================== */
+    const activePanelOrigin: PanelOrigin = activities.activePanel
+      ? activities.activePanel
+      : add.isOpen
+        ? "add"
+        : latchedPanelOrigin;
 
     const commandDock = (
       <div
@@ -1034,531 +195,53 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
       >
         <div
           ref={autocompleteRegionRef}
-          className={`curved-library-search__boundary y2k-command-dock__boundary${showPanel && isOpen ? " is-autocomplete-active" : ""}${isFocused ? " is-focused" : ""}`}
-          onFocusCapture={onFocusCapture}
-          onBlurCapture={onBlurCapture}
+          className={`curved-library-search__boundary y2k-command-dock__boundary${add.showPanel && add.isOpen ? " is-autocomplete-active" : ""}${add.isFocused ? " is-focused" : ""}`}
+          onFocusCapture={add.onFocusCapture}
+          onBlurCapture={add.onBlurCapture}
         >
           <div className="y2k-command-dock__bar" inert={modalOpen}>
-            {/* Top-Left Notch: Search */}
-            <div
-              ref={searchHostRef}
-              className={`y2k-library-search y2k-symbol-control${searchExpanded ? " is-expanded" : ""}${searchQuery && !searchExpanded ? " has-active-query" : ""}`}
-              onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget) && !searchQuery) {
-                  setIsSearchExpanded(false);
-                }
-              }}
-            >
-              <motion.span
-                key={`notch-search-${movieSelectPulse}`}
-                className="dyn-notch"
-                data-notch="search"
-                aria-hidden="true"
-                {...getNotchMotionProps("top", 0, "search")}
-              >
-                <i className="dyn-notch__grip" {...searchGrip} />
-              </motion.span>
-              <button
-                ref={searchTriggerRef}
-                type="button"
-                className="y2k-symbol-control__trigger y2k-symbol-control__trigger--artwork"
-                aria-label="Search movies (/)"
-                title="Search watchlist (/)"
-                data-notch-trigger="top"
-                data-notch-tip="Search (/)"
-                aria-expanded={searchExpanded}
-                aria-controls={searchInputId}
-                onClick={focusSearchInput}
-              >
-                <PixelNotchIcon name="search" className="frame-command-art" />
-                <span className="frame-command-label" aria-hidden="true">Search</span>
-              </button>
+            <SearchNotch
+              searchQuery={searchQuery}
+              onSearchQueryChange={onSearchQueryChange}
+              searchResultCount={searchResultCount}
+              libraryCount={libraryCount}
+              movies={add.movies}
+              isExpanded={isSearchExpanded}
+              isAddExpanded={add.isAddExpanded}
+              isPinnedCollapsed={isSearchPinnedCollapsed}
+              onExpandedChange={setIsSearchExpanded}
+              onPinnedCollapsedChange={setIsSearchPinnedCollapsed}
+              onFocusSearch={focusSearchInput}
+              onSwitchToAdd={switchSearchToAdd}
+              inputRef={searchInputRef}
+              motionState={motionState}
+            />
 
-              {searchQuery && !searchExpanded ? (
-                <motion.span
-                  className="dyn-notch-status-badge"
-                  aria-live="polite"
-                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: -8, scale: 0.92 }}
-                  animate={{ opacity: 1, x: 0, scale: 1 }}
-                  transition={{ type: "spring", stiffness: 420, damping: 28 }}
-                >
-                  <button
-                    type="button"
-                    className="dyn-notch-status-badge__text"
-                    onClick={focusSearchInput}
-                    title={`Filtering by "${searchQuery}" — click to edit`}
-                  >
-                    &ldquo;{searchQuery}&rdquo;
-                    {searchResultCount !== undefined ? ` · ${searchResultCount}` : ""}
-                  </button>
-                  <button
-                    type="button"
-                    className="dyn-notch-status-badge__clear"
-                    aria-label="Clear active search filter"
-                    title="Clear search filter"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onSearchQueryChange("");
-                      setIsSearchPinnedCollapsed(false);
-                    }}
-                  >
-                    <X size={11} />
-                  </button>
-                </motion.span>
-              ) : null}
-
-              <div className="y2k-symbol-control__field" hidden={!searchExpanded}>
-                <input
-                  id={searchInputId}
-                  ref={searchInputRef}
-                  type="search"
-                  className="y2k-search-capsule__input"
-                  value={searchQuery}
-                  onChange={(event) => {
-                    setIsSearchPinnedCollapsed(false);
-                    onSearchQueryChange(event.target.value);
-                  }}
-                  placeholder="Search movies..."
-                  aria-label="Search your watchlist"
-                  autoComplete="off"
-                  onKeyDown={(event) => {
-                    if (event.nativeEvent.isComposing) return;
-                    if (event.key === "Enter" && searchQuery.trim().length >= 2) {
-                      setRecentSearches((prev) => saveRecentSearch(searchQuery, prev));
-                      return;
-                    }
-                    if (event.key === "Escape") {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      onSearchQueryChange("");
-                      setIsSearchPinnedCollapsed(false);
-                      setIsSearchExpanded(false);
-                      searchTriggerRef.current?.focus();
-                    }
-                  }}
-                />
-                {searchQuery ? (
-                  <button
-                    type="button"
-                    className="y2k-search-capsule__clear"
-                    aria-label="Clear watchlist search"
-                    onClick={() => {
-                      onSearchQueryChange("");
-                      setIsSearchPinnedCollapsed(false);
-                      searchInputRef.current?.focus();
-                    }}
-                  >
-                    <X size={14} />
-                  </button>
-                ) : (
-                  <kbd className="y2k-search-capsule__kbd" aria-hidden="true">/</kbd>
-                )}
-              </div>
-
-              {searchExpanded ? (
-                <>
-                  <motion.div
-                    className="dyn-notch-hint"
-                    aria-live="polite"
-                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                  >
-                    <span className="dyn-notch-hint__status">
-                      {searchQuery && searchResultCount !== undefined ? (
-                        searchResultCount === 0 ? (
-                          <span>
-                            No matches for <strong>&ldquo;{searchQuery.trim()}&rdquo;</strong>
-                          </span>
-                        ) : (
-                          <span>
-                            <strong>{searchResultCount}</strong> of {libraryCount ?? searchResultCount}{" "}
-                            {(libraryCount ?? searchResultCount) === 1 ? "title" : "titles"} match
-                          </span>
-                        )
-                      ) : (
-                        <span>Filters the wall as you type</span>
-                      )}
-                    </span>
-                    <span className="dyn-notch-hint__actions">
-                      {searchQuery.trim().length >= 2 && searchResultCount === 0 ? (
-                        <button
-                          type="button"
-                          className="dyn-notch-hint__action dyn-notch-hint__action--add"
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => switchSearchToAdd(searchQuery)}
-                        >
-                          + Add &ldquo;{searchQuery.trim()}&rdquo;
-                        </button>
-                      ) : null}
-                      {searchQuery ? (
-                        <button
-                          type="button"
-                          className="dyn-notch-hint__action"
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => {
-                            onSearchQueryChange("");
-                            setIsSearchPinnedCollapsed(false);
-                            searchInputRef.current?.focus();
-                          }}
-                        >
-                          Clear
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        className="dyn-notch-hint__close"
-                        aria-label="Close watchlist search"
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => {
-                          collapseSearchNotch();
-                          searchTriggerRef.current?.focus();
-                        }}
-                      >
-                        <span>Close</span>
-                        <kbd aria-hidden="true">Esc</kbd>
-                      </button>
-                    </span>
-                  </motion.div>
-                  {quickPickChips.length > 0 ? (
-                    <motion.div
-                      className="dyn-notch-quick-picks"
-                      role="group"
-                      aria-label="Quick search suggestions"
-                      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={
-                        shouldReduceMotion
-                          ? { duration: 0.14 }
-                          : { type: "spring", stiffness: 420, damping: 32, mass: 0.65 }
-                      }
-                    >
-                      {quickPickChips.map((chip) => {
-                        const isActiveChip =
-                          searchQuery.trim().toLowerCase() === chip.label.toLowerCase();
-                        return (
-                          <button
-                            key={chip.label.toLowerCase()}
-                            type="button"
-                            className={`dyn-notch-quick-picks__chip${isActiveChip ? " is-active" : ""}${chip.kind === "recent" ? " is-recent" : ""}`}
-                            aria-pressed={isActiveChip}
-                            onMouseDown={(event) => event.preventDefault()}
-                            onClick={() => applyQuickPick(chip.label, chip.kind)}
-                          >
-                            {chip.kind === "recent" ? (
-                              <span className="dyn-notch-quick-picks__tag" aria-hidden="true">Recent</span>
-                            ) : null}
-                            <span>{chip.label}</span>
-                          </button>
-                        );
-                      })}
-                    </motion.div>
-                  ) : null}
-                </>
-              ) : null}
-            </div>
-
-            {/* Top-Right Notch: Add Movie/Show */}
-            <form
-              ref={addHostRef}
-              className={`y2k-search-form y2k-add-form y2k-symbol-control${addExpanded ? " is-expanded" : ""}`}
-              onBlur={(event) => {
-                if (
-                  !event.currentTarget.contains(event.relatedTarget) &&
-                  !dropdownInteractionPendingRef.current
-                ) {
-                  setIsFocused(false);
-                  if (!query && !isBusy) setIsAddExpanded(false);
-                }
-              }}
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (isBusy || !hasQuery) return;
-                clearFocusBoundaryCheck();
-                hideAutocomplete();
-                handlePrimary();
-              }}
-            >
-              <motion.span
-                key={`notch-add-${movieSelectPulse}`}
-                className="dyn-notch"
-                data-notch="add"
-                aria-hidden="true"
-                {...getNotchMotionProps("top", 2, "add")}
-              >
-                <i className="dyn-notch__grip" {...addGrip} />
-              </motion.span>
-              <div
-                className={`y2k-search-capsule${isFocused ? " is-focused" : ""}${isLoading || isBusy ? " is-loading" : ""}`}
-              >
-                <button
-                  ref={addTriggerRef}
-                  type="button"
-                  className="y2k-symbol-control__trigger y2k-symbol-control__trigger--artwork"
-                  aria-label="Add a movie or show (Cmd+K)"
-                  title="Add a movie or show (Cmd/Ctrl+K)"
-                  data-notch-trigger="top"
-                  data-notch-tip="Add (⌘K)"
-                  aria-expanded={addExpanded}
-                  aria-controls={addInputId}
-                  onClick={focusAddInput}
-                >
-                  <PixelNotchIcon name="add" className="frame-command-art" />
-                  <span className="frame-command-label" aria-hidden="true">{isBusy ? "Saving…" : "Add"}</span>
-                </button>
-                <div className="y2k-symbol-control__field" hidden={!addExpanded}>
-                  <input
-                    id={addInputId}
-                    ref={inputRef}
-                    type="text"
-                    className="y2k-search-capsule__input"
-                    value={query}
-                    onChange={(event) => {
-                      setQuery(event.target.value);
-                      setSelection(null);
-                      setActionError(null);
-                      setShowRecommend(false);
-                    }}
-                    placeholder="Add a movie or show..."
-                    aria-label="Search movies and shows to add"
-                    role="combobox"
-                    aria-expanded={isOpen}
-                    aria-controls={listId}
-                    aria-activedescendant={
-                      isOpen && activeIndex >= 0 ? `${listId}-option-${activeIndex}` : undefined
-                    }
-                    aria-autocomplete="list"
-                    autoComplete="off"
-                    spellCheck={false}
-                    onFocus={() => {
-                      setIsFocused(true);
-                      if (
-                        trimmed.length >= 2 &&
-                        !(
-                          selection?.kind === "movie-result" &&
-                          normalizeLibraryQuery(selection.title) === normalized
-                        )
-                      ) {
-                        setIsMounted(true);
-                        setIsOpen(true);
-                      }
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.nativeEvent.isComposing) return;
-                      if (event.key === "ArrowDown") {
-                        if (rows.length === 0) return;
-                        event.preventDefault();
-                        setIsOpen(true);
-                        moveActiveIndex("next", rows.length);
-                        return;
-                      }
-                      if (event.key === "ArrowUp") {
-                        if (rows.length === 0) return;
-                        event.preventDefault();
-                        setIsOpen(true);
-                        moveActiveIndex("previous", rows.length);
-                        return;
-                      }
-                      if (event.key === "Escape") {
-                        event.preventDefault();
-                        hideAutocomplete();
-                        clearQuery();
-                        setIsAddExpanded(false);
-                        addTriggerRef.current?.focus();
-                        event.stopPropagation();
-                        return;
-                      }
-                      if (event.key === "Enter" && isOpen) {
-                        const selectedIndex = getEnterSelectionIndex(rows.length);
-                        if (selectedIndex >= 0 && rows[selectedIndex]) {
-                          event.preventDefault();
-                          selectRow(rows[selectedIndex]);
-                        }
-                      }
-                    }}
-                  />
-
-                  {hasQuery ? (
-                    <button
-                      type="button"
-                      className="y2k-search-capsule__clear"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        clearQuery();
-                        window.requestAnimationFrame(() => inputRef.current?.focus());
-                      }}
-                      aria-label="Clear title to add"
-                      title="Clear title"
-                    >
-                      <X size={13} strokeWidth={2.5} />
-                    </button>
-                  ) : (
-                    <kbd className="y2k-search-capsule__kbd" aria-hidden="true" title="Press Cmd/Ctrl+K to add">
-                      ⌘K
-                    </kbd>
-                  )}
-
-                  {hasQuery || isBusy ? (
-                    <button
-                      type="submit"
-                      className="y2k-search-capsule__submit is-ready"
-                      disabled={isBusy || !hasQuery}
-                    >
-                      <span>{isBusy ? "Saving…" : primaryLabel}</span>
-                      <CornerDownLeft size={13} aria-hidden="true" />
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-
-              {addExpanded && !(showPanel && isOpen) ? (
-                <motion.div
-                  className="dyn-notch-hint"
-                  aria-live="polite"
-                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  <span className="dyn-notch-hint__status">
-                    {isBusy
-                      ? "Saving to watchlist…"
-                      : hasQuery && trimmed.length < 2
-                        ? "Type 1 more letter for matches, or press Enter"
-                        : hasQuery
-                          ? "Press Enter to add directly"
-                          : isGuest
-                            ? "Suggest any movie or show"
-                            : "Search catalog to pick, or type any title"}
-                  </span>
-                  <span className="dyn-notch-hint__actions">
-                    <button
-                      type="button"
-                      className="dyn-notch-hint__close"
-                      aria-label="Close add movie menu"
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => {
-                        clearQuery();
-                        collapseAddNotch();
-                        addTriggerRef.current?.focus();
-                      }}
-                    >
-                      <span>Close</span>
-                      <kbd aria-hidden="true">Esc</kbd>
-                    </button>
-                  </span>
-                </motion.div>
-              ) : null}
-            </form>
+            <AddNotchForm controller={add} motionState={motionState} />
 
             {renderFilterSlot ? (
               <>
                 <div className="y2k-command-dock__divider" aria-hidden="true" />
 
-                {/* Bottom-Left Notch: Settings & Filter Controls */}
-                <div
-                  ref={settingsHostRef}
-                  className="y2k-command-dock__filters"
-                  onPointerDown={(event) => {
-                    if (isOpen) hideAutocomplete();
-                    if (
-                      (gamesOpen || pickerOpen || messagesOpen) &&
-                      (event.target as Element | null)?.closest(".movie-wall-filters__trigger")
-                    ) {
-                      setGamesOpen(false);
-                      setPickerOpen(false);
-                      setMessagesOpen(false);
-                    }
+                <SettingsNotch
+                  renderFilterSlot={renderFilterSlot}
+                  viewSlot={viewSlot}
+                  soundSlot={soundSlot}
+                  badgeSlot={badgeSlot}
+                  dimSlot={dimSlot}
+                  onHostPointerDown={() => {
+                    if (add.isOpen) add.hideAutocomplete();
                   }}
-                >
-                  <motion.span
-                    key={`notch-settings-${movieSelectPulse}`}
-                    className="dyn-notch"
-                    data-notch="settings"
-                    aria-hidden="true"
-                    {...getNotchMotionProps("bottom", 3, "settings")}
-                  >
-                    <i className="dyn-notch__grip" {...settingsGrip} />
-                  </motion.span>
-                  {renderFilterSlot(
-                    <div className="settings-menu__switches">
-                      {viewSlot}
-                      {soundSlot}
-                      {badgeSlot}
-                      {dimSlot}
-                    </div>,
-                  )}
-                </div>
+                  onBeforeTriggerPointerDown={() => {
+                    if (activities.isAnyOpen) activities.closeAll();
+                  }}
+                  motionState={motionState}
+                />
 
-                {/* Top-Center Notch: Games & Messages */}
-                <div
-                  ref={activitiesHostRef}
-                  className={`y2k-command-dock__activities${gamesOpen || pickerOpen || messagesOpen ? " is-expanded" : ""}`}
-                  role="region"
-                  aria-label="Activities and messages"
-                >
-                  <motion.span
-                    key={`notch-activities-${movieSelectPulse}`}
-                    className="dyn-notch"
-                    data-notch="activities"
-                    aria-hidden="true"
-                    {...getNotchMotionProps("top", 1, "activities")}
-                  >
-                    <i className="dyn-notch__grip" {...activitiesGrip} />
-                  </motion.span>
-                  <button
-                    ref={gamesTriggerRef}
-                    type="button"
-                    className="frame-games-trigger"
-                    data-closes-settings
-                    data-notch-trigger="top"
-                    data-notch-tip="Games"
-                    title="Games"
-                    aria-label="Games"
-                    aria-haspopup="dialog"
-                    aria-expanded={gamesOpen || pickerOpen}
-                    aria-controls={pickerOpen ? "top-frame-movie-picker" : "top-frame-games"}
-                    onClick={() => {
-                      if (gamesOpen || pickerOpen) {
-                        setGamesOpen(false);
-                        setPickerOpen(false);
-                        return;
-                      }
-                      if (messagesOpen) {
-                        setTabSwitchPulse((prev) => ({ notch: "activities", seq: prev.seq + 1, direction: -1 }));
-                      }
-                      setMessagesOpen(false);
-                      setPickerOpen(false);
-                      setGamesOpen(true);
-                    }}
-                  >
-                    <PixelNotchIcon name="clapper" className="frame-games-art" />
-                    <span>Games</span>
-                  </button>
-
-                  <button
-                    ref={messagesTriggerRef}
-                    type="button"
-                    className="frame-messages-trigger"
-                    data-closes-settings
-                    data-notch-trigger="top"
-                    data-notch-tip="Messages"
-                    title="Messages"
-                    aria-label="Messages"
-                    aria-expanded={messagesOpen}
-                    aria-controls="top-frame-messages"
-                    onClick={() => {
-                      if (gamesOpen || pickerOpen) {
-                        setTabSwitchPulse((prev) => ({ notch: "activities", seq: prev.seq + 1, direction: 1 }));
-                      }
-                      setGamesOpen(false);
-                      setPickerOpen(false);
-                      setMessagesOpen((open) => !open);
-                    }}
-                  >
-                    <PixelNotchIcon name="message" className="frame-messages-art" />
-                    <span>Messages</span>
-                  </button>
-                </div>
+                <ActivitiesNotch
+                  controller={activities}
+                  motionState={motionState}
+                />
               </>
             ) : null}
 
@@ -1567,102 +250,65 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
 
           <TopFrameViewport />
 
-          {/* Expanded Top Frame Panels */}
           <LibraryTopFramePanels
-            gamesOpen={gamesOpen}
-            pickerOpen={pickerOpen}
-            messagesOpen={messagesOpen}
-            onSelectGames={() => {
-              if (messagesOpen) {
-                setTabSwitchPulse((prev) => ({ notch: "activities", seq: prev.seq + 1, direction: -1 }));
-              }
-              setMessagesOpen(false);
-              setPickerOpen(false);
-              setGamesOpen(true);
-            }}
-            onSelectPicker={() => {
-              setGamesOpen(false);
-              setMessagesOpen(false);
-              setPickerOpen(true);
-            }}
-            onSelectMessages={() => {
-              if (gamesOpen || pickerOpen) {
-                setTabSwitchPulse((prev) => ({ notch: "activities", seq: prev.seq + 1, direction: 1 }));
-              }
-              setGamesOpen(false);
-              setPickerOpen(false);
-              setMessagesOpen(true);
-            }}
-            onCloseGames={closeGames}
-            onClosePicker={closePicker}
-            onCloseMessages={closeMessages}
-            onLaunchGame={(eventName) => {
-              setGamesOpen(false);
-              setPickerOpen(false);
-              setMessagesOpen(false);
-              window.dispatchEvent(new CustomEvent(eventName));
-            }}
-            onSwitchToSettings={() => {
-              setGamesOpen(false);
-              setPickerOpen(false);
-              setMessagesOpen(false);
-              window.setTimeout(() => {
-                window.dispatchEvent(new CustomEvent("dynamic-notch:open-settings"));
-              }, 0);
-            }}
+            gamesOpen={activities.gamesOpen}
+            pickerOpen={activities.pickerOpen}
+            messagesOpen={activities.messagesOpen}
+            onSelectGames={activities.selectGames}
+            onSelectPicker={activities.selectPicker}
+            onSelectMessages={activities.selectMessages}
+            onCloseGames={activities.closeGames}
+            onClosePicker={activities.closePicker}
+            onCloseMessages={activities.closeMessages}
+            onLaunchGame={activities.launchGame}
+            onSwitchToSettings={activities.switchToSettings}
           />
 
-          {/* Subbar Selection, Recommendation, & Autocomplete Dropdown */}
           <LibraryAddAutocompletePanel
-            listId={listId}
-            trimmed={trimmed}
-            hasQuery={hasQuery}
-            isBusy={isBusy}
-            isGuest={isGuest}
-            isOpen={isOpen}
-            showPanel={showPanel}
-            addExpanded={addExpanded}
-            isLoading={isLoading}
-            fetchError={fetchError}
-            submitKind={submitKind}
-            currentUser={currentUser}
-            selection={selection}
-            rows={rows}
-            groupedRows={groupedRows}
-            activeIndex={activeIndex}
-            catalogRatings={catalogRatings}
-            shouldReduceMotion={shouldReduceMotion}
+            listId={add.listId}
+            trimmed={add.trimmed}
+            hasQuery={add.hasQuery}
+            isBusy={add.isBusy}
+            isGuest={add.isGuest}
+            isOpen={add.isOpen}
+            showPanel={add.showPanel}
+            addExpanded={add.addExpanded}
+            isLoading={add.isLoading}
+            fetchError={add.fetchError}
+            submitKind={add.submitKind}
+            currentUser={add.currentUser}
+            selection={add.selection}
+            rows={add.rows}
+            groupedRows={add.groupedRows}
+            activeIndex={add.activeIndex}
+            catalogRatings={add.catalogRatings}
+            shouldReduceMotion={motionState.shouldReduceMotion}
             onClearSelection={() => {
-              setSelection(null);
+              add.setSelection(null);
               window.requestAnimationFrame(() => {
-                inputRef.current?.focus();
-                inputRef.current?.select();
+                add.inputRef.current?.focus();
+                add.inputRef.current?.select();
               });
             }}
             onOpenRecommend={() => {
-              hideAutocomplete();
-              setShowRecommend(true);
+              add.hideAutocomplete();
+              add.setShowRecommend(true);
             }}
             onCloseAddMenu={() => {
-              clearQuery();
-              collapseAddNotch();
-              addTriggerRef.current?.focus();
+              add.clearQuery();
+              add.collapseAddNotch();
+              add.addTriggerRef.current?.focus();
             }}
-            onDropdownPointerDown={() => {
-              dropdownInteractionPendingRef.current = true;
-              window.setTimeout(() => {
-                dropdownInteractionPendingRef.current = false;
-              }, 300);
-            }}
-            onSelectRow={selectRow}
-            onHoverRow={setActiveIndex}
+            onDropdownPointerDown={add.markDropdownInteractionPending}
+            onSelectRow={add.selectRow}
+            onHoverRow={add.setActiveIndex}
           />
         </div>
 
-        {actionError ? (
+        {add.actionError ? (
           <div className="workspace-search__error" role="alert">
             <span className="workspace-search__error-dot" aria-hidden="true" />
-            <span>{actionError}</span>
+            <span>{add.actionError}</span>
           </div>
         ) : null}
       </div>
@@ -1673,46 +319,39 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
         {typeof document !== "undefined"
           ? createPortal(
               <>
-                <div className="dyn-notch-scrim" aria-hidden="true" onClick={collapseAllNotches} />
-                {commandDock}
                 <div
-                  ref={profilesHostRef}
-                  className="frame-corner-profiles y2k-command-dock__profiles"
-                  role="region"
-                  aria-label="Account controls"
-                  inert={modalOpen}
-                >
-                  <motion.span
-                    key="notch-profiles"
-                    className="dyn-notch"
-                    data-notch="profiles"
-                    aria-hidden="true"
-                    {...getNotchMotionProps("bottom", 4, "profiles")}
-                  >
-                    <i className="dyn-notch__grip" {...profilesGrip} />
-                  </motion.span>
-                  <ProfileMenu />
-                </div>
-                <AccountPinViewport />
+                  className="dyn-notch-scrim"
+                  aria-hidden="true"
+                  onClick={collapseAllNotches}
+                />
+                {commandDock}
+                <ProfilesNotch
+                  modalOpen={modalOpen}
+                  motionState={motionState}
+                />
               </>,
               document.body,
             )
           : commandDock}
 
-        {showRecommend && currentUser && hasQuery ? (
+        {add.showRecommend && add.currentUser && add.hasQuery ? (
           <MovieRecommendationComposer
-            currentUser={currentUser}
-            movieTitle={selection?.kind === "movie-result" ? selection.title : trimmed}
-            guestName={guestName}
-            reason={recommendReason}
-            error={actionError}
-            isSubmitting={isBusy}
-            onGuestNameChange={setGuestName}
-            onReasonChange={setRecommendReason}
-            onSubmit={handleRecommend}
+            currentUser={add.currentUser}
+            movieTitle={
+              add.selection?.kind === "movie-result"
+                ? add.selection.title
+                : add.trimmed
+            }
+            guestName={add.guestName}
+            reason={add.recommendReason}
+            error={add.actionError}
+            isSubmitting={add.isBusy}
+            onGuestNameChange={add.setGuestName}
+            onReasonChange={add.setRecommendReason}
+            onSubmit={add.handleRecommend}
             onCancel={() => {
-              setShowRecommend(false);
-              setRecommendReason("");
+              add.setShowRecommend(false);
+              add.setRecommendReason("");
             }}
           />
         ) : null}

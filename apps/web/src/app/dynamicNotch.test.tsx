@@ -4,10 +4,18 @@ import { afterEach, expect, it } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import {
+  DYNAMIC_NOTCH_NAMES,
+  NOTCH_CONFIG,
+  NOTCH_EVENTS,
+  announceNotchTabChange,
   collapseAllNotches,
   leaveNotchGhost,
+  openSettingsNotch,
+  toggleSettingsNotch,
   useExclusiveNotch,
+  useNotchDismiss,
   useNotchGripDrag,
+  useSettingsNotchCommands,
   type NotchName,
 } from "./dynamicNotch";
 import { AccountPinViewport, TopFramePanel, TopFrameProvider, TopFrameViewport, useTopFrame } from "./TopFramePanels";
@@ -20,6 +28,15 @@ function Notch({ name }: { name: NotchName }) {
   useExclusiveNotch(name, open, () => setOpen(false));
   return <button type="button" aria-expanded={open} onClick={() => setOpen(true)}>{name}</button>;
 }
+
+it("exposes canonical metadata for all 5 dynamic notches", () => {
+  expect(DYNAMIC_NOTCH_NAMES).toEqual(["search", "activities", "add", "settings", "profiles"]);
+  expect(NOTCH_CONFIG.search.edge).toBe("top");
+  expect(NOTCH_CONFIG.activities.edge).toBe("top");
+  expect(NOTCH_CONFIG.add.edge).toBe("top");
+  expect(NOTCH_CONFIG.settings.edge).toBe("bottom");
+  expect(NOTCH_CONFIG.profiles.edge).toBe("bottom");
+});
 
 it("keeps only one notch expanded: opening one collapses the others, and collapseAllNotches closes the active notch", () => {
   render(<><Notch name="search" /><Notch name="activities" /><Notch name="settings" /><Notch name="profiles" /></>);
@@ -84,6 +101,60 @@ it("toggles and drags notches open and closed via useNotchGripDrag and syncs dra
   // Clicking the grip closes the open notch
   fireEvent.click(grip);
   expect(host).toHaveAttribute("data-open", "false");
+});
+
+it("dismisses an open notch on Escape or outside pointerdown via useNotchDismiss while ignoring inside clicks", () => {
+  function DismissHost() {
+    const [open, setOpen] = useState(true);
+    const panelRef = useRef<HTMLDivElement | null>(null);
+    useNotchDismiss({ isOpen: open, onDismiss: () => setOpen(false), insideRefs: [panelRef] });
+    return (
+      <div>
+        <div ref={panelRef} data-testid="inside">
+          <button type="button" onClick={() => { /* noop */ }}>Inside</button>
+        </div>
+        <button type="button" data-testid="outside">Outside</button>
+        <span data-testid="state">{open ? "open" : "closed"}</span>
+        <button type="button" onClick={() => setOpen(true)}>Reopen</button>
+      </div>
+    );
+  }
+  render(<DismissHost />);
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Inside" }));
+  expect(screen.getByTestId("state")).toHaveTextContent("open");
+  fireEvent.pointerDown(screen.getByTestId("outside"));
+  expect(screen.getByTestId("state")).toHaveTextContent("closed");
+
+  fireEvent.click(screen.getByRole("button", { name: "Reopen" }));
+  expect(screen.getByTestId("state")).toHaveTextContent("open");
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.getByTestId("state")).toHaveTextContent("closed");
+});
+
+it("routes typed settings notch open/toggle commands and tab change notifications", () => {
+  const events: string[] = [];
+  function SettingsListener() {
+    useSettingsNotchCommands(
+      () => events.push("open"),
+      () => events.push("toggle"),
+    );
+    return null;
+  }
+  const onTabChange = (event: Event) => {
+    const detail = (event as CustomEvent<{ notch: NotchName; tab?: string }>).detail;
+    events.push(`tab:${detail.notch}:${detail.tab ?? ""}`);
+  };
+  window.addEventListener(NOTCH_EVENTS.tabChange, onTabChange);
+  render(<SettingsListener />);
+
+  act(() => {
+    openSettingsNotch();
+    toggleSettingsNotch();
+    announceNotchTabChange({ notch: "settings", tab: "filters", direction: 1 });
+  });
+
+  window.removeEventListener(NOTCH_EVENTS.tabChange, onTabChange);
+  expect(events).toEqual(["open", "toggle", "tab:settings:filters"]);
 });
 
 it("leaves an inert, unlabeled copy of closing content to fade out inside the notch", () => {

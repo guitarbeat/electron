@@ -8,6 +8,8 @@ import {
   isUser,
   readApiError,
   readApiErrorMessage,
+  removeStoredKey,
+  writeStoredString,
 } from "./core.ts";
 
 // ============================================================================
@@ -86,14 +88,8 @@ let dbInstancePromise: Promise<IDBDatabase | null> | null = null;
 export const __resetAuthStoreForTesting = (): void => {
   memoryStore.clear();
   dbInstancePromise = null;
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      window.localStorage.removeItem(AUTH_TOKEN_KEY);
-      window.localStorage.removeItem(AUTH_SESSION_KEY);
-    } catch {
-      // Ignore in testing
-    }
-  }
+  removeStoredKey(AUTH_TOKEN_KEY);
+  removeStoredKey(AUTH_SESSION_KEY);
 };
 
 // ============================================================================
@@ -369,19 +365,22 @@ const notifyAuthSync = (): void => {
   }
 };
 
+const readAuthLocalOrMemory = (key: string): string | null => {
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch {
+      return memoryStore.get(key) ?? null;
+    }
+  }
+  return memoryStore.get(key) ?? null;
+};
+
 /**
  * Synchronous retrieval of token from localStorage or in-memory fallback
  */
-export const getStoredAuthTokenSync = (): string | null => {
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      return window.localStorage.getItem(AUTH_TOKEN_KEY);
-    } catch {
-      return memoryStore.get(AUTH_TOKEN_KEY) ?? null;
-    }
-  }
-  return memoryStore.get(AUTH_TOKEN_KEY) ?? null;
-};
+export const getStoredAuthTokenSync = (): string | null =>
+  readAuthLocalOrMemory(AUTH_TOKEN_KEY);
 
 /**
  * Asynchronous retrieval of token with IndexedDB fallback and auto-repair
@@ -392,13 +391,7 @@ export const getStoredAuthToken = async (): Promise<string | null> => {
 
   const idbToken = await readFromIndexedDB<string>(AUTH_TOKEN_KEY);
   if (idbToken) {
-    if (typeof window !== "undefined" && window.localStorage) {
-      try {
-        window.localStorage.setItem(AUTH_TOKEN_KEY, idbToken);
-      } catch {
-        // Ignore quota/access errors
-      }
-    }
+    writeStoredString(AUTH_TOKEN_KEY, idbToken);
     return idbToken;
   }
 
@@ -406,45 +399,10 @@ export const getStoredAuthToken = async (): Promise<string | null> => {
 };
 
 /**
- * Saves token to both localStorage and IndexedDB
- */
-export const saveAuthToken = async (token: string | null): Promise<void> => {
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      if (token) {
-        window.localStorage.setItem(AUTH_TOKEN_KEY, token);
-      } else {
-        window.localStorage.removeItem(AUTH_TOKEN_KEY);
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  }
-
-  if (token) {
-    memoryStore.set(AUTH_TOKEN_KEY, token);
-  } else {
-    memoryStore.delete(AUTH_TOKEN_KEY);
-  }
-
-  await writeToIndexedDB(AUTH_TOKEN_KEY, token);
-  notifyAuthSync();
-};
-
-/**
  * Synchronous retrieval of cached session state
  */
 export const getStoredAuthSessionSync = (): StoredAuthSession | null => {
-  let raw: string | null = null;
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      raw = window.localStorage.getItem(AUTH_SESSION_KEY);
-    } catch {
-      raw = memoryStore.get(AUTH_SESSION_KEY) ?? null;
-    }
-  } else {
-    raw = memoryStore.get(AUTH_SESSION_KEY) ?? null;
-  }
+  const raw = readAuthLocalOrMemory(AUTH_SESSION_KEY);
 
   if (!raw) return null;
   try {
@@ -473,18 +431,9 @@ export const getStoredAuthSession = async (): Promise<StoredAuthSession | null> 
 
   const idbRecord = await readFromIndexedDB<StoredAuthSession>(AUTH_SESSION_KEY);
   if (idbRecord && idbRecord.session) {
-    if (typeof window !== "undefined" && window.localStorage) {
-      try {
-        window.localStorage.setItem(
-          AUTH_SESSION_KEY,
-          JSON.stringify(idbRecord),
-        );
-        if (idbRecord.token) {
-          window.localStorage.setItem(AUTH_TOKEN_KEY, idbRecord.token);
-        }
-      } catch {
-        // Ignore storage errors
-      }
+    writeStoredString(AUTH_SESSION_KEY, JSON.stringify(idbRecord));
+    if (idbRecord.token) {
+      writeStoredString(AUTH_TOKEN_KEY, idbRecord.token);
     }
     return idbRecord;
   }
@@ -508,25 +457,11 @@ export const saveAuthSession = async (
 
   const serialized = JSON.stringify(record);
 
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      if (session.hasAccess && session.currentUser) {
-        window.localStorage.setItem(AUTH_SESSION_KEY, serialized);
-        if (activeToken) {
-          window.localStorage.setItem(AUTH_TOKEN_KEY, activeToken);
-        }
-      } else {
-        window.localStorage.removeItem(AUTH_SESSION_KEY);
-        window.localStorage.removeItem(AUTH_TOKEN_KEY);
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  }
-
   if (session.hasAccess && session.currentUser) {
+    writeStoredString(AUTH_SESSION_KEY, serialized);
     memoryStore.set(AUTH_SESSION_KEY, serialized);
     if (activeToken) {
+      writeStoredString(AUTH_TOKEN_KEY, activeToken);
       memoryStore.set(AUTH_TOKEN_KEY, activeToken);
     }
     await writeToIndexedDB(AUTH_SESSION_KEY, record);
@@ -534,6 +469,8 @@ export const saveAuthSession = async (
       await writeToIndexedDB(AUTH_TOKEN_KEY, activeToken);
     }
   } else {
+    removeStoredKey(AUTH_SESSION_KEY);
+    removeStoredKey(AUTH_TOKEN_KEY);
     memoryStore.delete(AUTH_SESSION_KEY);
     memoryStore.delete(AUTH_TOKEN_KEY);
     await writeToIndexedDB(AUTH_SESSION_KEY, null);
@@ -547,14 +484,8 @@ export const saveAuthSession = async (
  * Clears all stored auth state from memory, localStorage, and IndexedDB
  */
 export const clearStoredAuth = async (): Promise<void> => {
-  if (typeof window !== "undefined" && window.localStorage) {
-    try {
-      window.localStorage.removeItem(AUTH_SESSION_KEY);
-      window.localStorage.removeItem(AUTH_TOKEN_KEY);
-    } catch {
-      // Ignore storage errors
-    }
-  }
+  removeStoredKey(AUTH_SESSION_KEY);
+  removeStoredKey(AUTH_TOKEN_KEY);
 
   memoryStore.delete(AUTH_SESSION_KEY);
   memoryStore.delete(AUTH_TOKEN_KEY);

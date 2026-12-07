@@ -11,9 +11,6 @@ export const USER_OPTIONS: ReadonlyArray<User> = KNOWN_USERS;
 export const isUser = (value: unknown): value is User =>
   USER_OPTIONS.includes(value as User);
 
-export const normalizeUser = (value: unknown): User | null =>
-  isUser(value) ? value : null;
-
 export const parseJsonContent = (content: string, context: string): unknown => {
   try {
     return JSON.parse(content);
@@ -52,14 +49,6 @@ export const areDeeplyEqual = <T>(left: T, right: T): boolean => {
       Object.prototype.hasOwnProperty.call(rightObj, key) &&
       areDeeplyEqual(leftObj[key], rightObj[key]),
   );
-};
-
-export const executeAction = (
-  action?: () => void,
-  onComplete?: () => void,
-): void => {
-  action?.();
-  onComplete?.();
 };
 
 export const compareCreatedAtDesc = (
@@ -136,6 +125,50 @@ export const decodeStorageData = (data: string): string => {
     return data;
   }
 };
+
+export const readStoredString = (key: string): string | null => {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+export const writeStoredString = (key: string, value: string): boolean => {
+  if (typeof window === "undefined") {
+    return false;
+  }
+  try {
+    window.localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const removeStoredKey = (key: string): void => {
+  if (typeof window === "undefined") {
+    return;
+  }
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage access errors in restricted/private contexts
+  }
+};
+
+export const readStoredBoolean = (key: string, fallback: boolean): boolean => {
+  const stored = readStoredString(key);
+  if (stored === "true") return true;
+  if (stored === "false") return false;
+  return fallback;
+};
+
+export const writeStoredBoolean = (key: string, value: boolean): boolean =>
+  writeStoredString(key, value ? "true" : "false");
 
 export interface ClientErrorRecord {
   id: string;

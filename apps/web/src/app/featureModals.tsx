@@ -4,6 +4,7 @@ import { lazyWithRetry } from "@/utils/lazyWithRetry";
 import { LibraryWorkspace } from "@/components/movies/MoviesView";
 import { WorkspaceFeatureSection } from "@/components/ui";
 import { LazyBoundary } from "./ErrorBoundaries";
+import { isMockMode } from "@/services/state/mocks";
 import { readInitialMainTab } from "./appRuntime";
 import type { MainTab, QuizResult, User } from "@/shared/types";
 
@@ -60,12 +61,8 @@ export const preloadCriticalAppModules = (): Promise<void> => {
     if (typeof window === "undefined" || typeof fetch !== "function") {
       return Promise.resolve();
     }
-    try {
-      if (window.localStorage.getItem("useMockData") === "true") {
-        return Promise.resolve();
-      }
-    } catch {
-      // Ignore storage access errors
+    if (isMockMode()) {
+      return Promise.resolve();
     }
 
     const fetchWithTimeout = (url: string) => {

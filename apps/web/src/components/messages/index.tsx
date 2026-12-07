@@ -1,5 +1,4 @@
 /* eslint-disable react-refresh/only-export-components */
-export const IOS_BLUE = "#007aff";
 export const IOS_GRAY = "#2c2c2e";
 export const IOS_TIMESTAMP = "#94a3b8";
 

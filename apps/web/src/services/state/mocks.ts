@@ -1,4 +1,4 @@
-import { deepClone } from "../../utils/core.js";
+import { deepClone, readStoredString } from "../../utils/core.js";
 import type {
   DailySpinRecord,
   MatchmakerGame,
@@ -245,12 +245,8 @@ export const mockDailySpin: DailySpinRecord | null = null;
 /**
  * Check if we're in mock mode (opt-in local demo mode).
  */
-export const isMockMode = (): boolean => {
-  if (typeof window === "undefined") {
-    return false;
-  }
-  return window.localStorage.getItem("useMockData") === "true";
-};
+export const isMockMode = (): boolean =>
+  readStoredString("useMockData") === "true";
 
 export const getMockScopeData = <TScope extends StateScope>(
   scope: TScope,

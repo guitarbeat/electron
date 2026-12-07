@@ -20,7 +20,8 @@ export const ViewportContext = createContext<ViewportContextValue | null>(null);
 export const ViewportProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
-  const isMobile = useMediaQuery(mediaBreakpoints.sm);
+  const isMobileViewport = useMediaQuery(mediaBreakpoints.mobile);
+  const isPhoneLandscape = useMediaQuery(mediaBreakpoints.phoneLandscape);
 
   const isSilkBrowser = useMemo(() => {
     if (typeof navigator === "undefined") return false;
@@ -37,21 +38,16 @@ export const ViewportProvider: React.FC<{ children: ReactNode }> = ({
     );
   }, [isSilkBrowser]);
 
+  const isMobile = !isTv && isMobileViewport;
+
   useEffect(() => {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
-    if (isTv) {
-      root.classList.add("is-tv-runtime");
-    } else {
-      root.classList.remove("is-tv-runtime");
-    }
-
-    if (isSilkBrowser) {
-      root.classList.add("is-silk-browser");
-    } else {
-      root.classList.remove("is-silk-browser");
-    }
-  }, [isTv, isSilkBrowser]);
+    root.classList.toggle("is-tv-runtime", isTv);
+    root.classList.toggle("is-silk-browser", isSilkBrowser);
+    root.classList.toggle("is-mobile-viewport", isMobile);
+    root.classList.toggle("is-mobile-landscape", isMobile && isPhoneLandscape);
+  }, [isTv, isSilkBrowser, isMobile, isPhoneLandscape]);
 
   const value = useMemo(
     () => ({ isMobile, isTv, isSilkBrowser }),

@@ -1,4 +1,5 @@
 import type { Movie, User } from "../../shared/types.ts";
+import { prefersReducedMotion } from "../../utils/browser.ts";
 
 export type MovieFormatFilter = "all" | "movie" | "series" | "youtube";
 export type MovieProgressFilter = "all" | "unwatched" | "watching" | "watched";
@@ -146,18 +147,6 @@ export const hasActiveMovieWallFilters = (
   filters.addedBy !== "all" ||
   Boolean(filters.query?.trim()) ||
   Boolean(filters.statusPreset && filters.statusPreset !== "all");
-
-export const getActiveFilterCount = (filters: MovieWallFilterState): number => {
-  let count = 0;
-  if (filters.format !== "all") count++;
-  if (filters.genre !== "all") count++;
-  if (filters.Aaron !== "all") count++;
-  if (filters.Electra !== "all") count++;
-  if (filters.addedBy !== "all") count++;
-  if (filters.query?.trim()) count++;
-  if (filters.statusPreset && filters.statusPreset !== "all") count++;
-  return count;
-};
 
 const PROGRESS_CYCLE_ORDER: readonly MovieProgressFilter[] = [
   "all",
@@ -471,7 +460,7 @@ const CONFETTI_MS = 900;
  */
 export function burstConfetti(origin: Element | null) {
   if (!origin || typeof window === "undefined" || typeof document === "undefined") return;
-  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  if (prefersReducedMotion()) return;
   const root = document.documentElement;
   if (root.classList.contains("is-tv-runtime") || root.classList.contains("is-silk-browser")) return;
   const rect = origin.getBoundingClientRect();

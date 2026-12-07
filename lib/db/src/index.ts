@@ -28,7 +28,18 @@ const connectionString = (() => {
   }
 })();
 
-export const pool = new Pool({ connectionString });
+export const pool = new Pool({
+  connectionString,
+  idleTimeoutMillis: 20_000,
+  connectionTimeoutMillis: 10_000,
+  allowExitOnIdle: true,
+});
+pool.on("error", (err: Error) => {
+  console.warn(
+    "[postgres] Idle client connection error (pool will reconnect on next query):",
+    err?.message ?? err,
+  );
+});
 export const db = drizzle(pool, { schema });
 
 export * from "./schema";

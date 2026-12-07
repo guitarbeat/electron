@@ -1,4 +1,9 @@
-import { encodeStorageData, decodeStorageData } from "../utils/core.ts";
+import {
+  decodeStorageData,
+  encodeStorageData,
+  readStoredString,
+  writeStoredString,
+} from "../utils/core.ts";
 
 export interface StoredJsonReadOptions<T> {
   storageKey: string;
@@ -20,18 +25,13 @@ export const readStoredJson = <T>({
   clone,
   label,
 }: StoredJsonReadOptions<T>): T | null => {
-  if (typeof window === "undefined") {
+  const raw = readStoredString(storageKey);
+  if (!raw) {
     return null;
   }
 
   try {
-    const raw = window.localStorage.getItem(storageKey);
-    if (!raw) {
-      return null;
-    }
-
-    const decoded = decodeStorageData(raw);
-    const parsed = JSON.parse(decoded);
+    const parsed = JSON.parse(decodeStorageData(raw));
     if (validate(parsed)) {
       return clone(parsed);
     }
@@ -51,25 +51,11 @@ export const writeStoredJson = <T>({
   const nextValue = clone(value);
 
   if (typeof window !== "undefined") {
-    try {
-      const encoded = encodeStorageData(JSON.stringify(nextValue));
-      window.localStorage.setItem(storageKey, encoded);
-    } catch (error) {
-      console.warn(`Failed to persist ${label}.`, error);
+    const encoded = encodeStorageData(JSON.stringify(nextValue));
+    if (!writeStoredString(storageKey, encoded)) {
+      console.warn(`Failed to persist ${label}.`);
     }
   }
 
   return nextValue;
-};
-
-export const removeStoredJson = (storageKey: string, label: string): void => {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  try {
-    window.localStorage.removeItem(storageKey);
-  } catch (error) {
-    console.warn(`Failed to clear ${label}.`, error);
-  }
 };

@@ -7,6 +7,7 @@ import {
   evictMapOldest,
   normalizePosterUrl,
   resolveOriginBase,
+  safeParseJson,
 } from "./config.js";
 import type { MovieAutocompleteResult, SearchCacheEntry } from "./types.js";
 
@@ -19,7 +20,7 @@ interface TvMazeShow {
 
 interface TvMazeSearchEntry {
   score: number;
-  show: TvMazeShow;
+  show?: Partial<TvMazeShow>;
 }
 
 export const tvmazeSearchCache = new Map<
@@ -58,22 +59,33 @@ export const searchTvMazeShows = async (
       throw new Error(`TVMaze search failed with status ${response.status}`);
     }
 
-    const data = (await response.json()) as TvMazeSearchEntry[];
+    const data = (await safeParseJson(response)) as TvMazeSearchEntry[] | null;
 
     if (!Array.isArray(data)) {
       tvmazeSearchCache.set(normKey, { results: [], timestamp: now });
       return [];
     }
 
-    const results = data.map((entry) => ({
-      title: entry.show.name || "",
-      year: entry.show.premiered?.split("-")[0],
-      imdbID: `tv-${entry.show.id}`,
-      type: "series" as const,
-      poster: normalizePosterUrl(
-        entry.show.image?.medium || entry.show.image?.original,
-      ),
-    }));
+    const results = data
+      .filter(
+        (entry): entry is TvMazeSearchEntry & { show: TvMazeShow } =>
+          Boolean(entry?.show) &&
+          typeof entry.show?.name === "string" &&
+          entry.show.name.trim().length > 0,
+      )
+      .map((entry) => ({
+        title: entry.show.name.trim(),
+        year:
+          typeof entry.show.premiered === "string"
+            ? entry.show.premiered.split("-")[0]
+            : undefined,
+        imdbID:
+          entry.show.id !== undefined ? `tv-${entry.show.id}` : undefined,
+        type: "series" as const,
+        poster: normalizePosterUrl(
+          entry.show.image?.medium || entry.show.image?.original,
+        ),
+      }));
 
     tvmazeSearchCache.set(normKey, { results, timestamp: now });
     evictMapOldest(tvmazeSearchCache, MAX_AUTOCOMPLETE_CACHE_SIZE);

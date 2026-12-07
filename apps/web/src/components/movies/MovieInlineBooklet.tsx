@@ -13,6 +13,7 @@ import { CheckIcon, EditIcon, PlayIcon } from "@/common/Icons";
 import { playXmbCue, playXmbOpen } from "@/services/xmbAudio";
 import { getCachedPosterUrlSync } from "@/services/posterCache";
 import { getCachedObjectUrlSync } from "@/utils/media";
+import { isMobileViewportDimensions } from "@/hooks/ui/useMediaQuery";
 import { resolvePosterUrl } from "@/utils";
 import { WatchStatusArtwork } from "./shared";
 import {
@@ -61,6 +62,7 @@ export const MovieInlineBooklet: React.FC<MovieInlineBookletProps> = ({
   onStartClose,
   onClose,
   isClosingExternal = false,
+  isMobile = false,
   initialPosterSize = null,
 }) => {
   const { requestLogin } = useProfileSelection();
@@ -79,8 +81,11 @@ export const MovieInlineBooklet: React.FC<MovieInlineBookletProps> = ({
         height: Math.round(initialPosterSize.height),
       };
     }
-    const defaultColWidth =
-      typeof window !== "undefined" && window.innerWidth <= 640 ? 136 : 152;
+    const isCompactMobile =
+      isMobile ||
+      (typeof window !== "undefined" &&
+        isMobileViewportDimensions(window.innerWidth, window.innerHeight));
+    const defaultColWidth = isCompactMobile ? 136 : 152;
     return {
       width: defaultColWidth * 2 + GRID_COLUMN_GAP_PX,
       height: Math.round(defaultColWidth * 1.5),

@@ -145,7 +145,7 @@ describe("MovieSectionBody watchlist card entrance animations", () => {
   it("hides mobile corner chrome while scrolling down the grid and reveals it on scroll up", () => {
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-      matches: query === "(max-width: 600px)",
+      matches: query.includes("(max-width: 600px)"),
       media: query,
       onchange: null,
       addListener: vi.fn(),

@@ -77,19 +77,51 @@ export const normalizePosterUrl = (
 export const resolveOriginBase = (): string =>
   typeof window !== "undefined" ? window.location.origin : "http://localhost";
 
+export const safeParseJson = async (response: Response): Promise<unknown> => {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+};
+
 export const createMergedTimeoutSignal = (
   timeoutMs: number,
   signal?: AbortSignal,
 ): { signal: AbortSignal; cleanup: () => void } => {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  const mergedSignal =
-    signal && typeof AbortSignal.any === "function"
-      ? AbortSignal.any([signal, controller.signal])
-      : (signal ?? controller.signal);
+
+  if (signal && typeof AbortSignal.any === "function") {
+    return {
+      signal: AbortSignal.any([signal, controller.signal]),
+      cleanup: () => clearTimeout(timeoutId),
+    };
+  }
+
+  if (signal) {
+    if (signal.aborted) {
+      clearTimeout(timeoutId);
+      controller.abort(signal.reason);
+      return {
+        signal: controller.signal,
+        cleanup: () => clearTimeout(timeoutId),
+      };
+    }
+
+    const onExternalAbort = () => controller.abort(signal.reason);
+    signal.addEventListener("abort", onExternalAbort, { once: true });
+    return {
+      signal: controller.signal,
+      cleanup: () => {
+        clearTimeout(timeoutId);
+        signal.removeEventListener("abort", onExternalAbort);
+      },
+    };
+  }
 
   return {
-    signal: mergedSignal,
+    signal: controller.signal,
     cleanup: () => clearTimeout(timeoutId),
   };
 };

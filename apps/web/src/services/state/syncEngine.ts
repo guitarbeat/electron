@@ -59,6 +59,29 @@ const parseJsonResponse = async <T>(response: Response): Promise<T> => {
   }
 };
 
+const STATE_READ_TIMEOUT_MS = 10_000;
+const STATE_MUTATION_TIMEOUT_MS = 12_000;
+
+const fetchWithTimeout = async (
+  input: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> => {
+  if (typeof AbortController === "undefined") {
+    return fetch(input, init);
+  }
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, {
+      ...init,
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+};
+
 const fetchStateFromServer = async <TScope extends StateScope>(
   scope: TScope,
   snapshot?: StoredSnapshot<StateScopeDataMap[TScope]> | null,
@@ -72,12 +95,16 @@ const fetchStateFromServer = async <TScope extends StateScope>(
     headers.set("Authorization", `Bearer ${sessionToken}`);
   }
 
-  return fetch(buildStateUrl(scope), {
-    method: "GET",
-    headers,
-    credentials: "include",
-    cache: "no-store",
-  });
+  return fetchWithTimeout(
+    buildStateUrl(scope),
+    {
+      method: "GET",
+      headers,
+      credentials: "include",
+      cache: "no-store",
+    },
+    STATE_READ_TIMEOUT_MS,
+  );
 };
 
 const postMutation = async <TScope extends StateScope>(
@@ -89,20 +116,24 @@ const postMutation = async <TScope extends StateScope>(
   },
 ): Promise<Response> => {
   const sessionToken = getStoredSessionToken();
-  return fetch(buildStateUrl(scope, true), {
-    method: "POST",
-    headers: sessionToken
-      ? {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${sessionToken}`,
-        }
-      : {
-          "Content-Type": "application/json",
-        },
-    credentials: "include",
-    cache: "no-store",
-    body: JSON.stringify(body),
-  });
+  return fetchWithTimeout(
+    buildStateUrl(scope, true),
+    {
+      method: "POST",
+      headers: sessionToken
+        ? {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${sessionToken}`,
+          }
+        : {
+            "Content-Type": "application/json",
+          },
+      credentials: "include",
+      cache: "no-store",
+      body: JSON.stringify(body),
+    },
+    STATE_MUTATION_TIMEOUT_MS,
+  );
 };
 
 const queueMutation = <TScope extends StateScope>(

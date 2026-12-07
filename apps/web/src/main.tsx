@@ -7,31 +7,25 @@ import { applyTheme } from "@/theme/tokens";
 import App from "./app/App";
 import { OrbitLoader } from "@/components/ui";
 import { BOOT_SPLASH_MAX_MS, dismissBootSplash } from "@/app/appRuntime";
+import {
+  matchesMediaQuery,
+  removeStoredKey,
+  writeStoredString,
+} from "@/utils";
 
 // Explicit local preview switch; mock=0 returns a previously seeded browser to real data.
 if (import.meta.env.DEV) {
   const mockMode = new URLSearchParams(window.location.search).get("mock");
-  try {
-    if (mockMode === "1") window.localStorage.setItem("useMockData", "true");
-    else if (mockMode === "0") window.localStorage.removeItem("useMockData");
-  } catch {
-    // Storage may be unavailable in restricted/private contexts.
-  }
+  if (mockMode === "1") writeStoredString("useMockData", "true");
+  else if (mockMode === "0") removeStoredKey("useMockData");
 }
 
 applyTheme("movies");
 void preloadCriticalAppModules();
 
-let isStandalone = false;
-try {
-  isStandalone =
-    (typeof window.matchMedia === "function" &&
-      window.matchMedia("(display-mode: standalone)").matches) ||
-    (window.navigator as Navigator & { standalone?: boolean }).standalone ===
-      true;
-} catch {
-  isStandalone = false;
-}
+const isStandalone =
+  matchesMediaQuery("(display-mode: standalone)") ||
+  (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 if (isStandalone) {
   document.documentElement.classList.add("app-standalone");

@@ -1,4 +1,8 @@
-import { OrbitLoader } from "@/components/ui";
+import {
+  CollectionEmptyState,
+  MoviesEmptyIllustration,
+  OrbitLoader,
+} from "@/components/ui";
 import { MovieInlineBooklet } from "./MovieInlineBooklet";
 import { MovieEditModal } from "./MovieEditModal";
 import { SuggestionCard } from "./SuggestionCard";
@@ -7,12 +11,13 @@ import { SettingsSwitch } from "./shared";
 import { MovieWallFilters } from "./MovieWallFilters";
 import LibrarySearch from "@/components/library/LibrarySearch";
 import {
+  catalogLoadFailed,
   DEFAULT_MOVIE_WALL_FILTERS,
   filterMovieWall,
   hasActiveMovieWallFilters,
+  movieWallPlaceholder,
   type MovieWallFilterState,
 } from "./movieWallUtils";
-import { catalogLoadFailed, movieWallPlaceholder } from "./movieWallUtils";
 import DriftWall from "@/components/ui/DriftWall";
 import { interleaveCollectionItems } from "@/components/ui/uiUtils";
 
@@ -24,12 +29,8 @@ import type {
   MovieSuggestion,
 } from "@/shared/types";
 
-import {
-  CollectionEmptyState,
-  MoviesEmptyIllustration,
-} from "@/components/ui";
-
 import { useViewport } from "@/app/providerContexts";
+import { mediaBreakpoints } from "@/hooks/ui/useMediaQuery";
 import { useTVFocusManagement } from "@/hooks/useTVFocusManagement";
 import {
   currentXmbSoundsEnabled,
@@ -40,6 +41,10 @@ import {
 import { spacing } from "@/theme/tokens";
 import {
   getWorkspaceCollectionState,
+  readStoredBoolean,
+  readStoredString,
+  writeStoredBoolean,
+  writeStoredString,
 } from "@/utils";
 
 import {
@@ -116,10 +121,9 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
     () => currentXmbSoundsEnabled(isTv),
     () => false,
   );
-  const [view, setView] = React.useState<"grid" | "wall">(() => {
-    try { return localStorage.getItem("movies-view") === "wall" ? "wall" : "grid"; }
-    catch { return "grid"; }
-  });
+  const [view, setView] = React.useState<"grid" | "wall">(() =>
+    readStoredString("movies-view") === "wall" ? "wall" : "grid",
+  );
   const [bookletClosedIds, setBookletClosedIds] = React.useState<Set<string>>(
     () => new Set(),
   );
@@ -128,31 +132,21 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
     if (next === "grid") {
       setBookletClosedIds(new Set());
     }
-    try { localStorage.setItem("movies-view", next); } catch { /* Storage can be unavailable. */ }
+    writeStoredString("movies-view", next);
   };
-  const [showBadges, setShowBadgesState] = React.useState<boolean>(() => {
-    try {
-      const stored = localStorage.getItem("movies-show-badges");
-      return stored !== null ? stored === "true" : true;
-    } catch {
-      return true;
-    }
-  });
+  const [showBadges, setShowBadgesState] = React.useState<boolean>(() =>
+    readStoredBoolean("movies-show-badges", true),
+  );
   const setShowBadges = (next: boolean) => {
     setShowBadgesState(next);
-    try { localStorage.setItem("movies-show-badges", String(next)); } catch { /* Storage can be unavailable. */ }
+    writeStoredBoolean("movies-show-badges", next);
   };
-  const [dimWatched, setDimWatchedState] = React.useState<boolean>(() => {
-    try {
-      const stored = localStorage.getItem("movies-dim-watched");
-      return stored !== null ? stored === "true" : true;
-    } catch {
-      return true;
-    }
-  });
+  const [dimWatched, setDimWatchedState] = React.useState<boolean>(() =>
+    readStoredBoolean("movies-dim-watched", true),
+  );
   const setDimWatched = (next: boolean) => {
     setDimWatchedState(next);
-    try { localStorage.setItem("movies-dim-watched", String(next)); } catch { /* Storage can be unavailable. */ }
+    writeStoredBoolean("movies-dim-watched", next);
   };
   const wallContainerRef = React.useRef<HTMLDivElement | null>(null);
   const gridContainerRef = React.useRef<HTMLDivElement | null>(null);
@@ -319,26 +313,42 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
     setClosingMovieIds([...openMovieIds]);
   }, [openMovieIds, snapshotGridPositions]);
 
-  const [viewportWidth, setViewportWidth] = React.useState<number>(() =>
-    typeof window !== "undefined" ? window.innerWidth : 1440,
-  );
+  const [viewportSize, setViewportSize] = React.useState<{
+    width: number;
+    height: number;
+  }>(() => ({
+    width: typeof window !== "undefined" ? window.innerWidth : 1440,
+    height: typeof window !== "undefined" ? window.innerHeight : 900,
+  }));
 
   React.useEffect(() => {
     const handleResize = () => {
-      setViewportWidth(window.innerWidth);
+      setViewportSize({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      });
     };
     window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    window.addEventListener("orientationchange", handleResize);
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("orientationchange", handleResize);
+    };
   }, []);
+
+  const viewportWidth = viewportSize.width;
+  const viewportHeight = viewportSize.height;
 
   const { tileWidth, tileHeight, gap, dynamicColumns } = React.useMemo(() => {
     if (isMobile || viewportWidth < 640) {
-      const width = Math.max(144, Math.min(172, Math.round(viewportWidth * 0.41)));
+      const shortEdge = Math.min(viewportWidth, viewportHeight);
+      const width = Math.max(144, Math.min(172, Math.round(shortEdge * 0.41)));
+      const cols = viewportWidth > viewportHeight ? Math.max(4, Math.min(6, Math.floor(viewportWidth / (width + 12)))) : 4;
       return {
         tileWidth: width,
         tileHeight: Math.round(width * 1.5),
         gap: 12,
-        dynamicColumns: 4,
+        dynamicColumns: cols,
       };
     }
     if (viewportWidth < 1024) {
@@ -369,7 +379,7 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
       gap: 16,
       dynamicColumns: targetCols % 2 === 0 ? targetCols : targetCols + 1,
     };
-  }, [isMobile, viewportWidth]);
+  }, [isMobile, viewportWidth, viewportHeight]);
 
   const collectionState = getWorkspaceCollectionState({
     itemCount: sections.queue.length + sections.completed.length,
@@ -653,7 +663,7 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
       return;
     }
 
-    const mobileMq = window.matchMedia?.("(max-width: 600px)");
+    const mobileMq = window.matchMedia?.(mediaBreakpoints.mobileChrome);
     if (mobileMq && !mobileMq.matches) {
       clearHidden();
       return;

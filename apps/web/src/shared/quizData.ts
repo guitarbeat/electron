@@ -1,3 +1,9 @@
+import {
+  readStoredString,
+  removeStoredKey,
+  writeStoredString,
+} from "../utils/core.js";
+
 export type QuizCharacter =
   "Electra" | "Aaron" | "Madeleine" | "Nosferatu/Smeemo";
 
@@ -464,28 +470,55 @@ export const buildQuizOutcomeStorageKey = (sessionKey: string) =>
 
 export const buildQuizResultStorageKey = buildQuizOutcomeStorageKey;
 
-export const readSavedQuizOutcome = (
-  storageKey: string,
-): QuizResult | null => {
+const readQuizStorageRaw = (storageKey: string): string | null => {
+  const fromLocal = readStoredString(storageKey);
+  if (fromLocal) {
+    return fromLocal;
+  }
   if (typeof window === "undefined") {
     return null;
   }
-
-  let raw: string | null = null;
   try {
-    raw = window.localStorage.getItem(storageKey);
+    return window.sessionStorage.getItem(storageKey);
   } catch {
-    // Ignore localStorage read errors
+    return null;
   }
+};
 
-  if (!raw) {
-    try {
-      raw = window.sessionStorage.getItem(storageKey);
-    } catch {
-      // Ignore sessionStorage read errors
-    }
+const clearQuizStorageKey = (storageKey: string): void => {
+  removeStoredKey(storageKey);
+  if (typeof window === "undefined") {
+    return;
   }
+  try {
+    window.sessionStorage.removeItem(storageKey);
+  } catch {
+    // Ignore sessionStorage cleanup errors
+  }
+};
 
+const writeQuizStorageJson = (
+  storageKey: string,
+  value: unknown,
+  label: string,
+): void => {
+  if (typeof window === "undefined") {
+    return;
+  }
+  if (!writeStoredString(storageKey, JSON.stringify(value))) {
+    console.warn(`Failed to save ${label} to localStorage.`);
+  }
+  try {
+    window.sessionStorage.removeItem(storageKey);
+  } catch {
+    // Ignore sessionStorage cleanup errors
+  }
+};
+
+export const readSavedQuizOutcome = (
+  storageKey: string,
+): QuizResult | null => {
+  const raw = readQuizStorageRaw(storageKey);
   if (!raw) {
     return null;
   }
@@ -515,41 +548,13 @@ export const writeSavedQuizOutcome = (
   storageKey: string,
   outcome: QuizResult,
 ) => {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  try {
-    window.localStorage.setItem(storageKey, JSON.stringify(outcome));
-  } catch (err) {
-    console.warn("Failed to save quiz outcome to localStorage:", err);
-  }
-
-  try {
-    window.sessionStorage.removeItem(storageKey);
-  } catch {
-    // Ignore sessionStorage cleanup errors
-  }
+  writeQuizStorageJson(storageKey, outcome, "quiz outcome");
 };
 
 export const writeSavedQuizResult = writeSavedQuizOutcome;
 
 export const clearSavedQuizOutcome = (storageKey: string) => {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  try {
-    window.localStorage.removeItem(storageKey);
-  } catch {
-    // Ignore localStorage cleanup errors
-  }
-
-  try {
-    window.sessionStorage.removeItem(storageKey);
-  } catch {
-    // Ignore sessionStorage cleanup errors
-  }
+  clearQuizStorageKey(storageKey);
 };
 
 export const clearSavedQuizResult = clearSavedQuizOutcome;
@@ -558,25 +563,7 @@ export const readSavedQuizProgress = (
   storageKey: string,
   questionSignature: string,
 ): SavedQuizProgress | null => {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
-  let raw: string | null = null;
-  try {
-    raw = window.localStorage.getItem(storageKey);
-  } catch {
-    // Ignore localStorage read errors
-  }
-
-  if (!raw) {
-    try {
-      raw = window.sessionStorage.getItem(storageKey);
-    } catch {
-      // Ignore sessionStorage read errors
-    }
-  }
-
+  const raw = readQuizStorageRaw(storageKey);
   if (!raw) {
     return null;
   }
@@ -625,39 +612,11 @@ export const writeSavedQuizProgress = (
   storageKey: string,
   progress: SavedQuizProgress,
 ) => {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  try {
-    window.localStorage.setItem(storageKey, JSON.stringify(progress));
-  } catch (err) {
-    console.warn("Failed to save quiz progress to localStorage:", err);
-  }
-
-  try {
-    window.sessionStorage.removeItem(storageKey);
-  } catch {
-    // Ignore sessionStorage cleanup errors
-  }
+  writeQuizStorageJson(storageKey, progress, "quiz progress");
 };
 
 export const clearSavedQuizProgress = (storageKey: string) => {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  try {
-    window.localStorage.removeItem(storageKey);
-  } catch {
-    // Ignore localStorage cleanup errors
-  }
-
-  try {
-    window.sessionStorage.removeItem(storageKey);
-  } catch {
-    // Ignore sessionStorage cleanup errors
-  }
+  clearQuizStorageKey(storageKey);
 };
 
 export interface QuizOutcomeSummaryOptions {

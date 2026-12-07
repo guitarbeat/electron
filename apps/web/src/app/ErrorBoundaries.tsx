@@ -67,8 +67,6 @@ export class GlobalErrorBoundary extends Component<
   }
 
   componentDidCatch(error: unknown, errorInfo: React.ErrorInfo): void {
-    // eslint-disable-next-line react/no-direct-mutation-state
-    this.state = { ...this.state, errorInfo };
     const moduleName = this.props.moduleName || "WorkspaceShellModule";
     const componentStack = errorInfo.componentStack ?? "";
 
@@ -505,9 +503,15 @@ export const LazyBoundary: React.FC<LazyBoundaryProps> = ({
   children,
   label,
 }) => (
-  <Suspense fallback={<AppSuspenseFallback label={label} />}>
-    {children}
-  </Suspense>
+  <GlobalErrorBoundary
+    moduleName={label || "LazyModule"}
+    fallbackTitle="MODULE LOAD FAULT"
+    fallbackDescription="This panel failed to load or encountered a runtime error. You can reboot just this module without leaving the app."
+  >
+    <Suspense fallback={<AppSuspenseFallback label={label} />}>
+      {children}
+    </Suspense>
+  </GlobalErrorBoundary>
 );
 
 // ============================================================================
@@ -516,6 +520,7 @@ export const LazyBoundary: React.FC<LazyBoundaryProps> = ({
 
 interface Props {
   children: React.ReactNode;
+  resetKey?: string | number;
 }
 
 interface State {
@@ -569,6 +574,12 @@ export class WorkspaceErrorBoundary extends React.Component<Props, State> {
     }
   }
 
+  componentDidUpdate(prevProps: Props) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.handleRetry();
+    }
+  }
+
   componentWillUnmount() {
     if (this.copyTimeout) {
       clearTimeout(this.copyTimeout);
@@ -576,7 +587,9 @@ export class WorkspaceErrorBoundary extends React.Component<Props, State> {
   }
 
   private handleReload = () => {
-    window.location.reload();
+    if (typeof window !== "undefined") {
+      window.location.reload();
+    }
   };
 
   private handleRetry = () => {
@@ -611,7 +624,9 @@ export class WorkspaceErrorBoundary extends React.Component<Props, State> {
     } catch {
       // Ignore cleanup error
     }
-    window.location.reload();
+    if (typeof window !== "undefined") {
+      window.location.reload();
+    }
   };
 
   private handleCopyErrorReport = async () => {

@@ -147,18 +147,6 @@ export const librarySubmitLabel = (
   return isGuest ? "Suggest movie" : "Add movie";
 };
 
-export const libraryAlternateKind = (
-  kind: LibrarySubmitKind,
-): "movie" | "place" | null => {
-  if (kind === "movie") {
-    return "place";
-  }
-  if (kind === "place") {
-    return "movie";
-  }
-  return null;
-};
-
 export type LibraryAutocompleteRow = {
   id: string;
   group: "saved" | "titles" | "places";

@@ -1,7 +1,5 @@
 import { isValidUrl, sanitizeInput } from "../../utils/core.js";
 
-export type SerialTaskRunner = <T>(task: () => Promise<T>) => Promise<T>;
-
 export const normalizeRequiredString = (value: unknown): string | null => {
   if (typeof value !== "string") return null;
   return sanitizeInput(value) || null;
@@ -40,16 +38,3 @@ export const normalizeRecordList = <T>(
         return normalized === null ? [] : [normalized];
       })
     : [];
-
-export const createSerialTaskRunner = (): SerialTaskRunner => {
-  let pendingTask = Promise.resolve();
-
-  return async <T>(task: () => Promise<T>): Promise<T> => {
-    const nextTask = pendingTask.then(task, task);
-    pendingTask = nextTask.then(
-      () => undefined,
-      () => undefined,
-    );
-    return nextTask;
-  };
-};

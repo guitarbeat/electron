@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
-import { GlobalErrorBoundary } from "./ErrorBoundaries.tsx";
+import { GlobalErrorBoundary, WorkspaceErrorBoundary } from "./ErrorBoundaries.tsx";
 import { logger } from "../services/logger.ts";
 
 test("GlobalErrorBoundary initializes with clean state and getDerivedStateFromError captures errors", () => {
@@ -23,37 +23,20 @@ test("GlobalErrorBoundary logs component stack traces to centralized logger duri
     moduleName: "SpinWheelGame",
     fallbackTitle: "SPIN ERROR",
   });
-  boundary.setState = (updater: any) => {
-    boundary.state = typeof updater === "function" ? updater(boundary.state, boundary.props) : { ...boundary.state, ...updater };
-  };
-
   boundary.setState = (updater) => {
-    const nextState = typeof updater === "function" ? updater(boundary.state, boundary.props) : updater;
-    boundary.state = { ...boundary.state, ...nextState };
-  };
-
-  boundary.setState = (updater) => {
-    boundary.state =
+    const nextState =
       typeof updater === "function"
         ? updater(boundary.state, boundary.props)
-        : { ...boundary.state, ...updater };
-  };
-
-  boundary.setState = (updater) => { boundary.state = typeof updater === "function" ? updater(boundary.state, boundary.props) : { ...boundary.state, ...updater }; };
-
-  const testError = new Error("Critical canvas rendering fault");
-  boundary.setState = (updater: any) => {
-    const nextState = typeof updater === "function" ? updater(boundary.state, boundary.props) : updater;
+        : updater;
     boundary.state = { ...boundary.state, ...nextState };
   };
 
+  const testError = new Error("Critical canvas rendering fault");
   const fakeErrorInfo: React.ErrorInfo = {
     componentStack: "\n    in SpinSwipeGame\n    in GlobalErrorBoundary\n    in AppWorkspaceShell",
   };
 
-  boundary.state = { ...boundary.state, errorInfo: fakeErrorInfo };
   boundary.componentDidCatch(testError, fakeErrorInfo);
-  boundary.state = { ...boundary.state, errorInfo: fakeErrorInfo };
 
   const recentErrors = logger.getRecentErrors();
   assert.ok(recentErrors.length > 0);
@@ -89,4 +72,46 @@ test("GlobalErrorBoundary render returns Y2K retro UI when hasError is true", ()
   assert.ok(errorOutput);
   assert.strictEqual(errorOutput.props.className?.includes("font-retro"), true);
   assert.strictEqual(errorOutput.props.className?.includes("y2k-error-boundary-container"), true);
+});
+
+test("WorkspaceErrorBoundary resets error state automatically when resetKey changes", () => {
+  const boundary = new WorkspaceErrorBoundary({
+    children: React.createElement("div", null, "Movies"),
+    resetKey: "movies",
+  });
+  boundary.setState = (updater) => {
+    const nextState =
+      typeof updater === "function"
+        ? updater(boundary.state, boundary.props)
+        : updater;
+    boundary.state = { ...boundary.state, ...nextState };
+  };
+
+  boundary.state = {
+    hasError: true,
+    errorMessage: "Tab crashed",
+    errorStack: null,
+    componentStack: null,
+    errorObject: new Error("Tab crashed"),
+    copiedReport: false,
+  };
+
+  // Same resetKey keeps error state
+  boundary.componentDidUpdate({
+    children: React.createElement("div", null, "Movies"),
+    resetKey: "movies",
+  });
+  assert.strictEqual(boundary.state.hasError, true);
+
+  // Switching resetKey clears error state
+  boundary.props = {
+    children: React.createElement("div", null, "Messages"),
+    resetKey: "messages",
+  };
+  boundary.componentDidUpdate({
+    children: React.createElement("div", null, "Movies"),
+    resetKey: "movies",
+  });
+  assert.strictEqual(boundary.state.hasError, false);
+  assert.strictEqual(boundary.state.errorMessage, null);
 });

@@ -280,12 +280,14 @@ describe('Workspace Tab Switching & Navigation State', () => {
     );
 
     expect(result.current.activeTab).toBe('movies');
+    expect(result.current.tabDirection).toBe(1);
 
     act(() => {
       result.current.handleTabChange('messages');
     });
 
     expect(result.current.activeTab).toBe('messages');
+    expect(result.current.tabDirection).toBe(1);
     expect(onTabSwitch).toHaveBeenCalledTimes(1);
     expect(window.location.hash).toBe('#messages');
 
@@ -294,6 +296,15 @@ describe('Workspace Tab Switching & Navigation State', () => {
       result.current.handleTabChange('messages');
     });
     expect(onTabSwitch).toHaveBeenCalledTimes(1);
+
+    // Switching back to an earlier tab reverses the slide direction
+    act(() => {
+      result.current.handleTabChange('movies');
+    });
+    expect(result.current.activeTab).toBe('movies');
+    expect(result.current.tabDirection).toBe(-1);
+    expect(onTabSwitch).toHaveBeenCalledTimes(2);
+    expect(window.location.hash).toBe('#movies');
   });
 
   it('responds to window hashchange events', () => {

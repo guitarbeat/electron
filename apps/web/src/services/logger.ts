@@ -733,8 +733,3 @@ export const trackMetric = (metric: AnalyticsMetric): AnalyticsMetrics => {
     label: "local analytics metrics",
   });
 };
-
-export const getMetricCount = (metric: AnalyticsMetric): number => {
-  const metrics = readAnalyticsMetrics();
-  return metrics[metric] ?? 0;
-};

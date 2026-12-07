@@ -1,27 +1,30 @@
 import { startTransition, useCallback, useEffect, useState } from "react";
 import { readHashMainTab, type MainTab } from "@/app/appRuntime";
 import { preloadWorkspaceTab } from "@/app/featureModals";
-import { runWithViewTransition } from "@/utils";
+import {
+  getWorkspaceTabDirection,
+  type WorkspaceSlideDirection,
+} from "@/app/workspaceTransition";
 
 export interface UseAppTabNavigationOptions {
   initialTab: MainTab;
-  prefersReducedMotion: boolean;
-  isMobile: boolean;
+  prefersReducedMotion?: boolean;
+  isMobile?: boolean;
   onTabSwitch?: () => void;
 }
 
 export interface UseAppTabNavigationResult {
   activeTab: MainTab;
+  tabDirection: WorkspaceSlideDirection;
   handleTabChange: (tab: MainTab) => void;
 }
 
-export function useAppTabNavigation({
-  initialTab,
-  prefersReducedMotion,
-  isMobile,
-  onTabSwitch,
-}: UseAppTabNavigationOptions): UseAppTabNavigationResult {
+export function useAppTabNavigation(
+  options: UseAppTabNavigationOptions,
+): UseAppTabNavigationResult {
+  const { initialTab, onTabSwitch } = options;
   const [activeTab, setActiveTab] = useState<MainTab>(initialTab);
+  const [tabDirection, setTabDirection] = useState<WorkspaceSlideDirection>(1);
 
   const handleTabChange = useCallback(
     (tab: MainTab) => {
@@ -30,21 +33,21 @@ export function useAppTabNavigation({
         return;
       }
 
+      const nextDirection = getWorkspaceTabDirection(activeTab, nextTab);
       onTabSwitch?.();
       void preloadWorkspaceTab(nextTab);
 
-      runWithViewTransition(() => {
-        startTransition(() => {
-          setActiveTab(nextTab);
-          window.requestAnimationFrame(() => {
-            document
-              .getElementById("main-content")
-              ?.focus({ preventScroll: true });
-          });
+      startTransition(() => {
+        setTabDirection(nextDirection);
+        setActiveTab(nextTab);
+        window.requestAnimationFrame(() => {
+          document
+            .getElementById("main-content")
+            ?.focus({ preventScroll: true });
         });
-      }, prefersReducedMotion || isMobile);
+      });
     },
-    [activeTab, isMobile, onTabSwitch, prefersReducedMotion],
+    [activeTab, onTabSwitch],
   );
 
   useEffect(() => {
@@ -66,5 +69,5 @@ export function useAppTabNavigation({
     return () => window.removeEventListener("hashchange", onHashChange);
   }, [handleTabChange]);
 
-  return { activeTab, handleTabChange };
+  return { activeTab, tabDirection, handleTabChange };
 }

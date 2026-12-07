@@ -9,7 +9,11 @@ import React, {
   ReactNode,
 } from "react";
 import { isScrollBlockedElement } from "@/hooks/ui/useModalBehavior";
-import { scrollStorage } from "@/utils/browser";
+import {
+  prefersReducedMotion,
+  scrollStorage,
+  subscribeMediaQuery,
+} from "@/utils/browser";
 import { shouldWriteDriftFrame, TV_DRIFT_FRAME_MS } from "./uiUtils";
 
 export interface DriftWallItem {
@@ -50,10 +54,6 @@ export interface DriftWallProps {
 }
 
 const EMPTY_ITEMS: (DriftWallItem | ReactNode)[] = [];
-
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" &&
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export const DriftWall: React.FC<DriftWallProps> = ({
   items = EMPTY_ITEMS,
@@ -161,10 +161,9 @@ export const DriftWall: React.FC<DriftWallProps> = ({
   // ============================================================================
   useEffect(() => {
     setReduced(prefersReducedMotion());
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
+    return subscribeMediaQuery("(prefers-reduced-motion: reduce)", (event) =>
+      setReduced(event.matches),
+    );
   }, []);
 
   const safeItems = useMemo(() => {

@@ -1,5 +1,5 @@
-import React, { useCallback, useId, useState } from "react";
-import type { FC, ReactNode } from "react";
+import React, { useCallback, useId, useMemo, useState } from "react";
+import type { CSSProperties, FC, ReactNode } from "react";
 import { WatchStatusArtwork } from "./WatchStatusArtwork";
 import { Y2kPlaceholderGraphic } from "./ResilientImage";
 import { USER_PHOTOS } from "@/shared/types";
@@ -26,6 +26,7 @@ import {
 } from "@/utils/browser";
 import { cn, getCatPosterUrl } from "@/utils";
 import { fetchWikipediaPosterOrSummary } from "@/services/metadata";
+import { DYNAMIC_NOTCH_NAMES } from "@/app/dynamicNotch";
 
 // ─── Shared UI Config Types ───────────────────────────────────────────────────
 
@@ -650,62 +651,184 @@ export const WorkspaceFeatureSection: FC<WorkspaceFeatureSectionProps> = ({
   </section>
 );
 
+const REEL_APERTURES: ReadonlyArray<readonly [number, number]> = [
+  [32, 14],
+  [49.1, 26.4],
+  [42.6, 46.6],
+  [21.4, 46.6],
+  [14.9, 26.4],
+];
+
+export interface OrbitLoaderProps {
+  fullViewport?: boolean;
+  kicker?: string;
+  label?: string;
+}
+
 export function OrbitLoader({
   fullViewport = false,
-}: {
-  fullViewport?: boolean;
-}) {
+  kicker = "Feature Presentation",
+  label = "Loading movie night",
+}: OrbitLoaderProps) {
+  const phaseStyle = useMemo(() => {
+    const now = Date.now();
+    return {
+      "--loader-orbit-delay": `${-(now % 5000)}ms`,
+      "--loader-reel-delay": `${-(now % 8000)}ms`,
+      "--loader-ring-delay": `${-(now % 14000)}ms`,
+      "--loader-film-delay": `${-(now % 2400)}ms`,
+      "--loader-sweep-delay": `${-(now % 1850)}ms`,
+      "--loader-dots-delay": `${-(now % 1500)}ms`,
+    } as CSSProperties;
+  }, []);
+
   return (
     <div
       className={`orbit-loader${fullViewport ? " orbit-loader--viewport" : ""}`}
+      style={phaseStyle}
       role="status"
       aria-live="polite"
     >
-      <div className="orbit-loader__scene" aria-hidden="true">
-        <div className="orbit-loader__track" />
-        <svg className="orbit-loader__reel" viewBox="0 0 64 64" fill="none">
-          <circle
-            cx="32"
-            cy="32"
-            r="29"
-            stroke="currentColor"
-            strokeWidth="3"
-          />
-          <circle cx="32" cy="32" r="5" fill="currentColor" />
-          {[
-            [32, 14],
-            [50, 32],
-            [32, 50],
-            [14, 32],
-          ].map(([cx, cy]) => (
+      <div className="orbit-loader__scanlines" aria-hidden="true" />
+      {fullViewport ? (
+        <div className="orbit-loader__rails" aria-hidden="true">
+          <div className="orbit-loader__rail orbit-loader__rail--left" />
+          <div className="orbit-loader__rail orbit-loader__rail--right" />
+        </div>
+      ) : null}
+
+      <div className="orbit-loader__frame">
+        <span
+          className="orbit-loader__corner orbit-loader__corner--tl"
+          aria-hidden="true"
+        />
+        <span
+          className="orbit-loader__corner orbit-loader__corner--tr"
+          aria-hidden="true"
+        />
+        <span
+          className="orbit-loader__corner orbit-loader__corner--bl"
+          aria-hidden="true"
+        />
+        <span
+          className="orbit-loader__corner orbit-loader__corner--br"
+          aria-hidden="true"
+        />
+
+        <div className="orbit-loader__scene" aria-hidden="true">
+          <div className="orbit-loader__glow" />
+          <svg className="orbit-loader__dial" viewBox="0 0 240 240" fill="none">
             <circle
-              key={`${cx}-${cy}`}
-              cx={cx}
-              cy={cy}
-              r="7"
+              cx="120"
+              cy="120"
+              r="112"
               stroke="currentColor"
-              strokeWidth="3"
+              strokeWidth="1"
+              strokeDasharray="2 10"
             />
-          ))}
-        </svg>
-        <div className="orbit-loader__orbit">
-          <div className="orbit-loader__face orbit-loader__face--aaron">
-            <img src={USER_PHOTOS.Aaron} alt="" width="56" height="56" />
-          </div>
-          <div className="orbit-loader__face orbit-loader__face--electra">
-            <img src={USER_PHOTOS.Electra} alt="" width="56" height="56" />
+            <path
+              d="M120 8 A112 112 0 0 1 217 64"
+              stroke="#e7bc65"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+            <path
+              d="M120 232 A112 112 0 0 1 23 176"
+              stroke="#7dd3fc"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              opacity="0.7"
+            />
+            <line
+              x1="120"
+              y1="2"
+              x2="120"
+              y2="14"
+              stroke="#e7bc65"
+              strokeWidth="1.5"
+            />
+            <line
+              x1="238"
+              y1="120"
+              x2="226"
+              y2="120"
+              stroke="#e7bc65"
+              strokeWidth="1.5"
+            />
+            <line
+              x1="120"
+              y1="238"
+              x2="120"
+              y2="226"
+              stroke="#e7bc65"
+              strokeWidth="1.5"
+            />
+            <line
+              x1="2"
+              y1="120"
+              x2="14"
+              y2="120"
+              stroke="#e7bc65"
+              strokeWidth="1.5"
+            />
+          </svg>
+          <div className="orbit-loader__track" />
+          <div className="orbit-loader__trail" />
+          <svg className="orbit-loader__reel" viewBox="0 0 64 64" fill="none">
+            <circle
+              cx="32"
+              cy="32"
+              r="29"
+              stroke="currentColor"
+              strokeWidth="2.5"
+            />
+            <circle
+              cx="32"
+              cy="32"
+              r="23"
+              stroke="currentColor"
+              strokeWidth="1"
+              opacity="0.4"
+            />
+            <circle cx="32" cy="32" r="5.5" fill="currentColor" />
+            <circle cx="32" cy="32" r="2.2" fill="#070912" />
+            {REEL_APERTURES.map(([cx, cy]) => (
+              <circle
+                key={`${cx}-${cy}`}
+                cx={cx}
+                cy={cy}
+                r="6.2"
+                stroke="currentColor"
+                strokeWidth="2.4"
+              />
+            ))}
+          </svg>
+          <div className="orbit-loader__orbit">
+            <div className="orbit-loader__face orbit-loader__face--aaron">
+              <img src={USER_PHOTOS.Aaron} alt="" width="56" height="56" />
+            </div>
+            <div className="orbit-loader__face orbit-loader__face--electra">
+              <img src={USER_PHOTOS.Electra} alt="" width="56" height="56" />
+            </div>
           </div>
         </div>
+
+        <p className="orbit-loader__kicker" aria-hidden="true">
+          {kicker}
+        </p>
+        <p className="orbit-loader__names" aria-hidden="true">
+          Aaron &amp; Electra
+        </p>
+        <p className="orbit-loader__label">
+          {label}
+          <span aria-hidden="true" className="orbit-loader__dots">
+            ...
+          </span>
+        </p>
+        <div className="orbit-loader__bar" aria-hidden="true">
+          <div className="orbit-loader__bar-fill" />
+        </div>
       </div>
-      <p className="orbit-loader__names" aria-hidden="true">
-        Aaron &amp; Electra
-      </p>
-      <p className="orbit-loader__label">
-        Loading movie night
-        <span aria-hidden="true" className="orbit-loader__dots">
-          ...
-        </span>
-      </p>
     </div>
   );
 }
@@ -731,8 +854,23 @@ export interface WorkspaceTabFallbackProps {
 export const WorkspaceTabFallback: FC<WorkspaceTabFallbackProps> = ({
   tab,
 }) => {
-  if (tab === "movies" || tab === "places") {
-    return <OrbitLoader fullViewport />;
+  if (tab === "movies") {
+    return (
+      <OrbitLoader
+        fullViewport
+        kicker="Feature Presentation"
+        label="Loading movie night"
+      />
+    );
+  }
+  if (tab === "places") {
+    return (
+      <OrbitLoader
+        fullViewport
+        kicker="Shared Atlas"
+        label="Mapping your places"
+      />
+    );
   }
 
   const { emoji, label } = WORKSPACE_LOADING_COPY[tab];
@@ -1152,13 +1290,6 @@ const FRAME_CORNERS = [
   "bottom-left",
   "bottom-right",
 ] as const;
-const DYNAMIC_NOTCHES = [
-  "search",
-  "activities",
-  "add",
-  "settings",
-  "profiles",
-] as const;
 
 export interface FrameEffectProps {
   children?: React.ReactNode;
@@ -1198,7 +1329,7 @@ export const FrameEffect: React.FC<FrameEffectProps> = ({
           <span className="viewport-frame__notch" />
         </span>
       ))}
-      {DYNAMIC_NOTCHES.map((notch) => (
+      {DYNAMIC_NOTCH_NAMES.map((notch) => (
         <span
           key={notch}
           className="dyn-notch dyn-notch--frame"

@@ -160,12 +160,26 @@ export const createServerlessRuntimeAdapter = (
         `req_${Date.now().toString(36)}_${randomBytes(4).toString("hex")}`;
       let resolvedFilePath: string | undefined;
 
+      const sendJsonFallback = (status: number, body: Record<string, unknown>) => {
+        if (res.headersSent || res.writableEnded) return;
+        const durationMs = Date.now() - startTime;
+        res.statusCode = status;
+        res.setHeader("Content-Type", "application/json");
+        res.setHeader("X-Request-Id", requestId);
+        res.setHeader("X-Response-Time", `${durationMs}ms`);
+        res.end(JSON.stringify(body));
+      };
+
       try {
         resolvedFilePath = resolveApiModulePath(req.url.split("?")[0]);
-        if (!fs.existsSync(resolvedFilePath)) return next();
+        if (!fs.existsSync(resolvedFilePath)) {
+          return sendJsonFallback(404, { error: "API route not found" });
+        }
 
         const module = await server.ssrLoadModule(resolvedFilePath);
-        if (typeof module.default !== "function") return next();
+        if (typeof module.default !== "function") {
+          return sendJsonFallback(404, { error: "API handler not found" });
+        }
 
         const baseReq = req as NodeLikeRequest;
         const request = await toWebRequest({
@@ -223,17 +237,7 @@ export const createServerlessRuntimeAdapter = (
             stack: error instanceof Error && error.stack ? redactSecrets(error.stack) : undefined,
           },
         );
-        if (!res.headersSent) {
-          res.statusCode = 500;
-          res.setHeader("Content-Type", "application/json");
-          res.setHeader("X-Request-Id", requestId);
-          res.setHeader("X-Response-Time", `${durationMs}ms`);
-          res.end(
-            JSON.stringify({
-              error: "Internal Server Error",
-            }),
-          );
-        }
+        sendJsonFallback(500, { error: "Internal Server Error" });
       }
     });
   },

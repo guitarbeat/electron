@@ -1,7 +1,6 @@
 import React, {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useReducer,
   useRef,
   useState,
@@ -12,9 +11,10 @@ import { Button } from "./Primitives";
 import { isFocusWithin, trapFocusOnTab } from "./uiUtils";
 import { useTopFrame } from "@/app/TopFramePanels";
 import {
-  leaveNotchGhost,
   useExclusiveNotch,
   useNotchContentHeight,
+  useNotchDismiss,
+  useNotchGhost,
 } from "@/app/dynamicNotch";
 import {
   usePinPanel,
@@ -140,7 +140,6 @@ export const ProfileMenu: FC<ProfileMenuProps> = ({ onOpenChange }) => {
     useState<User | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const lastMenuRef = useRef<HTMLDivElement | null>(null);
 
   const toggleSettings = useCallback(
     (next: boolean) => {
@@ -156,41 +155,13 @@ export const ProfileMenu: FC<ProfileMenuProps> = ({ onOpenChange }) => {
 
   useExclusiveNotch("profiles", isSettingsOpen, () => toggleSettings(false));
   useNotchContentHeight(menuRef, "--dyn-profile-h", isSettingsOpen);
-  useLayoutEffect(() => {
-    if (!isSettingsOpen) return;
-    lastMenuRef.current = menuRef.current;
-    const host = containerRef.current;
-    return () => leaveNotchGhost(lastMenuRef.current, host);
-  }, [isSettingsOpen]);
-
-  useEffect(() => {
-    if (!isSettingsOpen) return;
-    const handler = (e: PointerEvent) => {
-      const target = e.target as Node;
-      if (
-        menuRef.current &&
-        containerRef.current &&
-        !menuRef.current.contains(target) &&
-        !containerRef.current.contains(target)
-      ) {
-        toggleSettings(false);
-      }
-    };
-    document.addEventListener("pointerdown", handler);
-    return () => document.removeEventListener("pointerdown", handler);
-  }, [isSettingsOpen, toggleSettings]);
-
-  useEffect(() => {
-    if (!isSettingsOpen) return;
-    const handler = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        toggleSettings(false);
-      }
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [isSettingsOpen, toggleSettings]);
+  useNotchGhost(isSettingsOpen, menuRef, containerRef);
+  useNotchDismiss({
+    isOpen: isSettingsOpen,
+    insideRefs: [menuRef, containerRef],
+    preventEscapeDefault: true,
+    onDismiss: () => toggleSettings(false),
+  });
 
   const handleProfileClick = (profile: User) => {
     const isProfileLoggedIn = (activeUsers || []).includes(profile);

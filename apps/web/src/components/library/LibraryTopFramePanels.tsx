@@ -22,7 +22,9 @@ export interface LibraryTopFramePanelsProps {
   onCloseGames: () => void;
   onClosePicker: () => void;
   onCloseMessages: () => void;
-  onLaunchGame: (eventName: "open-quiz-experience" | "open-matchmaker-experience") => void;
+  onLaunchGame: (
+    eventName: "open-quiz-experience" | "open-matchmaker-experience",
+  ) => void;
   onSwitchToSettings: () => void;
 }
 
@@ -72,6 +74,67 @@ const ActivitiesTabSwitcher: React.FC<{
   </div>
 );
 
+interface ActivitiesFrameDialogProps {
+  panelName: string;
+  id: string;
+  className: string;
+  title: string;
+  dialogLabel: string;
+  closeLabel: string;
+  activeTab: "games" | "messages";
+  headerAction: React.ReactNode;
+  onSelectGames: () => void;
+  onSelectMessages: () => void;
+  onClose: () => void;
+  children: React.ReactNode;
+}
+
+const ActivitiesFrameDialog: React.FC<ActivitiesFrameDialogProps> = ({
+  panelName,
+  id,
+  className,
+  title,
+  dialogLabel,
+  closeLabel,
+  activeTab,
+  headerAction,
+  onSelectGames,
+  onSelectMessages,
+  onClose,
+  children,
+}) => (
+  <TopFramePanel name={panelName}>
+    <section
+      id={id}
+      className={className}
+      data-notch-panel="activities"
+      role="dialog"
+      aria-label={dialogLabel}
+    >
+      <div className="frame-panel-heading">
+        <h2>{title}</h2>
+        <div className="frame-panel-heading__actions">
+          {headerAction}
+          <button
+            type="button"
+            data-tv-close=""
+            onClick={onClose}
+            aria-label={closeLabel}
+          >
+            <X size={20} />
+          </button>
+        </div>
+      </div>
+      <ActivitiesTabSwitcher
+        activeTab={activeTab}
+        onSelectGames={onSelectGames}
+        onSelectMessages={onSelectMessages}
+      />
+      {children}
+    </section>
+  </TopFramePanel>
+);
+
 export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
   gamesOpen,
   pickerOpen,
@@ -87,191 +150,146 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
 }) => (
   <>
     {gamesOpen ? (
-      <TopFramePanel name="games">
-        <section
-          id="top-frame-games"
-          className="frame-games-menu"
-          data-notch-panel="activities"
-          role="dialog"
-          aria-label="Games"
+      <ActivitiesFrameDialog
+        panelName="games"
+        id="top-frame-games"
+        className="frame-games-menu"
+        title="Games"
+        dialogLabel="Games"
+        closeLabel="Close games"
+        activeTab="games"
+        headerAction={<SettingsSwitchButton onClick={onSwitchToSettings} />}
+        onSelectGames={onSelectGames}
+        onSelectMessages={onSelectMessages}
+        onClose={onCloseGames}
+      >
+        <div
+          className="frame-games-menu__list"
+          role="group"
+          aria-label="Choose a game"
         >
-          <div className="frame-panel-heading">
-            <h2>Games</h2>
-            <div className="frame-panel-heading__actions">
-              <SettingsSwitchButton onClick={onSwitchToSettings} />
-              <button
-                type="button"
-                data-tv-close=""
-                onClick={onCloseGames}
-                aria-label="Close games"
-              >
-                <X size={20} />
-              </button>
-            </div>
-          </div>
-          <ActivitiesTabSwitcher
-            activeTab="games"
-            onSelectGames={onSelectGames}
-            onSelectMessages={onSelectMessages}
-          />
-          <div
-            className="frame-games-menu__list"
-            role="group"
-            aria-label="Choose a game"
+          <button
+            type="button"
+            className="frame-games-menu__item"
+            data-tv-autofocus=""
+            aria-haspopup="dialog"
+            onClick={() => onLaunchGame("open-quiz-experience")}
           >
-            <button
-              type="button"
-              className="frame-games-menu__item"
-              data-tv-autofocus=""
-              aria-haspopup="dialog"
-              onClick={() => onLaunchGame("open-quiz-experience")}
-            >
-              <img
-                className="frame-games-menu__art frame-games-menu__art--cover"
-                src="/movie-quiz-cover.svg"
-                alt=""
-                aria-hidden="true"
-                width={400}
-                height={600}
-                draggable={false}
-              />
-              <span className="frame-games-menu__copy">
-                <span className="frame-games-menu__title">
-                  Compatibility Quiz
-                </span>
-                <span className="frame-games-menu__desc">
-                  Which movie character are you?
-                </span>
+            <img
+              className="frame-games-menu__art frame-games-menu__art--cover"
+              src="/movie-quiz-cover.svg"
+              alt=""
+              aria-hidden="true"
+              width={400}
+              height={600}
+              draggable={false}
+            />
+            <span className="frame-games-menu__copy">
+              <span className="frame-games-menu__title">
+                Compatibility Quiz
               </span>
-            </button>
+              <span className="frame-games-menu__desc">
+                Which movie character are you?
+              </span>
+            </span>
+          </button>
 
-            <button
-              type="button"
-              className="frame-games-menu__item"
-              aria-haspopup="dialog"
-              onClick={() => onLaunchGame("open-matchmaker-experience")}
-            >
-              <img
-                className="frame-games-menu__art frame-games-menu__art--cover"
-                src="/movie-spin-cover.svg"
-                alt=""
-                aria-hidden="true"
-                width={400}
-                height={600}
-                draggable={false}
-              />
-              <span className="frame-games-menu__copy">
-                <span className="frame-games-menu__title">Matchmaker</span>
-                <span className="frame-games-menu__desc">
-                  Swipe &amp; match watchlist picks
-                </span>
+          <button
+            type="button"
+            className="frame-games-menu__item"
+            aria-haspopup="dialog"
+            onClick={() => onLaunchGame("open-matchmaker-experience")}
+          >
+            <img
+              className="frame-games-menu__art frame-games-menu__art--cover"
+              src="/movie-spin-cover.svg"
+              alt=""
+              aria-hidden="true"
+              width={400}
+              height={600}
+              draggable={false}
+            />
+            <span className="frame-games-menu__copy">
+              <span className="frame-games-menu__title">Matchmaker</span>
+              <span className="frame-games-menu__desc">
+                Swipe &amp; match watchlist picks
               </span>
-            </button>
+            </span>
+          </button>
 
-            <button
-              type="button"
-              className="frame-games-menu__item frame-games-menu__item--spin"
-              onClick={(event) => {
-                burstConfetti(event.currentTarget);
-                onSelectPicker();
-              }}
-            >
-              <PixelNotchIcon
-                name="clapper"
-                className="frame-games-menu__art"
-              />
-              <span className="frame-games-menu__copy">
-                <span className="frame-games-menu__title">
-                  Spin &amp; Match
-                </span>
-                <span className="frame-games-menu__desc">
-                  Pick a movie with the wheel
-                </span>
+          <button
+            type="button"
+            className="frame-games-menu__item frame-games-menu__item--spin"
+            onClick={(event) => {
+              burstConfetti(event.currentTarget);
+              onSelectPicker();
+            }}
+          >
+            <PixelNotchIcon
+              name="clapper"
+              className="frame-games-menu__art"
+            />
+            <span className="frame-games-menu__copy">
+              <span className="frame-games-menu__title">Spin &amp; Match</span>
+              <span className="frame-games-menu__desc">
+                Pick a movie with the wheel
               </span>
-            </button>
-          </div>
-        </section>
-      </TopFramePanel>
+            </span>
+          </button>
+        </div>
+      </ActivitiesFrameDialog>
     ) : null}
 
     {pickerOpen ? (
-      <TopFramePanel name="picker">
-        <section
-          id="top-frame-movie-picker"
-          className="frame-movie-picker"
-          data-notch-panel="activities"
-          role="dialog"
-          aria-label="Movie picker"
-        >
-          <div className="frame-panel-heading">
-            <h2>Spin &amp; Match</h2>
-            <div className="frame-panel-heading__actions">
-              <button
-                type="button"
-                className="frame-panel-heading__switch"
-                onClick={onSelectGames}
-                aria-label="Back to Games"
-                title="Back to Games"
-              >
-                <span>Games</span>
-              </button>
-              <button
-                type="button"
-                data-tv-close=""
-                onClick={onClosePicker}
-                aria-label="Close movie picker"
-              >
-                <X size={20} />
-              </button>
-            </div>
-          </div>
-          <ActivitiesTabSwitcher
-            activeTab="games"
-            onSelectGames={onSelectGames}
-            onSelectMessages={onSelectMessages}
-          />
-          <React.Suspense
-            fallback={<p role="status">Loading movie picker…</p>}
+      <ActivitiesFrameDialog
+        panelName="picker"
+        id="top-frame-movie-picker"
+        className="frame-movie-picker"
+        title="Spin & Match"
+        dialogLabel="Movie picker"
+        closeLabel="Close movie picker"
+        activeTab="games"
+        headerAction={
+          <button
+            type="button"
+            className="frame-panel-heading__switch"
+            onClick={onSelectGames}
+            aria-label="Back to Games"
+            title="Back to Games"
           >
-            <MoviePickerPanel />
-          </React.Suspense>
-        </section>
-      </TopFramePanel>
+            <span>Games</span>
+          </button>
+        }
+        onSelectGames={onSelectGames}
+        onSelectMessages={onSelectMessages}
+        onClose={onClosePicker}
+      >
+        <React.Suspense
+          fallback={<p role="status">Loading movie picker…</p>}
+        >
+          <MoviePickerPanel />
+        </React.Suspense>
+      </ActivitiesFrameDialog>
     ) : null}
 
     {messagesOpen ? (
-      <TopFramePanel name="messages">
-        <section
-          id="top-frame-messages"
-          className="frame-messages-panel"
-          data-notch-panel="activities"
-          role="dialog"
-          aria-label="Messages"
-        >
-          <div className="frame-panel-heading">
-            <h2>Messages</h2>
-            <div className="frame-panel-heading__actions">
-              <SettingsSwitchButton onClick={onSwitchToSettings} />
-              <button
-                type="button"
-                data-tv-close=""
-                onClick={onCloseMessages}
-                aria-label="Close messages"
-              >
-                <X size={20} />
-              </button>
-            </div>
-          </div>
-          <ActivitiesTabSwitcher
-            activeTab="messages"
-            onSelectGames={onSelectGames}
-            onSelectMessages={onSelectMessages}
-          />
-          <React.Suspense fallback={<p role="status">Loading messages…</p>}>
-            <MessageBoardPanel />
-          </React.Suspense>
-        </section>
-      </TopFramePanel>
+      <ActivitiesFrameDialog
+        panelName="messages"
+        id="top-frame-messages"
+        className="frame-messages-panel"
+        title="Messages"
+        dialogLabel="Messages"
+        closeLabel="Close messages"
+        activeTab="messages"
+        headerAction={<SettingsSwitchButton onClick={onSwitchToSettings} />}
+        onSelectGames={onSelectGames}
+        onSelectMessages={onSelectMessages}
+        onClose={onCloseMessages}
+      >
+        <React.Suspense fallback={<p role="status">Loading messages…</p>}>
+          <MessageBoardPanel />
+        </React.Suspense>
+      </ActivitiesFrameDialog>
     ) : null}
   </>
 );

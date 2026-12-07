@@ -42,6 +42,7 @@ export {
   type MagicToggleOption,
   type WorkspaceFeatureSectionProps,
   type WorkspaceTabFallbackProps,
+  type OrbitLoaderProps,
   type VignetteProps,
   type FrameEffectProps,
 } from "./Primitives";
@@ -81,10 +82,7 @@ export {
   type ResilientImageProps,
 } from "./ResilientImage";
 
-export {
-  interleaveCollectionItems,
-  computePosterMatrix,
-} from "./uiUtils";
+export { interleaveCollectionItems } from "./uiUtils";
 
 export { DriftWall } from "./DriftWall";
 export type { DriftWallProps, DriftWallItem } from "./DriftWall";
@@ -93,31 +91,20 @@ export { PageFlip } from "./PageFlip";
 export type { PageFlipProps, PageFlipLeaf, PageFlipEase } from "./PageFlip";
 
 export {
-  WorkspaceSearchShell,
   WorkspaceSearchActions,
-  WorkspaceSearchField,
   WorkspaceAutocompletePanel,
   WorkspaceAutocompleteLoading,
   WorkspaceAutocompleteStatus,
   WorkspaceAutocompleteOption,
   WorkspaceAutocompleteCopy,
-  WorkspaceAutocompletePosterImage,
   WorkspaceAutocompletePoster,
   WorkspaceAutocompleteGroup,
-  WorkspaceAutocompleteNoMatchPanel,
-  SearchFieldLensIcon,
-  ClearInputIcon,
-  SparkleFilterIcon,
 } from "./WorkspaceSearch";
 export type {
-  WorkspaceSearchShellProps,
-  WorkspaceSearchFieldProps,
   WorkspaceAutocompletePanelProps,
   WorkspaceAutocompleteStatusProps,
   WorkspaceAutocompleteOptionProps,
   WorkspaceAutocompleteCopyProps,
   WorkspaceAutocompletePosterProps,
   WorkspaceAutocompleteGroupProps,
-  WorkspaceAutocompleteNoMatchPanelProps,
-  WorkspaceComboboxConfig,
 } from "./WorkspaceSearch";

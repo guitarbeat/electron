@@ -1,4 +1,5 @@
 /* Consolidated Component Styles Index (order-preserving) */
 @import "./styles/base-components.css";
 @import "./styles/chrome-and-notches.css";
+@import "./styles/dynamic-notches.css";
 @import "./styles/tv-navigation.css";

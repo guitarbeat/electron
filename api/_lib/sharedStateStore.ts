@@ -1,5 +1,9 @@
 import type pg from "pg";
-import { createPostgresPool, getDatabaseUrl } from "./dbCommon.js";
+import {
+  createPostgresPool,
+  executePostgresQuery,
+  getDatabaseUrl,
+} from "./dbCommon.js";
 
 const CACHE_TTL_MS = 30000;
 
@@ -40,15 +44,7 @@ const getPool = (): pg.Pool => {
 const query = async <T extends object>(
   sql: string,
   params: unknown[] = [],
-): Promise<T[]> => {
-  const client = await getPool().connect();
-  try {
-    const result = await client.query(sql, params);
-    return (result.rows ?? []) as T[];
-  } finally {
-    client.release();
-  }
-};
+): Promise<T[]> => executePostgresQuery<T>(getPool(), sql, params);
 
 const ensureSchema = async (): Promise<void> => {
   schemaReady ??= query(`
@@ -57,7 +53,12 @@ const ensureSchema = async (): Promise<void> => {
       content text NOT NULL,
       updated_at timestamptz NOT NULL DEFAULT now()
     )
-  `).then(() => undefined);
+  `)
+    .then(() => undefined)
+    .catch((error) => {
+      schemaReady = null;
+      throw error;
+    });
   await schemaReady;
 };
 

@@ -1,10 +1,16 @@
 /* eslint-disable react-refresh/only-export-components */
-import React, { useCallback, useRef } from "react";
+import React, { useCallback, useMemo, useRef } from "react";
 import type { FC, ReactNode, CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Button } from "./Primitives";
 import { getModalOverlayStyle, trapFocusOnTab } from "./uiUtils";
+import {
+  createMinigameBackdropVariants,
+  createMinigameModalVariants,
+  crtScanlineSweepVariants,
+} from "./minigameModalMotion";
 import { useAudio } from "@/hooks/ui/useAudio";
 import { mediaBreakpoints, useMediaQuery } from "@/hooks/ui/useMediaQuery";
 import { useModalBehavior } from "@/hooks/ui/useModalBehavior";
@@ -131,7 +137,13 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
   closeDisabledLabel = "Please wait for the current action to finish.",
   isUnstyled = false,
 }) => {
-  const isMobileShell = useMediaQuery(mediaBreakpoints.sm);
+  const isMobileShell = useMediaQuery(mediaBreakpoints.mobile);
+  const isPhoneLandscape = useMediaQuery(mediaBreakpoints.phoneLandscape);
+  const prefersReducedMotion = useMediaQuery(
+    "(prefers-reduced-motion: reduce)",
+  );
+  const motionReduced = useReducedMotion();
+  const shouldReduceMotion = Boolean(prefersReducedMotion || motionReduced);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -143,7 +155,20 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
     initialFocusRef: closeButtonRef,
   });
 
-  if (!isOpen) return null;
+  const backdropVariants = useMemo(
+    () => createMinigameBackdropVariants(shouldReduceMotion),
+    [shouldReduceMotion],
+  );
+  const modalVariants = useMemo(
+    () =>
+      createMinigameModalVariants({
+        reducedMotion: shouldReduceMotion,
+        isMobile: isMobileShell,
+      }),
+    [isMobileShell, shouldReduceMotion],
+  );
+
+  if (typeof document === "undefined") return null;
 
   const overlayAlign = isMobileShell
     ? ("flex-end" as const)
@@ -153,9 +178,9 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
     ? {
         position: "relative",
         width: "100%",
-        maxWidth: "560px",
+        maxWidth: isPhoneLandscape ? "min(560px, 100%)" : "560px",
         height: "auto",
-        maxHeight: `min(${maxHeight}px, calc(92dvh - env(safe-area-inset-bottom, 0px)))`,
+        maxHeight: `min(${maxHeight}px, calc(${isPhoneLandscape ? "95dvh" : "92dvh"} - env(safe-area-inset-bottom, 0px)))`,
         margin: "0 auto",
         display: "flex",
         flexDirection: "column",
@@ -169,7 +194,6 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
         backdropFilter: "blur(20px)",
         WebkitBackdropFilter: "blur(20px)",
         paddingBottom: "env(safe-area-inset-bottom, 0px)",
-        animation: `ui-pop ${motionToken.duration.fast} ${motionToken.easing.spring} both`,
       }
     : {
         position: "relative",
@@ -187,7 +211,6 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
         boxShadow: `${shadows.floating}, 0 0 0 1px rgba(255,255,255,0.06) inset, 0 0 36px rgba(255,127,198,0.16)`,
         backdropFilter: "blur(20px)",
         WebkitBackdropFilter: "blur(20px)",
-        animation: `ui-pop ${motionToken.duration.fast} ${motionToken.easing.spring} both`,
       };
 
   const closeButtonStyle: CSSProperties = {
@@ -264,144 +287,188 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
   );
 
   return createPortal(
-    <div
-      style={{
-        ...getModalOverlayStyle("rgba(10, 6, 14, 0.64)", overlayAlign, 0),
-        zIndex: zIndex.modal + 100,
-        width: "100%",
-        minWidth: "100%",
-        maxWidth: "100%",
-        minHeight: "100dvh",
-        paddingLeft: "env(safe-area-inset-left, 0px)",
-        paddingRight: "env(safe-area-inset-right, 0px)",
-        paddingBottom: "env(safe-area-inset-bottom, 0px)",
-        boxSizing: "border-box",
-        backgroundImage:
-          "radial-gradient(circle at top, rgba(255, 150, 197, 0.14), transparent 30%), radial-gradient(circle at bottom, rgba(149, 220, 255, 0.1), transparent 28%)",
-        WebkitBackdropFilter: "blur(10px)",
-        backdropFilter: "blur(10px)",
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-label={ariaLabel}
-    >
-      <button
-        type="button"
-        onClick={closeDisabled ? undefined : handleClose}
-        aria-label={closeDisabled ? closeDisabledLabel : "Close dialog"}
-        disabled={closeDisabled}
-        tabIndex={-1}
-        style={{
-          position: "absolute",
-          inset: 0,
-          border: "none",
-          padding: 0,
-          margin: 0,
-          background: "transparent",
-          cursor: closeDisabled ? "default" : "pointer",
-        }}
-      />
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="minigame-modal-surface"
-        style={
-          isUnstyled
-            ? {
-                ...surfaceStyles,
-                background: "transparent",
-                border: "none",
-                boxShadow: "none",
-                backdropFilter: "none",
-                WebkitBackdropFilter: "none",
-                overflow: "visible",
-                scrollbarWidth: "none",
-              }
-            : surfaceStyles
-        }
-      >
-        {title ? (
-          <div
-            style={{
-              flex: "0 0 auto",
-              display: "flex",
-              gap: spacing.md,
-              alignItems: "center",
-              justifyContent: "space-between",
-              padding: `${spacing.md} ${spacing.lg}`,
-              borderBottom: `1px solid ${colors.borderSecondary}30`,
-              minHeight: 48,
-              background:
-                "linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.02) 100%)",
-            }}
-          >
-            <div
-              style={{
-                minWidth: 0,
-                display: "flex",
-                flexDirection: "column",
-                gap: "0.15rem",
-              }}
-            >
-              <span
-                style={{
-                  fontFamily: typography.fontFamilyValue.body,
-                  fontSize: typography.fontSize.xs,
-                  letterSpacing: "0.14em",
-                  textTransform: "uppercase",
-                  color: "rgba(255, 220, 235, 0.68)",
-                }}
-              >
-                {dialogEyebrow}
-              </span>
-              <h2
-                style={{
-                  margin: 0,
-                  fontFamily: typography.fontFamilyValue.heading,
-                  fontSize: typography.fontSize.lg,
-                  color: "rgba(255, 245, 249, 0.95)",
-                  letterSpacing: typography.letterSpacing.eyebrow,
-                  textShadow: shadows.textGlow,
-                }}
-              >
-                {title}
-              </h2>
-            </div>
-            {closeButton(false)}
-          </div>
-        ) : (
-          closeButton(true)
-        )}
-
-        <div
-          className="minigame-modal-content"
-          style={
-            isUnstyled
-              ? {
-                  position: "relative",
-                  flex: 1,
-                  minHeight: 0,
-                  display: "flex",
-                  flexDirection: "column",
-                  overflow: "visible",
-                }
-              : {
-                  position: "relative",
-                  flex: 1,
-                  minHeight: 0,
-                  display: "flex",
-                  flexDirection: "column",
-                  overflowY: "auto",
-                  overscrollBehavior: "contain",
-                  WebkitOverflowScrolling: "touch",
-                  scrollbarGutter: "stable both-edges",
-                }
-          }
+    <AnimatePresence>
+      {isOpen ? (
+        <motion.div
+          key="minigame-modal-overlay"
+          variants={backdropVariants}
+          initial="hidden"
+          animate="visible"
+          exit="exit"
+          style={{
+            ...getModalOverlayStyle("rgba(10, 6, 14, 0.64)", overlayAlign, 0),
+            zIndex: zIndex.modal + 100,
+            width: "100%",
+            minWidth: "100%",
+            maxWidth: "100%",
+            minHeight: "100dvh",
+            paddingLeft: "env(safe-area-inset-left, 0px)",
+            paddingRight: "env(safe-area-inset-right, 0px)",
+            paddingBottom: "env(safe-area-inset-bottom, 0px)",
+            boxSizing: "border-box",
+            pointerEvents: isOpen ? "auto" : "none",
+            backgroundImage:
+              "radial-gradient(circle at top, rgba(255, 150, 197, 0.14), transparent 30%), radial-gradient(circle at bottom, rgba(149, 220, 255, 0.1), transparent 28%)",
+            WebkitBackdropFilter: "blur(10px)",
+            backdropFilter: "blur(10px)",
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={ariaLabel}
         >
-          {children}
-        </div>
-      </div>
-    </div>,
+          <button
+            type="button"
+            onClick={closeDisabled ? undefined : handleClose}
+            aria-label={closeDisabled ? closeDisabledLabel : "Close dialog"}
+            disabled={closeDisabled}
+            tabIndex={-1}
+            style={{
+              position: "absolute",
+              inset: 0,
+              border: "none",
+              padding: 0,
+              margin: 0,
+              background: "transparent",
+              cursor: closeDisabled ? "default" : "pointer",
+            }}
+          />
+          <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
+            variants={modalVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            data-motion-effect={
+              shouldReduceMotion ? "reduced" : "crt-flicker scale-pop"
+            }
+            className="minigame-modal-surface"
+            style={
+              isUnstyled
+                ? {
+                    ...surfaceStyles,
+                    background: "transparent",
+                    border: "none",
+                    boxShadow: "none",
+                    backdropFilter: "none",
+                    WebkitBackdropFilter: "none",
+                    overflow: "visible",
+                    scrollbarWidth: "none",
+                    transformOrigin: "center center",
+                  }
+                : {
+                    ...surfaceStyles,
+                    transformOrigin: isMobileShell
+                      ? "center bottom"
+                      : "center center",
+                  }
+            }
+          >
+            {!shouldReduceMotion && !isUnstyled ? (
+              <motion.div
+                aria-hidden="true"
+                variants={crtScanlineSweepVariants}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  pointerEvents: "none",
+                  zIndex: 20,
+                  background:
+                    "linear-gradient(180deg, transparent 0%, rgba(255, 190, 232, 0.14) 38%, rgba(155, 228, 255, 0.24) 50%, rgba(255, 190, 232, 0.12) 62%, transparent 100%)",
+                  mixBlendMode: "screen",
+                }}
+              />
+            ) : null}
+
+            {title ? (
+              <div
+                style={{
+                  flex: "0 0 auto",
+                  display: "flex",
+                  gap: spacing.md,
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  padding: isPhoneLandscape
+                    ? `${spacing.sm} ${spacing.md}`
+                    : `${spacing.md} ${spacing.lg}`,
+                  borderBottom: `1px solid ${colors.borderSecondary}30`,
+                  minHeight: isPhoneLandscape ? 44 : 48,
+                  background:
+                    "linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.02) 100%)",
+                }}
+              >
+                <div
+                  style={{
+                    minWidth: 0,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "0.15rem",
+                  }}
+                >
+                  <span
+                    style={{
+                      fontFamily: typography.fontFamilyValue.body,
+                      fontSize: typography.fontSize.xs,
+                      letterSpacing: "0.14em",
+                      textTransform: "uppercase",
+                      color: "rgba(255, 220, 235, 0.68)",
+                    }}
+                  >
+                    {dialogEyebrow}
+                  </span>
+                  <h2
+                    style={{
+                      margin: 0,
+                      fontFamily: typography.fontFamilyValue.heading,
+                      fontSize: typography.fontSize.lg,
+                      color: "rgba(255, 245, 249, 0.95)",
+                      letterSpacing: typography.letterSpacing.eyebrow,
+                      textShadow: shadows.textGlow,
+                    }}
+                  >
+                    {title}
+                  </h2>
+                </div>
+                {closeButton(false)}
+              </div>
+            ) : (
+              closeButton(true)
+            )}
+
+            <div
+              className="minigame-modal-content"
+              style={
+                isUnstyled
+                  ? {
+                      position: "relative",
+                      flex: 1,
+                      minHeight: 0,
+                      display: "flex",
+                      flexDirection: "column",
+                      overflow: "visible",
+                    }
+                  : {
+                      position: "relative",
+                      flex: 1,
+                      minHeight: 0,
+                      display: "flex",
+                      flexDirection: "column",
+                      overflowY: "auto",
+                      overscrollBehavior: "contain",
+                      WebkitOverflowScrolling: "touch",
+                      scrollbarGutter: "stable both-edges",
+                    }
+              }
+            >
+              {children}
+            </div>
+          </motion.div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>,
     document.body,
   );
 };

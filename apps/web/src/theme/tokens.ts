@@ -319,21 +319,9 @@ export const applyTheme = (themeName: ThemeName): void => {
   themeMeta?.setAttribute("content", theme.semantic.background);
 };
 
-/** Clears theme attribute overrides (used in tests). */
-export const clearAppliedTheme = (): void => {
-  if (typeof document === "undefined") {
-    return;
-  }
-
-  document.documentElement.removeAttribute("data-theme");
-  document.body.removeAttribute("data-theme");
-};
-
 // ============================================================================
 // Design Tokens (originally from tokens.ts)
 // ============================================================================
-
-export const shellTokens = moviesThemeDefinition.shell;
 
 export const spacing = {
   xs: "0.25rem", // 4px

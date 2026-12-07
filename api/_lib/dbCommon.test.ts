@@ -6,6 +6,8 @@ import {
   needsSsl,
   createPostgresPool,
   cleanDatabaseUrl,
+  isTransientPostgresError,
+  executePostgresQuery,
 } from "./dbCommon.js";
 
 describe("getDatabaseUrl", () => {
@@ -130,6 +132,61 @@ describe("createPostgresPool", () => {
     const connectionString = String((pool.options as { connectionString?: string }).connectionString);
     const sslmode = new URL(connectionString).searchParams.get("sslmode");
     assert.strictEqual(sslmode, "verify-full");
+  });
+
+  it("should attach an error listener so idle disconnects do not throw unhandled error events", () => {
+    const pool = createPostgresPool("postgres://user:pass@localhost:5432/db");
+    assert.ok(pool.listenerCount("error") >= 1);
+    assert.doesNotThrow(() => {
+      pool.emit("error", new Error("Connection terminated unexpectedly"));
+    });
+  });
+});
+
+describe("executePostgresQuery", () => {
+  it("detects transient connection termination errors", () => {
+    assert.strictEqual(
+      isTransientPostgresError(new Error("Connection terminated unexpectedly")),
+      true,
+    );
+    assert.strictEqual(
+      isTransientPostgresError(Object.assign(new Error("reset"), { code: "57P01" })),
+      true,
+    );
+    assert.strictEqual(
+      isTransientPostgresError(new Error("syntax error at or near SELECT")),
+      false,
+    );
+  });
+
+  it("retries once on transient connection termination and discards the broken client", async () => {
+    let attempts = 0;
+    const releaseArgs: unknown[] = [];
+    const fakePool = {
+      connect: async () => {
+        attempts += 1;
+        const currentAttempt = attempts;
+        return {
+          on: () => undefined,
+          off: () => undefined,
+          query: async () => {
+            if (currentAttempt === 1) {
+              throw new Error("Connection terminated unexpectedly");
+            }
+            return { rows: [{ ok: true }] };
+          },
+          release: (err?: unknown) => {
+            releaseArgs.push(err);
+          },
+        };
+      },
+    } as unknown as import("pg").Pool;
+
+    const rows = await executePostgresQuery<{ ok: boolean }>(fakePool, "SELECT 1");
+    assert.deepStrictEqual(rows, [{ ok: true }]);
+    assert.strictEqual(attempts, 2);
+    assert.ok(releaseArgs[0] instanceof Error);
+    assert.strictEqual(releaseArgs[1], undefined);
   });
 });
 

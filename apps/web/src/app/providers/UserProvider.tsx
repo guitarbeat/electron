@@ -70,6 +70,90 @@ export const useAppSession = (): Pick<
   );
 };
 
+const SESSION_REQUEST_TIMEOUT_MS = 10_000;
+
+const VALID_USERS: readonly User[] = ["Aaron", "Electra"];
+const isUser = (value: unknown): value is User =>
+  typeof value === "string" && (VALID_USERS as readonly string[]).includes(value);
+
+const normalizeSessionState = (raw: unknown): SessionState | null => {
+  if (!raw || typeof raw !== "object") return null;
+  const record = raw as Record<string, unknown>;
+  const currentUser = isUser(record.currentUser) ? record.currentUser : null;
+  const activeUsers = Array.isArray(record.activeUsers)
+    ? record.activeUsers.filter(isUser)
+    : undefined;
+  const pinProtectedUsers = Array.isArray(record.pinProtectedUsers)
+    ? record.pinProtectedUsers.filter(isUser)
+    : [];
+  const usersMissingPins = Array.isArray(record.usersMissingPins)
+    ? record.usersMissingPins.filter(isUser)
+    : [];
+  const token =
+    typeof record.token === "string" || record.token === null
+      ? record.token
+      : undefined;
+
+  return {
+    hasAccess: Boolean(record.hasAccess),
+    currentUser,
+    activeUsers,
+    pinProtectedUsers,
+    usersMissingPins,
+    token,
+  };
+};
+
+const fetchSessionWithTimeout = async (
+  input: string,
+  init: RequestInit,
+): Promise<Response> => {
+  if (typeof AbortController === "undefined") {
+    return fetch(input, init);
+  }
+  const controller = new AbortController();
+  const timeoutId = setTimeout(
+    () => controller.abort(),
+    SESSION_REQUEST_TIMEOUT_MS,
+  );
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+};
+
+const isJsonResponse = (response: Response): boolean => {
+  const contentType = response.headers?.get?.("content-type") ?? "";
+  return !contentType || contentType.toLowerCase().includes("json");
+};
+
+const SESSION_RETRY_DELAY_MS = 400;
+
+const waitMs = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
+
+const readSessionPayload = async (response: Response): Promise<SessionState> => {
+  if (!isJsonResponse(response)) {
+    throw new Error("Received a non-JSON session response from the server.");
+  }
+
+  let raw: unknown;
+  try {
+    raw = await response.json();
+  } catch (error) {
+    throw new Error("Received an invalid session response from the server.", {
+      cause: error,
+    });
+  }
+
+  const normalized = normalizeSessionState(raw);
+  if (!normalized) {
+    throw new Error("Received a malformed session payload from the server.");
+  }
+  return normalized;
+};
+
 export const UserProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
@@ -81,6 +165,14 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({
   const [isSessionLoading, setIsSessionLoading] = useState(true);
   const hasHydratedSessionRef = useRef(false);
   const sessionRefreshRef = useRef<Promise<void> | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const applySessionState = useCallback((nextState: SessionState) => {
     if (typeof nextState.token === "string" && nextState.token.trim()) {
@@ -88,6 +180,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({
     } else if (nextState.token === null || !nextState.hasAccess) {
       setStoredSessionToken(null);
     }
+    if (!isMountedRef.current) return;
     setHasAccess(nextState.hasAccess);
     setCurrentUserState(nextState.currentUser);
     setActiveUsersState(
@@ -104,6 +197,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({
   const clearSessionState = useCallback(() => {
     setStoredSessionToken(null);
     clearInMemoryState();
+    if (!isMountedRef.current) return;
     setHasAccess(false);
     setCurrentUserState(null);
     setActiveUsersState([]);
@@ -116,18 +210,45 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({
 
     const refresh = (async () => {
       const isInitialLoad = !hasHydratedSessionRef.current;
-      if (isInitialLoad) setIsSessionLoading(true);
+      if (isInitialLoad && isMountedRef.current) setIsSessionLoading(true);
+      const requestSession = () => {
+        const token = getStoredSessionToken();
+        return fetchSessionWithTimeout("/api/session", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+        });
+      };
+
       try {
-        let response: Response;
-        try {
-          const token = getStoredSessionToken();
-          response = await fetch("/api/session", {
-            method: "GET",
-            credentials: "include",
-            cache: "no-store",
-            ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
-          });
-        } catch {
+        let response: Response | null = null;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          try {
+            response = await requestSession();
+          } catch {
+            if (attempt === 0) {
+              await waitMs(SESSION_RETRY_DELAY_MS);
+              continue;
+            }
+            if (isInitialLoad) clearSessionState();
+            return;
+          }
+
+          const shouldRetry =
+            attempt === 0 &&
+            (response.status === 502 ||
+              response.status === 503 ||
+              response.status === 504 ||
+              (response.ok && !isJsonResponse(response)));
+          if (shouldRetry) {
+            await waitMs(SESSION_RETRY_DELAY_MS);
+            continue;
+          }
+          break;
+        }
+
+        if (!response) {
           if (isInitialLoad) clearSessionState();
           return;
         }
@@ -149,12 +270,21 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({
           return;
         }
 
-        const session = (await response.json()) as SessionState;
-        applySessionState(session);
+        try {
+          const session = await readSessionPayload(response);
+          applySessionState(session);
+        } catch (error) {
+          consoleError("Session response could not be parsed:", error, {
+            module: "UserProvider",
+          });
+          if (isInitialLoad) clearSessionState();
+        }
       } finally {
         if (isInitialLoad) {
           hasHydratedSessionRef.current = true;
-          setIsSessionLoading(false);
+          if (isMountedRef.current) {
+            setIsSessionLoading(false);
+          }
         }
         sessionRefreshRef.current = null;
       }
@@ -171,7 +301,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({
           ? `/api/session/profile?user=${encodeURIComponent(user)}`
           : "/api/session/profile";
         const token = getStoredSessionToken();
-        const response = await fetch(url, {
+        const response = await fetchSessionWithTimeout(url, {
           method: "DELETE",
           credentials: "include",
           cache: "no-store",
@@ -185,7 +315,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({
           });
         }
 
-        const session = (await response.json()) as SessionState;
+        const session = await readSessionPayload(response);
         clearInMemoryState();
         applySessionState(session);
         return true;
@@ -235,7 +365,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({
         }
         try {
           const token = getStoredSessionToken();
-          const response = await fetch("/api/session/profile", {
+          const response = await fetchSessionWithTimeout("/api/session/profile", {
             method: "POST",
             credentials: "include",
             cache: "no-store",
@@ -263,7 +393,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({
             );
           }
 
-          const session = (await response.json()) as SessionState;
+          const session = await readSessionPayload(response);
           applySessionState(session);
           return true;
         } catch (error) {

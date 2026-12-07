@@ -2,53 +2,187 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
 import { playXmbCue, playXmbOpen, playXmbSelect } from "@/services/xmbAudio";
+import { prefersReducedMotion } from "@/utils/browser";
+
+/* ==========================================================================
+   Notch Registry & Metadata
+   ========================================================================== */
 
 /**
- * The five interactive frame corner notches in the Y2K viewport border.
- * Only one notch may be in an expanded state at a given time.
+ * The five interactive frame notches anchored along the viewport border.
+ * Only one notch may be expanded at a time.
  */
-export type NotchName = "search" | "add" | "settings" | "profiles" | "activities";
+export const DYNAMIC_NOTCH_NAMES = [
+  "search",
+  "activities",
+  "add",
+  "settings",
+  "profiles",
+] as const;
 
-const EXPAND_EVENT = "dynamic-notch:expand";
-const COLLAPSE_ALL_EVENT = "dynamic-notch:collapse-all";
+export type NotchName = (typeof DYNAMIC_NOTCH_NAMES)[number];
+export type NotchEdge = "top" | "bottom";
 
-/**
- * Broadcasts an event notifying other notches that `name` is expanding,
- * causing any currently expanded notch to automatically collapse.
- *
- * @param name The NotchName currently expanding
- */
-export function announceNotchExpand(name: NotchName) {
-  if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent<NotchName>(EXPAND_EVENT, { detail: name }));
+export interface NotchMetadata {
+  readonly edge: NotchEdge;
+  readonly staggerIndex: number;
+  readonly pulseOnMovieSelect: boolean;
 }
 
-/**
- * Global trigger to collapse whichever notch is currently expanded
- * (for example, when clicking the background scrim or pressing Escape).
- */
-export function collapseAllNotches() {
+export const NOTCH_CONFIG: Readonly<Record<NotchName, NotchMetadata>> = {
+  search: { edge: "top", staggerIndex: 0, pulseOnMovieSelect: true },
+  activities: { edge: "top", staggerIndex: 1, pulseOnMovieSelect: true },
+  add: { edge: "top", staggerIndex: 2, pulseOnMovieSelect: true },
+  settings: { edge: "bottom", staggerIndex: 3, pulseOnMovieSelect: true },
+  profiles: { edge: "bottom", staggerIndex: 4, pulseOnMovieSelect: false },
+};
+
+/* ==========================================================================
+   Typed Notch Event Bus
+   ========================================================================== */
+
+export const NOTCH_EVENTS = {
+  expand: "dynamic-notch:expand",
+  collapseAll: "dynamic-notch:collapse-all",
+  tabChange: "dynamic-notch:tab-change",
+  openSettings: "dynamic-notch:open-settings",
+  toggleSettings: "dynamic-notch:toggle-settings",
+  movieSelected: "workspace:movie-selected",
+} as const;
+
+export interface NotchTabChangeDetail {
+  notch: NotchName;
+  tab?: string;
+  direction?: 1 | -1;
+}
+
+function dispatchNotchEvent<T>(type: string, detail?: T): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    detail === undefined ? new CustomEvent(type) : new CustomEvent<T>(type, { detail }),
+  );
+}
+
+/** Broadcasts that `name` is expanding so every other expanded notch collapses. */
+export function announceNotchExpand(name: NotchName): void {
+  dispatchNotchEvent<NotchName>(NOTCH_EVENTS.expand, name);
+}
+
+/** Collapses whichever notch is currently expanded (e.g. scrim click or Escape). */
+export function collapseAllNotches(): void {
   if (typeof window === "undefined") return;
   playXmbCue("cancel");
-  window.dispatchEvent(new CustomEvent(COLLAPSE_ALL_EVENT));
+  dispatchNotchEvent(NOTCH_EVENTS.collapseAll);
+}
+
+/** Notifies listeners that an inner notch tab changed (e.g. Settings or Activities). */
+export function announceNotchTabChange(detail: NotchTabChangeDetail): void {
+  dispatchNotchEvent<NotchTabChangeDetail>(NOTCH_EVENTS.tabChange, detail);
+}
+
+/** Opens the bottom-left Settings & Filters notch programmatically. */
+export function openSettingsNotch(): void {
+  dispatchNotchEvent(NOTCH_EVENTS.openSettings);
+}
+
+/** Toggles the bottom-left Settings & Filters notch programmatically. */
+export function toggleSettingsNotch(): void {
+  dispatchNotchEvent(NOTCH_EVENTS.toggleSettings);
+}
+
+/* ==========================================================================
+   Frame Notch Synchronization Helpers
+   ========================================================================== */
+
+function resolveFrameNotch(host: HTMLElement | null): HTMLElement | null {
+  if (!host || typeof document === "undefined") return null;
+  const notchName =
+    host.dataset.notch ?? host.querySelector<HTMLElement>("[data-notch]")?.dataset.notch;
+  if (!notchName) return null;
+  return document.querySelector<HTMLElement>(
+    `.viewport-frame .dyn-notch[data-notch="${notchName}"]`,
+  );
+}
+
+function withNotchTargets(
+  host: HTMLElement | null,
+  apply: (target: HTMLElement) => void,
+): void {
+  if (!host) return;
+  apply(host);
+  const frameNotch = resolveFrameNotch(host);
+  if (frameNotch) apply(frameNotch);
+}
+
+/* ==========================================================================
+   Element Height Observation Utility
+   ========================================================================== */
+
+export interface ObserveHeightOptions {
+  /** Also watch child DOM mutations (useful for portal targets). */
+  observeMutations?: boolean;
+  /** Custom measurement function; defaults to `Math.ceil(el.getBoundingClientRect().height)`. */
+  measure?: (element: HTMLElement) => number;
 }
 
 /**
- * React hook that enforces exclusive notch expansion. While `open` is true,
- * it broadcasts this notch as active and registers listeners to collapse it
- * when another notch expands or a global collapse is requested.
- *
- * @param name The notch identifier
- * @param open Whether this notch is currently expanded
- * @param collapse Callback function to collapse this notch
+ * Observes rendered height changes of an element and reports updates via `onHeight`.
+ * Returns a cleanup function that disconnects all observers.
  */
-export function useExclusiveNotch(name: NotchName, open: boolean, collapse: () => void) {
+export function observeElementHeight(
+  element: HTMLElement,
+  onHeight: (heightPx: number) => void,
+  options: ObserveHeightOptions = {},
+): () => void {
+  const measureHeight =
+    options.measure ?? ((el: HTMLElement) => Math.ceil(el.getBoundingClientRect().height));
+
+  const publish = () => {
+    onHeight(measureHeight(element));
+  };
+
+  publish();
+
+  const resizeObserver =
+    typeof ResizeObserver !== "undefined" ? new ResizeObserver(publish) : null;
+  resizeObserver?.observe(element);
+
+  let mutationObserver: MutationObserver | null = null;
+  if (options.observeMutations && typeof MutationObserver !== "undefined") {
+    mutationObserver = new MutationObserver(() => {
+      publish();
+      const child = element.firstElementChild;
+      if (child && resizeObserver) resizeObserver.observe(child);
+    });
+    mutationObserver.observe(element, { childList: true, subtree: true });
+  }
+
+  return () => {
+    resizeObserver?.disconnect();
+    mutationObserver?.disconnect();
+  };
+}
+
+/* ==========================================================================
+   Core Notch Interaction Hooks
+   ========================================================================== */
+
+/**
+ * Enforces exclusive notch expansion. While `open` is true, announces this notch as
+ * active and collapses it whenever another notch expands or `collapseAllNotches()` fires.
+ */
+export function useExclusiveNotch(
+  name: NotchName,
+  open: boolean,
+  collapse: () => void,
+): void {
   const collapseRef = useRef(collapse);
   collapseRef.current = collapse;
 
@@ -58,32 +192,133 @@ export function useExclusiveNotch(name: NotchName, open: boolean, collapse: () =
     announceNotchExpand(name);
 
     const onExpand = (event: Event) => {
-      if ((event as CustomEvent<NotchName>).detail !== name) collapseRef.current();
+      if ((event as CustomEvent<NotchName>).detail !== name) {
+        collapseRef.current();
+      }
     };
 
     const onCollapseAll = () => {
       collapseRef.current();
     };
 
-    window.addEventListener(EXPAND_EVENT, onExpand);
-    window.addEventListener(COLLAPSE_ALL_EVENT, onCollapseAll);
+    window.addEventListener(NOTCH_EVENTS.expand, onExpand);
+    window.addEventListener(NOTCH_EVENTS.collapseAll, onCollapseAll);
 
     return () => {
-      window.removeEventListener(EXPAND_EVENT, onExpand);
-      window.removeEventListener(COLLAPSE_ALL_EVENT, onCollapseAll);
+      window.removeEventListener(NOTCH_EVENTS.expand, onExpand);
+      window.removeEventListener(NOTCH_EVENTS.collapseAll, onCollapseAll);
     };
   }, [name, open]);
 }
 
 /**
- * Measures the rendered height of a panel element and publishes it as a CSS
- * custom property on document element so notch bodies can dynamically size around content.
- *
- * @param ref Ref to the panel HTML element
- * @param variable The CSS variable name to update (e.g. "--dyn-panel-h")
- * @param active Whether measurement is currently active
+ * Subscribes to Settings notch open/toggle commands.
  */
-export function useNotchContentHeight(ref: RefObject<HTMLElement | null>, variable: string, active: boolean) {
+export function useSettingsNotchCommands(
+  onOpen: () => void,
+  onToggle: () => void,
+): void {
+  const openRef = useRef(onOpen);
+  const toggleRef = useRef(onToggle);
+  openRef.current = onOpen;
+  toggleRef.current = onToggle;
+
+  useEffect(() => {
+    const handleOpen = () => openRef.current();
+    const handleToggle = () => toggleRef.current();
+    window.addEventListener(NOTCH_EVENTS.openSettings, handleOpen);
+    window.addEventListener(NOTCH_EVENTS.toggleSettings, handleToggle);
+    return () => {
+      window.removeEventListener(NOTCH_EVENTS.openSettings, handleOpen);
+      window.removeEventListener(NOTCH_EVENTS.toggleSettings, handleToggle);
+    };
+  }, []);
+}
+
+export interface NotchDismissOptions {
+  /** Whether dismissal listeners are active. */
+  isOpen: boolean;
+  /** Callback executed on outside click or Escape key. */
+  onDismiss: () => void;
+  /** Container refs whose descendants should NOT trigger outside dismissal. */
+  insideRefs?: ReadonlyArray<RefObject<HTMLElement | null>>;
+  /** Pause dismissal while a higher-priority modal is open. */
+  disabled?: boolean;
+  /** Whether clicking outside `insideRefs` dismisses (default: true). */
+  dismissOnOutsidePointer?: boolean;
+  /** Whether pressing Escape dismisses (default: true). */
+  dismissOnEscape?: boolean;
+  /** Call `event.preventDefault()` on Escape (default: false). */
+  preventEscapeDefault?: boolean;
+}
+
+/**
+ * Unified outside-pointerdown and Escape dismissal hook for expanded notch panels.
+ */
+export function useNotchDismiss({
+  isOpen,
+  onDismiss,
+  insideRefs,
+  disabled = false,
+  dismissOnOutsidePointer = true,
+  dismissOnEscape = true,
+  preventEscapeDefault = false,
+}: NotchDismissOptions): void {
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
+  const insideRefsRef = useRef(insideRefs);
+  insideRefsRef.current = insideRefs;
+
+  useEffect(() => {
+    if (!isOpen || disabled) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      const refs = insideRefsRef.current ?? [];
+      if (refs.some((ref) => ref.current?.contains(target))) return;
+      onDismissRef.current();
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (preventEscapeDefault) event.preventDefault();
+      onDismissRef.current();
+    };
+
+    if (dismissOnOutsidePointer) {
+      document.addEventListener("pointerdown", handlePointerDown);
+    }
+    if (dismissOnEscape) {
+      document.addEventListener("keydown", handleKeyDown);
+    }
+
+    return () => {
+      if (dismissOnOutsidePointer) {
+        document.removeEventListener("pointerdown", handlePointerDown);
+      }
+      if (dismissOnEscape) {
+        document.removeEventListener("keydown", handleKeyDown);
+      }
+    };
+  }, [
+    disabled,
+    dismissOnEscape,
+    dismissOnOutsidePointer,
+    isOpen,
+    preventEscapeDefault,
+  ]);
+}
+
+/**
+ * Measures the rendered height of a panel element and publishes it as a CSS
+ * custom property on `document.documentElement` so notch bodies size around content.
+ */
+export function useNotchContentHeight(
+  ref: RefObject<HTMLElement | null>,
+  variable: string,
+  active: boolean,
+): void {
   useLayoutEffect(() => {
     const element = ref.current;
     const root = document.documentElement;
@@ -93,46 +328,24 @@ export function useNotchContentHeight(ref: RefObject<HTMLElement | null>, variab
       return;
     }
 
-    const publish = () => {
-      root.style.setProperty(variable, `${Math.ceil(element.getBoundingClientRect().height)}px`);
-    };
-
-    publish();
-
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(publish);
-    observer.observe(element);
-
-    return () => observer.disconnect();
+    return observeElementHeight(element, (height) => {
+      root.style.setProperty(variable, `${height}px`);
+    });
   }, [ref, variable, active]);
-}
-
-/**
- * Helper to locate the corresponding difference-blended SVG frame notch for a host element.
- */
-function resolveFrameNotch(host: HTMLElement | null): HTMLElement | null {
-  if (!host || typeof document === "undefined") return null;
-  const notchName =
-    host.dataset.notch ?? host.querySelector<HTMLElement>("[data-notch]")?.dataset.notch;
-  if (!notchName) return null;
-  return document.querySelector<HTMLElement>(`.viewport-frame .dyn-notch[data-notch="${notchName}"]`);
 }
 
 /**
  * Adds tactile magnetic cursor physics (`--dyn-pull-x`, `--dyn-pull-y`) and press
  * compression (`--dyn-press`) to a notch element and its frame notch counterpart.
- *
- * @param hostRef Ref to the notch container element
  */
-export function useNotchMagneticPhysics(hostRef: RefObject<HTMLElement | null>) {
+export function useNotchMagneticPhysics(hostRef: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const el = hostRef.current;
     if (!el || typeof window === "undefined") return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    if (prefersReducedMotion()) return;
 
     const setVar = (name: string, value: string) => {
-      el.style.setProperty(name, value);
-      resolveFrameNotch(el)?.style.setProperty(name, value);
+      withNotchTargets(el, (target) => target.style.setProperty(name, value));
     };
 
     const handlePointerMove = (event: PointerEvent) => {
@@ -147,14 +360,8 @@ export function useNotchMagneticPhysics(hostRef: RefObject<HTMLElement | null>) 
       setVar("--dyn-pull-y", `${(ny * 4).toFixed(2)}px`);
     };
 
-    const handlePointerDown = () => {
-      setVar("--dyn-press", "1");
-    };
-
-    const resetPress = () => {
-      setVar("--dyn-press", "0");
-    };
-
+    const handlePointerDown = () => setVar("--dyn-press", "1");
+    const resetPress = () => setVar("--dyn-press", "0");
     const handlePointerLeave = () => {
       setVar("--dyn-pull-x", "0px");
       setVar("--dyn-pull-y", "0px");
@@ -177,25 +384,27 @@ export function useNotchMagneticPhysics(hostRef: RefObject<HTMLElement | null>) 
   }, [hostRef]);
 }
 
-/**
- * Options for configuring interactive drag and click handlers on a `.dyn-notch__grip` handle.
- */
 export interface NotchGripOptions {
-  /** Edge orientation of the notch ("top" or "bottom") */
-  edge: "top" | "bottom";
-  /** Current expansion state */
+  /** Edge orientation of the notch ("top" or "bottom"). */
+  edge: NotchEdge;
+  /** Current expansion state. */
   isOpen: boolean;
-  /** Callback fired when drag or click triggers notch expansion */
+  /** Callback fired when drag or click triggers notch expansion. */
   onOpen: () => void;
-  /** Callback fired when drag or click triggers notch collapse */
+  /** Callback fired when drag or click triggers notch collapse. */
   onClose: () => void;
-  /** Ref to the host container element */
+  /** Ref to the host container element. */
   hostRef?: RefObject<HTMLElement | null>;
 }
 
+const DRAG_ACTIVATION_PX = 5;
+const DRAG_COMMIT_PX = 24;
+const DRAG_CLAMP_MIN_PX = -72;
+const DRAG_CLAMP_MAX_PX = 96;
+
 /**
- * Hook providing pointer event handlers (`onClick`, `onPointerDown`, etc.) for notch grip handles
- * to enable both click-to-toggle and live drag-to-expand/collapse gestures.
+ * Provides pointer event handlers for `.dyn-notch__grip` handles, supporting both
+ * click-to-toggle and live drag-to-expand/collapse gestures.
  */
 export function useNotchGripDrag({
   edge,
@@ -212,31 +421,26 @@ export function useNotchGripDrag({
   } | null>(null);
 
   const clearDragStyle = useCallback(() => {
-    const host = hostRef?.current ?? null;
-    host?.style.removeProperty("--dyn-drag-h");
-    host?.removeAttribute("data-dragging");
-    const frameNotch = resolveFrameNotch(host);
-    frameNotch?.style.removeProperty("--dyn-drag-h");
-    frameNotch?.removeAttribute("data-dragging");
+    withNotchTargets(hostRef?.current ?? null, (target) => {
+      target.style.removeProperty("--dyn-drag-h");
+      target.removeAttribute("data-dragging");
+    });
   }, [hostRef]);
 
-  const onPointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLElement>) => {
-      event.stopPropagation();
-      dragStateRef.current = {
-        pointerId: event.pointerId,
-        startY: event.clientY,
-        moved: false,
-        delta: 0,
-      };
-      try {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      } catch {
-        // Synthetic pointer events in tests may not implement setPointerCapture
-      }
-    },
-    [],
-  );
+  const onPointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    event.stopPropagation();
+    dragStateRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      moved: false,
+      delta: 0,
+    };
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic pointer events in tests may not implement setPointerCapture
+    }
+  }, []);
 
   const onPointerMove = useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {
@@ -245,20 +449,21 @@ export function useNotchGripDrag({
       const rawDy = event.clientY - state.startY;
       const directionalDelta = edge === "top" ? rawDy : -rawDy;
 
-      if (Math.abs(directionalDelta) > 5) {
+      if (Math.abs(directionalDelta) > DRAG_ACTIVATION_PX) {
         state.moved = true;
       }
       state.delta = directionalDelta;
 
       if (hostRef?.current && state.moved) {
-        const clamped = Math.max(-72, Math.min(96, directionalDelta));
+        const clamped = Math.max(
+          DRAG_CLAMP_MIN_PX,
+          Math.min(DRAG_CLAMP_MAX_PX, directionalDelta),
+        );
         const px = `${Math.round(clamped)}px`;
-        hostRef.current.setAttribute("data-dragging", "true");
-        hostRef.current.style.setProperty("--dyn-drag-h", px);
-
-        const frameNotch = resolveFrameNotch(hostRef.current);
-        frameNotch?.setAttribute("data-dragging", "true");
-        frameNotch?.style.setProperty("--dyn-drag-h", px);
+        withNotchTargets(hostRef.current, (target) => {
+          target.setAttribute("data-dragging", "true");
+          target.style.setProperty("--dyn-drag-h", px);
+        });
       }
     },
     [edge, hostRef],
@@ -283,16 +488,21 @@ export function useNotchGripDrag({
       event.preventDefault();
       event.stopPropagation();
 
-      if (!isOpen && state.delta >= 24) {
+      if (!isOpen && state.delta >= DRAG_COMMIT_PX) {
         playXmbSelect();
         onOpen();
-      } else if (isOpen && state.delta <= -24) {
+      } else if (isOpen && state.delta <= -DRAG_COMMIT_PX) {
         playXmbCue("cancel");
         onClose();
       }
     },
     [clearDragStyle, isOpen, onClose, onOpen],
   );
+
+  const onPointerCancel = useCallback(() => {
+    dragStateRef.current = null;
+    clearDragStyle();
+  }, [clearDragStyle]);
 
   const onClick = useCallback(
     (event: ReactMouseEvent<HTMLElement>) => {
@@ -308,17 +518,21 @@ export function useNotchGripDrag({
     [isOpen, onClose, onOpen],
   );
 
-  return {
-    onClick,
-    onPointerDown,
-    onPointerMove,
-    onPointerUp: finishDrag,
-    onPointerCancel: () => {
-      dragStateRef.current = null;
-      clearDragStyle();
-    },
-  };
+  return useMemo(
+    () => ({
+      onClick,
+      onPointerDown,
+      onPointerMove,
+      onPointerUp: finishDrag,
+      onPointerCancel,
+    }),
+    [finishDrag, onClick, onPointerCancel, onPointerDown, onPointerMove],
+  );
 }
+
+/* ==========================================================================
+   Collapse Ghost Transition Helper
+   ========================================================================== */
 
 const GHOST_MS = 220;
 const GHOST_STRIPPED_ATTRIBUTES = [
@@ -330,15 +544,12 @@ const GHOST_STRIPPED_ATTRIBUTES = [
 ] as const;
 
 /**
- * Leaves a temporary inert clone of panel content behind when unmounting, allowing
- * the notch to smoothly fade out its content during shape collapse.
- *
- * @param node The panel element being unmounted
- * @param host The host container element to attach the ghost clone to
+ * Leaves a temporary inert clone of panel content behind when unmounting so the
+ * notch can smoothly fade out its content during shape collapse.
  */
-export function leaveNotchGhost(node: HTMLElement | null, host: HTMLElement | null) {
+export function leaveNotchGhost(node: HTMLElement | null, host: HTMLElement | null): void {
   if (!node || !host?.isConnected || typeof window === "undefined") return;
-  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  if (prefersReducedMotion()) return;
 
   const ghost = node.cloneNode(true) as HTMLElement;
   ghost.removeAttribute("id");
@@ -357,4 +568,20 @@ export function leaveNotchGhost(node: HTMLElement | null, host: HTMLElement | nu
 
   host.appendChild(ghost);
   window.setTimeout(() => ghost.remove(), GHOST_MS);
+}
+
+/**
+ * Automatically leaves a collapse ghost clone when `isOpen` transitions from true to false.
+ */
+export function useNotchGhost(
+  isOpen: boolean,
+  nodeRef: RefObject<HTMLElement | null>,
+  hostRef: RefObject<HTMLElement | null>,
+): void {
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const node = nodeRef.current;
+    const host = hostRef.current;
+    return () => leaveNotchGhost(node, host);
+  }, [hostRef, isOpen, nodeRef]);
 }

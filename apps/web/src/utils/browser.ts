@@ -6,6 +6,8 @@ import {
   compareCreatedAtDesc,
   compareCreatedAtAsc,
   normalizeImdbId,
+  readStoredString,
+  writeStoredBoolean,
 } from "./core.ts";
 
 /**
@@ -66,38 +68,25 @@ export const subscribeMediaQuery = (
   return () => undefined;
 };
 
-export const prefersReducedMotion = (): boolean => {
+export const matchesMediaQuery = (query: string): boolean => {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return false;
   }
   try {
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return window.matchMedia(query).matches;
   } catch {
     return false;
   }
 };
 
-export const hasHoverCapability = (): boolean => {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false;
-  }
-  try {
-    return window.matchMedia("(hover: hover)").matches;
-  } catch {
-    return false;
-  }
-};
+export const prefersReducedMotion = (): boolean =>
+  matchesMediaQuery("(prefers-reduced-motion: reduce)");
 
-export const hasFinePointer = (): boolean => {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false;
-  }
-  try {
-    return window.matchMedia("(pointer: fine)").matches;
-  } catch {
-    return false;
-  }
-};
+export const hasHoverCapability = (): boolean =>
+  matchesMediaQuery("(hover: hover)");
+
+export const hasFinePointer = (): boolean =>
+  matchesMediaQuery("(pointer: fine)");
 
 export const isChromaSpotlightEnabled = (): boolean =>
   !prefersReducedMotion() && hasHoverCapability() && hasFinePointer();
@@ -125,15 +114,10 @@ const SOUND_STORAGE_KEY = "uiSoundsEnabled";
 const soundListeners = new Set<() => void>();
 
 export const getStoredSoundPreference = (): boolean | null => {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(SOUND_STORAGE_KEY);
-    if (raw === "false") return false;
-    if (raw === "true") return true;
-    return null;
-  } catch {
-    return null;
-  }
+  const raw = readStoredString(SOUND_STORAGE_KEY);
+  if (raw === "false") return false;
+  if (raw === "true") return true;
+  return null;
 };
 
 export const isSoundEnabled = (): boolean => {
@@ -144,11 +128,7 @@ export const isSoundEnabled = (): boolean => {
 
 export const setSoundEnabled = (enabled: boolean): void => {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(SOUND_STORAGE_KEY, enabled ? "true" : "false");
-  } catch {
-    // Ignore quota/privacy mode errors
-  }
+  writeStoredBoolean(SOUND_STORAGE_KEY, enabled);
   soundListeners.forEach((listener) => listener());
 };
 
@@ -166,11 +146,8 @@ export function scrollToWorkspaceSection(sectionId: string): boolean {
   const section = document.getElementById(sectionId);
   if (!section) return false;
 
-  const reducedMotion = window.matchMedia(
-    "(prefers-reduced-motion: reduce)",
-  ).matches;
   section.scrollIntoView({
-    behavior: reducedMotion ? "auto" : "smooth",
+    behavior: prefersReducedMotion() ? "auto" : "smooth",
     block: "start",
   });
 
@@ -230,11 +207,8 @@ export function runWithViewTransition(
   }
 
   const doc = document as ViewTransitionDocument;
-  const reducedMotion = window.matchMedia(
-    "(prefers-reduced-motion: reduce)",
-  ).matches;
 
-  if (doc.startViewTransition && !reducedMotion) {
+  if (doc.startViewTransition && !prefersReducedMotion()) {
     doc.startViewTransition(callback);
     return;
   }
@@ -397,147 +371,10 @@ export function buildCollectionSections<T, S>(
 export const isLibraryWorkspaceTab = (tab: MainTab): boolean =>
   tab === "movies" || tab === "places";
 
-export const LIBRARY_TAB: MainTab = "movies";
-export const LIBRARY_PLACES_ANCHOR_ID = "library-places";
-
 export const libraryWorkspaceStackClass = (tab: MainTab): string =>
   isLibraryWorkspaceTab(tab)
     ? "app-workspace-stack--movies"
     : `app-workspace-stack--${tab}`;
-
-export interface WorkspaceMeta {
-  eyebrow: string;
-  title: string;
-  icon: string;
-}
-
-export type WorkspaceSectionKey = "incoming" | "queue" | "completed";
-
-export type WorkspaceSectionAvailability = Partial<
-  Record<WorkspaceSectionKey, boolean>
->;
-
-export type WorkspaceSectionIds = Record<WorkspaceSectionKey, string>;
-
-const INCOMING_LABELS = { desktop: "Incoming", mobile: "New" } as const;
-
-const TAB_SECTION_LABELS = {
-  movies: {
-    queue: { desktop: "Movies", mobile: "All" },
-    completed: { desktop: "Watched", mobile: "Done" },
-  },
-  places: {
-    queue: { desktop: "To Try", mobile: "Try" },
-    completed: { desktop: "Visited", mobile: "Done" },
-  },
-  messages: {
-    queue: { desktop: "Messages", mobile: "All" },
-    completed: { desktop: "Archived", mobile: "Done" },
-  },
-} as const;
-
-export function workspaceSectionLabel(
-  tab: MainTab,
-  section: WorkspaceSectionKey,
-  isMobile: boolean,
-): string {
-  if (section === "incoming") {
-    return isMobile ? INCOMING_LABELS.mobile : INCOMING_LABELS.desktop;
-  }
-
-  const tabLabels = (
-    TAB_SECTION_LABELS as Record<
-      string,
-      (typeof TAB_SECTION_LABELS)[keyof typeof TAB_SECTION_LABELS]
-    >
-  )[tab];
-  if (!tabLabels) return section;
-  const labels = tabLabels[section];
-  return isMobile ? labels.mobile : labels.desktop;
-}
-
-export function workspaceSectionLabels(
-  tab: MainTab,
-  isMobile: boolean,
-): Record<WorkspaceSectionKey, string> {
-  return {
-    incoming: workspaceSectionLabel(tab, "incoming", isMobile),
-    queue: workspaceSectionLabel(tab, "queue", isMobile),
-    completed: workspaceSectionLabel(tab, "completed", isMobile),
-  };
-}
-
-const SECTION_IDS: Record<MainTab, WorkspaceSectionIds> = {
-  movies: {
-    incoming: "movies-section-incoming",
-    queue: "movies-section-queue",
-    completed: "movies-section-watched",
-  },
-  places: {
-    incoming: "places-section-incoming",
-    queue: "places-section-queue",
-    completed: "places-section-visited",
-  },
-  messages: {
-    incoming: "messages-section-incoming",
-    queue: "messages-section-queue",
-    completed: "messages-section-archived",
-  },
-};
-
-export const workspaceSectionIds = (tab: MainTab): WorkspaceSectionIds =>
-  SECTION_IDS[tab];
-
-export const MOVIES_POSTER_GRID_MIN_COL = "clamp(4.25rem, 16vw, 5.5rem)";
-export const MOVIES_POSTER_GRID_GAP = "0.25rem";
-export const PLACES_GRID_MIN_COL = MOVIES_POSTER_GRID_MIN_COL;
-export const PLACES_GRID_CLASS = "workspace-content places-grid";
-
-export interface WorkspaceEmptyCopy {
-  icon: string;
-  title: string;
-  copy: string;
-  actionLabel?: string;
-}
-
-export const WORKSPACE_GLOBAL_EMPTY: Record<MainTab, WorkspaceEmptyCopy> = {
-  movies: {
-    icon: "film",
-    title: "Your movie list is wide open",
-    copy: "No movies lined up yet. Add something you both want to watch and kick off movie night.",
-    actionLabel: "Add a movie",
-  },
-  places: {
-    icon: "map-pin",
-    title: "No places yet",
-    copy: "Add a restaurant, café, park, or anywhere else you'd like to visit together.",
-    actionLabel: "Add a place",
-  },
-  messages: {
-    icon: "message",
-    title: "No messages yet",
-    copy: "Send a message to start the conversation.",
-    actionLabel: "Send a message",
-  },
-};
-
-export const WORKSPACE_SECTION_EMPTY: Record<
-  MainTab,
-  { completed: string; queue: string }
-> = {
-  movies: {
-    completed: "No watched movies yet",
-    queue: "Your movie list is wide open",
-  },
-  places: {
-    completed: "No visited places yet",
-    queue: "Search above to add your first spot",
-  },
-  messages: {
-    completed: "No archived messages",
-    queue: "No messages yet",
-  },
-};
 
 export const WORKSPACE_LOADING_COPY: Record<
   MainTab,
@@ -553,42 +390,6 @@ export const WORKSPACE_TAB_CONTAINER: Record<MainTab, string> = {
   places: "workspace-container places-container",
   messages: "workspace-container messages-container",
 };
-
-const WORKSPACE_META: Record<MainTab, WorkspaceMeta> = {
-  movies: {
-    eyebrow: "Movies",
-    title: "Movies",
-    icon: "film",
-  },
-  places: {
-    eyebrow: "Dates",
-    title: "Date Ideas",
-    icon: "map-pin",
-  },
-  messages: {
-    eyebrow: "Messages",
-    title: "Messages",
-    icon: "message",
-  },
-};
-
-export const getWorkspaceMeta = (tab: MainTab): WorkspaceMeta =>
-  WORKSPACE_META[tab];
-
-export const WORKSPACE_SKELETON_KEYS = {
-  movies: {
-    mobile: ["m1", "m2", "m3", "m4"],
-    desktop: ["d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8"],
-  },
-  places: {
-    mobile: ["p1", "p2", "p3", "p4"],
-    desktop: ["p1", "p2", "p3", "p4", "p5", "p6"],
-  },
-  messages: {
-    mobile: ["g1", "g2", "g3"],
-    desktop: ["g1", "g2", "g3", "g4", "g5"],
-  },
-} as const;
 
 /**
  * Stremio deep links.

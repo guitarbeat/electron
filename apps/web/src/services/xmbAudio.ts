@@ -9,6 +9,8 @@
  * are the same bytes as SND Cursor, so they are not bundled again.
  */
 
+import { readStoredString, writeStoredString } from "../utils/core.ts";
+
 export type XmbCue = "cursor" | "confirm" | "cancel";
 
 export const XMB_SOUND_STORAGE_KEY = "electron.xmbSounds.v1";
@@ -65,11 +67,7 @@ let loading: Promise<void> | null = null;
 let confirmTimer = 0;
 
 function storedValue(): string | null {
-  try {
-    return window.localStorage.getItem(XMB_SOUND_STORAGE_KEY);
-  } catch {
-    return null;
-  }
+  return readStoredString(XMB_SOUND_STORAGE_KEY);
 }
 
 function televisionNow(): boolean {
@@ -192,11 +190,7 @@ export function playXmbOpen(): void {
 }
 
 export function setXmbSoundsEnabled(enabled: boolean): void {
-  try {
-    window.localStorage.setItem(XMB_SOUND_STORAGE_KEY, enabled ? "on" : "off");
-  } catch {
-    // Private mode can reject storage. The in-memory listeners still update.
-  }
+  writeStoredString(XMB_SOUND_STORAGE_KEY, enabled ? "on" : "off");
   for (const listener of listeners) listener();
   if (!enabled) {
     window.clearTimeout(confirmTimer);

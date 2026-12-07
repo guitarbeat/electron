@@ -1,27 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   APP_VIEW_STATE_KEY,
   readHashLaunchGame,
   readInitialAppViewState,
-  stripLaunchUrlShortcuts,
-  type StoredAppViewState,
-} from "@/app/appRuntime";
-
-import { buildFeatureModals } from "@/app/featureModals";
-import {
   readQuizCompletionState,
+  stripLaunchUrlShortcuts,
   writeQuizCompletionState,
   writeUserQuizOutcome,
+  type StoredAppViewState,
 } from "@/app/appRuntime";
+import {
+  createWorkspaceTabVariants,
+  getWorkspaceTabKey,
+} from "@/app/workspaceTransition";
+import { buildFeatureModals } from "@/app/featureModals";
 import type { QuizResult } from "@/shared/types";
 import { useUser, useViewport } from "@/app/providerContexts";
-import { ThemeProvider } from "@/app/providers";
-import { usePwaRuntime } from "@/hooks";
-import WorkspaceErrorBoundary from "@/app/ErrorBoundaries";
-import { useAppTabNavigation } from "@/hooks";
-import { useMediaQuery } from "@/hooks";
-import { useTvSpatialNavigation } from "@/hooks";
-
+import { AppProviders, ThemeProvider } from "@/app/providers";
+import WorkspaceErrorBoundary, { GlobalErrorBoundary } from "@/app/ErrorBoundaries";
+import {
+  useAppTabNavigation,
+  useMediaQuery,
+  usePwaRuntime,
+  useTvSpatialNavigation,
+} from "@/hooks";
 import {
   MinigameModal,
   ProfilePinPanel,
@@ -34,8 +37,7 @@ import {
   isLibraryWorkspaceTab,
   libraryWorkspaceStackClass,
 } from "@/utils/browser";
-import { AppProviders } from "@/app/providers";
-import { GlobalErrorBoundary } from "@/app/ErrorBoundaries";
+import { writeStoredString } from "@/utils/core";
 import "./globals.css";
 import "./component-styles.css";
 
@@ -63,13 +65,31 @@ const App: React.FC = () => {
   const prefersReducedMotion = useMediaQuery(
     "(prefers-reduced-motion: reduce)",
   );
+  const motionReduced = useReducedMotion();
+  const shouldReduceMotion = Boolean(prefersReducedMotion || motionReduced);
 
   const initialViewState = useMemo(() => readInitialAppViewState(), []);
-  const { activeTab } = useAppTabNavigation({
+  const { activeTab, tabDirection } = useAppTabNavigation({
     initialTab: initialViewState.activeTab,
-    prefersReducedMotion,
+    prefersReducedMotion: shouldReduceMotion,
     isMobile,
   });
+  const workspaceTabKey = getWorkspaceTabKey(activeTab);
+  const workspaceTabVariants = useMemo(
+    () =>
+      createWorkspaceTabVariants({
+        reducedMotion: shouldReduceMotion,
+        isMobile,
+      }),
+    [isMobile, shouldReduceMotion],
+  );
+  const focusWorkspaceMain = useCallback(() => {
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById("main-content")
+        ?.focus({ preventScroll: true });
+    });
+  }, []);
   const [openPanels, setOpenPanels] = useState<Set<TogglePanel>>(() => {
     const next = new Set<TogglePanel>();
     if (initialViewState.showMessages) next.add("messages");
@@ -196,20 +216,12 @@ const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
-
-    try {
-      window.localStorage.setItem(
-        APP_VIEW_STATE_KEY,
-        JSON.stringify({
-          activeTab,
-        } satisfies StoredAppViewState),
-      );
-    } catch {
-      // Ignore storage quota or private mode errors
-    }
+    writeStoredString(
+      APP_VIEW_STATE_KEY,
+      JSON.stringify({
+        activeTab,
+      } satisfies StoredAppViewState),
+    );
   }, [activeTab]);
 
   useEffect(() => {
@@ -258,21 +270,34 @@ const App: React.FC = () => {
           <div
             className={`app-workspace-stack ${libraryWorkspaceStackClass(activeTab)}`}
           >
-            <div
-              className={`app-tab-shell ${isLibraryWorkspaceTab(activeTab) ? "app-tab-shell--movies" : `app-tab-shell--${activeTab}`} workspace-unified-shell`}
+            <AnimatePresence
+              mode="wait"
+              custom={tabDirection}
+              initial={false}
+              onExitComplete={focusWorkspaceMain}
             >
-              <WorkspaceErrorBoundary>
-                <React.Suspense
-                  fallback={<WorkspaceTabFallback tab={activeTab} />}
-                >
-                  <AppWorkspaceShell
-                    activeTab={activeTab}
-                    openPanels={openPanels}
-                    onTogglePanel={togglePanel}
-                  />
-                </React.Suspense>
-              </WorkspaceErrorBoundary>
-            </div>
+              <motion.div
+                key={workspaceTabKey}
+                custom={tabDirection}
+                variants={workspaceTabVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                className={`app-tab-shell ${isLibraryWorkspaceTab(activeTab) ? "app-tab-shell--movies" : `app-tab-shell--${activeTab}`} workspace-unified-shell`}
+              >
+                <WorkspaceErrorBoundary resetKey={activeTab}>
+                  <React.Suspense
+                    fallback={<WorkspaceTabFallback tab={activeTab} />}
+                  >
+                    <AppWorkspaceShell
+                      activeTab={activeTab}
+                      openPanels={openPanels}
+                      onTogglePanel={togglePanel}
+                    />
+                  </React.Suspense>
+                </WorkspaceErrorBoundary>
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
 

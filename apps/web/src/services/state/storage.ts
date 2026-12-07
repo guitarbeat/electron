@@ -1,5 +1,4 @@
 import {
-  areDeeplyEqual,
   decodeStorageData,
   deepClone,
   encodeStorageData,
@@ -99,9 +98,14 @@ export const readSnapshot = <TScope extends StateScope>(
     return null;
   }
 
-  let raw = window.localStorage.getItem(snapshotKey(scope));
-  if (!raw) {
-    raw = window.localStorage.getItem(`${LEGACY_SNAPSHOT_PREFIX}${scope}`);
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(snapshotKey(scope));
+    if (!raw) {
+      raw = window.localStorage.getItem(`${LEGACY_SNAPSHOT_PREFIX}${scope}`);
+    }
+  } catch {
+    return null;
   }
 
   if (!raw) {
@@ -196,8 +200,31 @@ export const setMockState = <TScope extends StateScope>(
   });
 };
 
-export const readOutbox = (scope: StateScope): ScopeOutbox | null =>
-  readJson<ScopeOutbox>(outboxKey(scope));
+export const readOutbox = (scope: StateScope): ScopeOutbox | null => {
+  const parsed = readJson<Partial<ScopeOutbox>>(outboxKey(scope));
+  if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.pendingOps)) {
+    return null;
+  }
+
+  const validOps = parsed.pendingOps.filter(
+    (entry): entry is ScopeOutbox["pendingOps"][number] =>
+      Boolean(entry) && typeof entry === "object" && typeof entry.op === "string",
+  );
+
+  return {
+    scope,
+    pendingOps: validOps,
+    lastKnownVersion:
+      typeof parsed.lastKnownVersion === "string"
+        ? parsed.lastKnownVersion
+        : "",
+    degradedSince:
+      typeof parsed.degradedSince === "string"
+        ? parsed.degradedSince
+        : new Date().toISOString(),
+    blocked: Boolean(parsed.blocked),
+  };
+};
 
 export const getOutboxStatusSummary = (): OutboxStatusSummary => {
   const pendingScopes = STATE_SCOPES.flatMap<OutboxScopeStatus>((scope) => {
@@ -298,35 +325,3 @@ export const getStoredScopeSnapshot = <TScope extends StateScope>(
   scope: TScope,
 ): ScopeSnapshot<StateScopeDataMap[TScope]> | undefined =>
   isMockMode() || readSnapshot(scope) ? readOptimisticSnapshot(scope) : undefined;
-
-/**
- * Fast path when version + metadata match; still compares data if the reference changed.
- */
-export const areScopeSnapshotsEqual = <T>(
-  prev: ScopeSnapshot<T> | undefined,
-  next: ScopeSnapshot<T>,
-): boolean => {
-  if (prev === next) {
-    return true;
-  }
-
-  if (!prev) {
-    return false;
-  }
-
-  if (
-    prev.version &&
-    next.version &&
-    prev.version === next.version &&
-    prev.degraded === next.degraded &&
-    prev.blocked === next.blocked &&
-    prev.warning === next.warning
-  ) {
-    if (prev.data === next.data) {
-      return true;
-    }
-    return areDeeplyEqual(prev.data, next.data);
-  }
-
-  return areDeeplyEqual(prev, next);
-};

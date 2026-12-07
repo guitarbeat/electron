@@ -1,4 +1,9 @@
 import { MAIN_TABS, type MainTab, type QuizResult, type User } from "../shared/types.ts";
+import {
+  readStoredString,
+  removeStoredKey,
+  writeStoredString,
+} from "../utils/core.ts";
 
 export type { MainTab };
 
@@ -66,16 +71,12 @@ export const readHashMainTab = (): MainTab | null => {
 };
 
 export const readStoredAppViewState = (): StoredAppViewState | null => {
-  if (typeof window === "undefined") {
+  const raw = readStoredString(APP_VIEW_STATE_KEY);
+  if (!raw) {
     return null;
   }
 
   try {
-    const raw = window.localStorage.getItem(APP_VIEW_STATE_KEY);
-    if (!raw) {
-      return null;
-    }
-
     const parsed = JSON.parse(raw) as Partial<StoredAppViewState>;
     return {
       activeTab: parseMainTab(parsed.activeTab) ?? "movies",
@@ -150,7 +151,7 @@ export const stripLaunchUrlShortcuts = (): void => {
  * The boot screen in index.html (#boot-splash) covers the app until the movie wall is ready,
  * so startup shows one loader instead of three. It fades out (opacity only) and is removed.
  */
-const BOOT_FADE_MS = 360;
+const BOOT_FADE_MS = 400;
 /** Never hold the boot screen longer than this after React mounts; the in-wall loader takes over. */
 export const BOOT_SPLASH_MAX_MS = 3_000;
 
@@ -168,108 +169,73 @@ const QUIZ_OUTCOME_USER_STORAGE_KEY = "quiz-outcome-by-user";
 
 const getQuizCompletionKey = (user: User | null) => user ?? "guest";
 
-export const readQuizCompletionState = (user: User | null): boolean => {
-  if (typeof window === "undefined") {
-    return false;
+const readStoredJsonRecord = <T>(
+  storageKey: string,
+  clearOnCorrupt = false,
+): Record<string, T> => {
+  const raw = readStoredString(storageKey);
+  if (!raw) {
+    return {};
   }
 
   try {
-    const raw = window.localStorage.getItem(QUIZ_COMPLETION_STORAGE_KEY);
-    if (!raw) {
-      return false;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, T>;
     }
-
-    const parsed = JSON.parse(raw) as Partial<Record<string, boolean>>;
-    return parsed[getQuizCompletionKey(user)] === true;
   } catch {
-    window.localStorage.removeItem(QUIZ_COMPLETION_STORAGE_KEY);
-    return false;
+    if (clearOnCorrupt) {
+      removeStoredKey(storageKey);
+    }
   }
+  return {};
 };
+
+export const readQuizCompletionState = (user: User | null): boolean =>
+  readStoredJsonRecord<boolean>(QUIZ_COMPLETION_STORAGE_KEY, true)[
+    getQuizCompletionKey(user)
+  ] === true;
 
 export const writeQuizCompletionState = (
   user: User | null,
   completed: boolean,
 ) => {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  let nextState: Record<string, boolean> = {};
-
-  try {
-    const raw = window.localStorage.getItem(QUIZ_COMPLETION_STORAGE_KEY);
-    if (raw) {
-      nextState = JSON.parse(raw) as Record<string, boolean>;
-    }
-  } catch {
-    nextState = {};
-  }
-
+  const nextState = readStoredJsonRecord<boolean>(QUIZ_COMPLETION_STORAGE_KEY);
   nextState[getQuizCompletionKey(user)] = completed;
-  window.localStorage.setItem(
-    QUIZ_COMPLETION_STORAGE_KEY,
-    JSON.stringify(nextState),
-  );
+  writeStoredString(QUIZ_COMPLETION_STORAGE_KEY, JSON.stringify(nextState));
 };
 
 export const readUserQuizOutcome = (user: User | null): QuizResult | null => {
-  if (typeof window === "undefined") {
-    return null;
+  const outcome = readStoredJsonRecord<QuizResult>(
+    QUIZ_OUTCOME_USER_STORAGE_KEY,
+    true,
+  )[getQuizCompletionKey(user)];
+  if (
+    outcome &&
+    typeof outcome.character === "string" &&
+    typeof outcome.scores === "object" &&
+    outcome.scores !== null &&
+    typeof outcome.percentages === "object" &&
+    outcome.percentages !== null
+  ) {
+    return outcome;
   }
-
-  try {
-    const raw = window.localStorage.getItem(QUIZ_OUTCOME_USER_STORAGE_KEY);
-    if (!raw) {
-      return null;
-    }
-
-    const parsed = JSON.parse(raw) as Partial<Record<string, QuizResult>>;
-    const outcome = parsed[getQuizCompletionKey(user)];
-    if (
-      outcome &&
-      typeof outcome.character === "string" &&
-      typeof outcome.scores === "object" &&
-      typeof outcome.percentages === "object"
-    ) {
-      return outcome;
-    }
-    return null;
-  } catch {
-    window.localStorage.removeItem(QUIZ_OUTCOME_USER_STORAGE_KEY);
-    return null;
-  }
+  return null;
 };
 
 export const writeUserQuizOutcome = (
   user: User | null,
   outcome: QuizResult | null,
 ) => {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  let nextState: Record<string, QuizResult | null> = {};
-
-  try {
-    const raw = window.localStorage.getItem(QUIZ_OUTCOME_USER_STORAGE_KEY);
-    if (raw) {
-      nextState = JSON.parse(raw) as Record<string, QuizResult | null>;
-    }
-  } catch {
-    nextState = {};
-  }
-
+  const nextState = readStoredJsonRecord<QuizResult | null>(
+    QUIZ_OUTCOME_USER_STORAGE_KEY,
+  );
   if (outcome) {
     nextState[getQuizCompletionKey(user)] = outcome;
   } else {
     delete nextState[getQuizCompletionKey(user)];
   }
-
-  window.localStorage.setItem(
-    QUIZ_OUTCOME_USER_STORAGE_KEY,
-    JSON.stringify(nextState),
-  );
+  writeStoredString(QUIZ_OUTCOME_USER_STORAGE_KEY, JSON.stringify(nextState));
 };
 
 const TELEVISION_UA =

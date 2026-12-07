@@ -206,7 +206,6 @@ export const QUIZ_EMPTY_STATE_ACTIONS_STYLE = {
   gap: 8,
   justifyContent: "center",
 } satisfies React.CSSProperties;
-export const QUIZ_RETAKE_BUTTON_STYLE = { marginTop: 10 } as const;
 
 const getInitialQuizState = ({
   isCompleted,
@@ -895,8 +894,12 @@ export const QuizFlow: React.FC<QuizFlowProps> = ({
   // Match the Movie Booklet's proportions, shrinking on short screens so the
   // whole page and the button row under it stay visible (1024x640, TV 960x540).
   const baseBookHeight = isMobile ? 420 : 560;
+  const minBookHeight = isMobile ? 250 : 340;
   const bookHeight = Math.round(
-    Math.max(340, Math.min(baseBookHeight, viewportHeight - QUIZ_BOOK_CHROME_PX)),
+    Math.max(
+      minBookHeight,
+      Math.min(baseBookHeight, viewportHeight - QUIZ_BOOK_CHROME_PX),
+    ),
   );
   const bookWidth = Math.round(bookHeight * (isMobile ? 280 / 420 : 380 / 560));
 
@@ -1043,8 +1046,4 @@ export const QuizFlow: React.FC<QuizFlowProps> = ({
     </div>
   );
 };
-
-
-
-export const QuizGame = QuizExperience;
 export default QuizExperience;

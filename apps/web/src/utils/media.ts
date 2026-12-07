@@ -60,40 +60,12 @@ export const CAT_API_POSTERS: readonly string[] = [
   "https://cdn2.thecatapi.com/images/lJHXU7DlQ.jpg",
 ];
 
-// In-memory dynamic cache from live The Cat API requests
-let dynamicCatPool: string[] = [...CAT_API_POSTERS];
-let isFetchingMoreCats = false;
-
-/**
- * Fetch fresh cat images from The Cat API in the background to augment the pool
- */
-export const prefetchCatPosters = async (): Promise<void> => {
-  if (isFetchingMoreCats || typeof fetch === "undefined") return;
-  isFetchingMoreCats = true;
-  try {
-    const res = await fetch("https://api.thecatapi.com/v1/images/search?limit=10");
-    if (!res.ok) return;
-    const items = (await res.json()) as Array<{ url?: string }>;
-    const newUrls = items
-      .map((it) => it.url)
-      .filter((url): url is string => typeof url === "string" && !url.endsWith(".gif"));
-    if (newUrls.length > 0) {
-      dynamicCatPool = Array.from(new Set([...dynamicCatPool, ...newUrls]));
-    }
-  } catch {
-    // Graceful fallback to static pool
-  } finally {
-    isFetchingMoreCats = false;
-  }
-};
-
 /**
  * Returns a stable, deterministic cat poster URL for any identifier (movie title, id, or seed).
  */
 export const getCatPosterUrl = (identifier?: string): string => {
-  const pool = dynamicCatPool.length > 0 ? dynamicCatPool : CAT_API_POSTERS;
   if (!identifier) {
-    return pool[0];
+    return CAT_API_POSTERS[0];
   }
 
   // Simple string hash
@@ -102,8 +74,8 @@ export const getCatPosterUrl = (identifier?: string): string => {
     hash = (hash << 5) - hash + identifier.charCodeAt(i);
     hash |= 0; // Convert to 32bit integer
   }
-  const index = Math.abs(hash) % pool.length;
-  return pool[index];
+  const index = Math.abs(hash) % CAT_API_POSTERS.length;
+  return CAT_API_POSTERS[index];
 };
 
 /**
@@ -160,6 +132,35 @@ const memoryFallbackStore = new Map<string, CachedImageRecord>();
 const pendingFetches = new Map<string, Promise<Blob | null>>();
 
 let dbInstancePromise: Promise<IDBDatabase | null> | null = null;
+
+const revokeObjectUrlSafely = (objUrl: string | undefined): void => {
+  if (!objUrl || typeof window === "undefined" || typeof window.URL?.revokeObjectURL !== "function") {
+    return;
+  }
+  try {
+    window.URL.revokeObjectURL(objUrl);
+  } catch {
+    // Ignore revocation error
+  }
+};
+
+const evictCachedObjectUrl = (url: string): void => {
+  revokeObjectUrlSafely(objectUrlMemoryCache.get(url));
+  objectUrlMemoryCache.delete(url);
+};
+
+const createAndCacheObjectUrl = (url: string, blob: Blob): string | null => {
+  if (typeof window === "undefined" || typeof window.URL?.createObjectURL !== "function") {
+    return null;
+  }
+  try {
+    const objUrl = window.URL.createObjectURL(blob);
+    objectUrlMemoryCache.set(url, objUrl);
+    return objUrl;
+  } catch {
+    return null;
+  }
+};
 
 /**
  * Open or initialize the IndexedDB database
@@ -301,15 +302,7 @@ export const getImageBlob = async (url: string | null | undefined): Promise<Blob
 export const deleteImageBlob = async (url: string | null | undefined): Promise<void> => {
   if (!url) return;
 
-  const objUrl = objectUrlMemoryCache.get(url);
-  if (objUrl && typeof window !== "undefined" && typeof window.URL?.revokeObjectURL === "function") {
-    try {
-      window.URL.revokeObjectURL(objUrl);
-    } catch {
-      // Ignore revocation error
-    }
-  }
-  objectUrlMemoryCache.delete(url);
+  evictCachedObjectUrl(url);
   memoryFallbackStore.delete(url);
 
   const db = await openImageDatabase();
@@ -333,14 +326,8 @@ export const deleteImageBlob = async (url: string | null | undefined): Promise<v
  * Clears all cached images from IndexedDB and memory
  */
 export const clearImageCache = async (): Promise<void> => {
-  if (typeof window !== "undefined" && typeof window.URL?.revokeObjectURL === "function") {
-    for (const objUrl of objectUrlMemoryCache.values()) {
-      try {
-        window.URL.revokeObjectURL(objUrl);
-      } catch {
-        // Ignore revocation error
-      }
-    }
+  for (const objUrl of objectUrlMemoryCache.values()) {
+    revokeObjectUrlSafely(objUrl);
   }
   objectUrlMemoryCache.clear();
   memoryFallbackStore.clear();
@@ -379,15 +366,7 @@ export const cleanupOldImages = async (
   // 1. Clean up matching in-memory fallback store entries
   for (const [url, record] of Array.from(memoryFallbackStore.entries())) {
     if (!record?.timestamp || record.timestamp < cutoffTime) {
-      const objUrl = objectUrlMemoryCache.get(url);
-      if (objUrl && typeof window !== "undefined" && typeof window.URL?.revokeObjectURL === "function") {
-        try {
-          window.URL.revokeObjectURL(objUrl);
-        } catch {
-          // Ignore revocation error
-        }
-      }
-      objectUrlMemoryCache.delete(url);
+      evictCachedObjectUrl(url);
       memoryFallbackStore.delete(url);
       deletedCount++;
     }
@@ -411,15 +390,7 @@ export const cleanupOldImages = async (
           const record = cursor.value as CachedImageRecord;
           if (!record?.timestamp || record.timestamp < cutoffTime) {
             const url = record?.url || (cursor.key as string);
-            const objUrl = objectUrlMemoryCache.get(url);
-            if (objUrl && typeof window !== "undefined" && typeof window.URL?.revokeObjectURL === "function") {
-              try {
-                window.URL.revokeObjectURL(objUrl);
-              } catch {
-                // Ignore revocation error
-              }
-            }
-            objectUrlMemoryCache.delete(url);
+            evictCachedObjectUrl(url);
             cursor.delete();
             deletedCount++;
           }
@@ -493,35 +464,9 @@ export const getImageObjectUrl = async (url: string | null | undefined): Promise
   const memoryObjUrl = objectUrlMemoryCache.get(url);
   if (memoryObjUrl) return memoryObjUrl;
 
-  // 2. Check IndexedDB cache
-  const cachedBlob = await getImageBlob(url);
-  if (cachedBlob) {
-    if (typeof window !== "undefined" && typeof window.URL?.createObjectURL === "function") {
-      try {
-        const objUrl = window.URL.createObjectURL(cachedBlob);
-        objectUrlMemoryCache.set(url, objUrl);
-        return objUrl;
-      } catch {
-        return null;
-      }
-    }
-  }
-
-  // 3. If not in cache, fetch from network and cache
-  const fetchedBlob = await fetchAndCacheImage(url);
-  if (fetchedBlob) {
-    if (typeof window !== "undefined" && typeof window.URL?.createObjectURL === "function") {
-      try {
-        const objUrl = window.URL.createObjectURL(fetchedBlob);
-        objectUrlMemoryCache.set(url, objUrl);
-        return objUrl;
-      } catch {
-        return null;
-      }
-    }
-  }
-
-  return null;
+  // 2. Check IndexedDB cache, then fall back to fetching from network
+  const blob = (await getImageBlob(url)) ?? (await fetchAndCacheImage(url));
+  return blob ? createAndCacheObjectUrl(url, blob) : null;
 };
 
 // Aliases for consumer flexibility

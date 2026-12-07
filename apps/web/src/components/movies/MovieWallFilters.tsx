@@ -1,7 +1,12 @@
 import React from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { TopFramePanel, useTopFrame } from "@/app/TopFramePanels";
-import { useExclusiveNotch } from "@/app/dynamicNotch";
+import {
+  announceNotchTabChange,
+  useExclusiveNotch,
+  useNotchDismiss,
+  useSettingsNotchCommands,
+} from "@/app/dynamicNotch";
 import {
   ArrowDownAZ,
   Calendar,
@@ -203,15 +208,10 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
       if (nextTab === activeTab) return;
       const prevIdx = SETTINGS_TAB_ORDER.indexOf(activeTab);
       const nextIdx = SETTINGS_TAB_ORDER.indexOf(nextTab);
-      setTabDirection(nextIdx >= prevIdx ? 1 : -1);
+      const direction: 1 | -1 = nextIdx >= prevIdx ? 1 : -1;
+      setTabDirection(direction);
       setActiveTab(nextTab);
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("dynamic-notch:tab-change", {
-            detail: { notch: "settings", tab: nextTab, direction: nextIdx >= prevIdx ? 1 : -1 },
-          }),
-        );
-      }
+      announceNotchTabChange({ notch: "settings", tab: nextTab, direction });
     },
     [activeTab],
   );
@@ -275,27 +275,12 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
     return top;
   }, [genreCounts, isGenresExpanded, filters.genre]);
 
-  React.useEffect(() => {
-    if (!isOpen) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      const targetNode = event.target as Node;
-      if (modalOpen) return;
-      if (isOpen && !rootRef.current?.contains(targetNode) && !panelRef.current?.contains(targetNode)) {
-        setIsOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (!modalOpen && !event.defaultPrevented && event.key === "Escape") {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen, modalOpen]);
+  useNotchDismiss({
+    isOpen,
+    disabled: modalOpen,
+    insideRefs: [rootRef, panelRef],
+    onDismiss: () => setIsOpen(false),
+  });
 
   // Controls that open another panel (Pick a movie) close this menu first.
   React.useEffect(() => {
@@ -309,16 +294,10 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
     return () => panel.removeEventListener("click", handleClick);
   }, [isOpen]);
 
-  React.useEffect(() => {
-    const onOpenSettings = () => setIsOpen(true);
-    const onToggleSettings = () => setIsOpen((prev) => !prev);
-    window.addEventListener("dynamic-notch:open-settings", onOpenSettings);
-    window.addEventListener("dynamic-notch:toggle-settings", onToggleSettings);
-    return () => {
-      window.removeEventListener("dynamic-notch:open-settings", onOpenSettings);
-      window.removeEventListener("dynamic-notch:toggle-settings", onToggleSettings);
-    };
-  }, []);
+  useSettingsNotchCommands(
+    () => setIsOpen(true),
+    () => setIsOpen((prev) => !prev),
+  );
 
   const update = <K extends keyof MovieWallFilterState>(
     key: K,

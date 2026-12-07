@@ -4,6 +4,7 @@ import {
   AUTOCOMPLETE_CACHE_TTL_MS,
   AUTOCOMPLETE_REQUEST_TIMEOUT_MS,
   MAX_AUTOCOMPLETE_CACHE_SIZE,
+  METADATA_REQUEST_TIMEOUT_MS,
   OMDB_API_KEY,
   OMDB_AUTH_FAILURE_CODE,
   OMDB_BASE,
@@ -12,6 +13,7 @@ import {
   evictMapOldest,
   normalizePosterUrl,
   resolveOriginBase,
+  safeParseJson,
   stripHtml,
 } from "./config.js";
 import { fetchWikipediaPosterOrSummary } from "./wikipedia.js";
@@ -96,7 +98,7 @@ export const searchOmdbMovies = async (
     });
     cleanup();
 
-    const json = await response.json();
+    const json = await safeParseJson(response);
 
     if (!response.ok) {
       if (
@@ -172,6 +174,11 @@ export const fetchOmdbMetadata = async (
     };
   }
 
+  const { signal: mergedSignal, cleanup } = createMergedTimeoutSignal(
+    METADATA_REQUEST_TIMEOUT_MS,
+    signal,
+  );
+
   try {
     const url = new URL(OMDB_BASE, resolveOriginBase());
     if (OMDB_API_KEY.trim().length > 0) {
@@ -187,11 +194,12 @@ export const fetchOmdbMetadata = async (
     }
 
     const response = await fetch(url.toString(), {
-      signal,
+      signal: mergedSignal,
       headers: { Accept: "application/json" },
     });
+    cleanup();
 
-    const json = await response.json();
+    const json = await safeParseJson(response);
 
     if (!response.ok) {
       if (
@@ -227,7 +235,7 @@ export const fetchOmdbMetadata = async (
       );
     }
 
-    const data = OmdbMetadataSchema.parse(json);
+    const data = OmdbMetadataSchema.parse(json ?? {});
     const requestedTitle = sanitizeInput(title);
     const resolvedTitle = sanitizeInput(data.Title) || requestedTitle;
     let resolvedPoster = normalizePosterUrl(data.Poster);
@@ -275,6 +283,7 @@ export const fetchOmdbMetadata = async (
       released: data.Released,
     };
   } catch (error) {
+    cleanup();
     if (error instanceof Error) {
       if (
         error.message === "OMDb key was rejected" ||

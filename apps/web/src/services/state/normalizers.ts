@@ -1,10 +1,8 @@
 import { z } from "zod";
 import {
-  consoleError,
   deepClone,
   isUser,
   isValidUrl,
-  parseJsonContent,
   sanitizeInput,
 } from "../../utils/core.js";
 import {
@@ -22,7 +20,6 @@ import {
   normalizeOptionalFiniteNumber,
   normalizeOptionalString,
   normalizeOptionalUrl,
-  normalizeRecordList,
   normalizeRequiredDate,
   normalizeRequiredString,
 } from "./primitives.js";
@@ -32,14 +29,12 @@ import type {
   Message,
   Movie,
   MovieSuggestion,
-  PinsState,
   Place,
   PlaceSuggestion,
   QuizData,
   SpinEntry,
   StateScope,
   StateScopeDataMap,
-  UserPins,
 } from "./types.js";
 
 // Quiz
@@ -102,11 +97,6 @@ export const normalizeQuizData = (value: unknown): QuizData | null => {
 
 // Messages
 
-export const cloneMessages = (messages: Message[]): Message[] =>
-  messages.map((message) => ({
-    ...message,
-  }));
-
 export const normalizeMessageRecord = (value: unknown): Message | null => {
   if (!value || typeof value !== "object") {
     return null;
@@ -130,21 +120,7 @@ export const normalizeMessageRecord = (value: unknown): Message | null => {
   };
 };
 
-export const isMessageRecord = (value: unknown): value is Message =>
-  normalizeMessageRecord(value) !== null;
-
-export const parseMessagesContent = (
-  content: string | undefined,
-): Message[] => {
-  if (!content) {
-    return [];
-  }
-
-  const parsed = parseJsonContent(content, "messages");
-  return normalizeRecordList(parsed, normalizeMessageRecord);
-};
-
-// Movie Suggestions
+// Movie & Place Suggestions
 
 const isSuggestionStatus = (
   value: unknown,
@@ -195,16 +171,6 @@ export const normalizeSuggestionRecord = (
   };
 };
 
-export const normalizeSuggestions = (value: unknown): MovieSuggestion[] =>
-  normalizeRecordList(value, normalizeSuggestionRecord);
-
-// Place Suggestions & Places
-
-const isPlaceSuggestionStatus = (
-  value: unknown,
-): value is PlaceSuggestion["status"] =>
-  value === "pending" || value === "accepted" || value === "rejected";
-
 export const normalizePlaceSuggestionRecord = (
   value: unknown,
 ): PlaceSuggestion | null => {
@@ -223,7 +189,7 @@ export const normalizePlaceSuggestionRecord = (
     !name ||
     !suggestedBy ||
     !createdAt ||
-    !isPlaceSuggestionStatus(suggestion.status)
+    !isSuggestionStatus(suggestion.status)
   ) {
     return null;
   }
@@ -245,14 +211,6 @@ export const normalizePlaceSuggestionRecord = (
       : undefined,
   };
 };
-
-export const normalizePlaceSuggestions = (value: unknown): PlaceSuggestion[] =>
-  normalizeRecordList(value, normalizePlaceSuggestionRecord);
-
-export const clonePlaces = (places: Place[]): Place[] =>
-  places.map((place) => ({
-    ...place,
-  }));
 
 export const normalizePlaceRecord = (value: unknown): Place | null => {
   if (!value || typeof value !== "object") {
@@ -283,9 +241,6 @@ export const normalizePlaceRecord = (value: unknown): Place | null => {
     imageUrl: normalizeOptionalUrl(place.imageUrl),
   };
 };
-
-export const normalizePlaces = (value: unknown): Place[] =>
-  normalizeRecordList(value, normalizePlaceRecord);
 
 // Matchmaker
 
@@ -377,76 +332,8 @@ export const normalizePinRecord = (value: unknown): PinRecord => {
   return normalized;
 };
 
-export const isPinRecord = (value: unknown): value is PinRecord => {
-  const result = PinRecordSchema.safeParse(value);
-  return result.success && Object.keys(result.data).length > 0;
-};
-
-export const normalizePinsState = (value: unknown): PinsState => {
-  const pins = normalizePinRecord(value);
-  return {
-    Aaron: Boolean(pins?.Aaron),
-    Electra: Boolean(pins?.Electra),
-  };
-};
-
-export const pinsStateFromHashes = (pins: PinRecord): PinsState => ({
-  Aaron: Boolean(pins.Aaron),
-  Electra: Boolean(pins.Electra),
-});
-
 export const normalizeStoredPins = (value: unknown): PinRecord =>
-  normalizePinRecord(value) ?? {};
-
-export const clonePinsState = (pins: PinsState): PinsState => ({ ...pins });
-
-export const clonePins = (pins: UserPins): UserPins => ({ ...pins });
-
-export const normalizeUserPins = (value: unknown): UserPins | null => {
-  if (value === null || (typeof value !== "object" && !Array.isArray(value))) {
-    return null;
-  }
-
-  const result: UserPins = {
-    Aaron: undefined,
-    Electra: undefined,
-  };
-
-  if (value && typeof value === "object" && !Array.isArray(value)) {
-    const record = value as Record<string, unknown>;
-    if (typeof record.Aaron === "string") {
-      const trimmed = record.Aaron.trim();
-      if (trimmed.length > 0) {
-        result.Aaron = trimmed;
-      }
-    }
-    if (typeof record.Electra === "string") {
-      const trimmed = record.Electra.trim();
-      if (trimmed.length > 0) {
-        result.Electra = trimmed;
-      }
-    }
-  }
-
-  return result;
-};
-
-export const isUserPinsRecord = (value: unknown): value is UserPins =>
-  normalizeUserPins(value) !== null;
-
-export const parsePinsContent = (fileContent: string | undefined): UserPins => {
-  if (!fileContent) {
-    return {};
-  }
-
-  try {
-    const parsed = JSON.parse(fileContent);
-    return normalizeUserPins(parsed) ?? {};
-  } catch (parseError) {
-    consoleError("Error parsing PIN file:", parseError);
-    return {};
-  }
-};
+  normalizePinRecord(value);
 
 // Spin History & Daily Spin
 
@@ -571,13 +458,6 @@ const normalizePosterUrl = (value: unknown): string | undefined => {
   }
 };
 
-export const cloneMovies = (movies: Movie[]): Movie[] =>
-  movies.map((movie) => ({
-    ...movie,
-    watchedBy: [...movie.watchedBy],
-    watchingBy: [...(movie.watchingBy ?? [])],
-  }));
-
 export const normalizeMovieRecord = (value: unknown): Movie | null => {
   if (!value || typeof value !== "object") {
     return null;
@@ -641,37 +521,6 @@ export const normalizeMovieRecord = (value: unknown): Movie | null => {
   };
 };
 
-export const isMovieRecord = (value: unknown): value is Movie =>
-  normalizeMovieRecord(value) !== null;
-
-export const normalizeMovies = (value: unknown): Movie[] =>
-  normalizeRecordList(value, normalizeMovieRecord);
-
-const METADATA_FIELDS = [
-  "posterUrl",
-  "year",
-  "plot",
-  "imdbRating",
-  "runtime",
-  "genre",
-  "director",
-] as const satisfies readonly (keyof Movie)[];
-
-export const mergeMissingMovieMetadata = (
-  existing: Movie,
-  incoming: Partial<Movie>,
-): Partial<Movie> | null => {
-  const patch: Partial<Movie> = {};
-
-  for (const field of METADATA_FIELDS) {
-    const nextValue = incoming[field];
-    if (nextValue && !existing[field]) {
-      patch[field] = nextValue;
-    }
-  }
-
-  return Object.keys(patch).length > 0 ? patch : null;
-};
 
 export const getDefaultScopeData = <TScope extends StateScope>(
   scope: TScope,

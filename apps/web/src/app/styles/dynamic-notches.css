@@ -1,0 +1,1515 @@
+/* ==========================================================================
+   Dynamic Notches CSS Architecture
+   --------------------------------------------------------------------------
+   Section 1: Notch Variables & Root Theme Properties
+   Section 2: Frame Corner Notch Display Rules & Surface Layering
+   Section 3: Notch Geometry, Positioning, Fillets, & Grips
+   Section 4: Expanded States, Status Badges, Inset Hints, & Panels
+   Section 5: Scrim, Physics, Accessibility, TV, & Mobile Responsiveness
+   ========================================================================== */
+
+/* ==========================================================================
+   Section 1: Notch Variables & Root Theme Properties
+   ========================================================================== */
+
+:root {
+  /* Shares the exact difference-blended color as the viewport border frame. */
+  --notch-surface: var(--frame-color, #c8c8c8);
+  --notch-ink: #090b10;
+  --notch-ink-soft: #26231c;
+  --notch-label-halo:
+    0 1px 0 rgb(255 255 255 / 0.84),
+    0 0 8px rgb(255 255 255 / 0.68),
+    0 0 3px rgb(255 255 255 / 0.92);
+  --notch-icon-shadow:
+    drop-shadow(0 2px 5px rgb(0 0 0 / 0.36))
+    drop-shadow(0 0 6px rgb(255 255 255 / 0.42));
+  --notch-fillet: 14px;
+  --notch-radius: 22px;
+  --notch-radius-open: 28px;
+  --notch-peek: 12px;
+  --notch-hint-h: 1.95rem;
+  /* Critically damped expo-out curve for glitch-free open/close without corner overshoot. */
+  --notch-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --notch-open: 340ms cubic-bezier(0.16, 1, 0.3, 1);
+  --notch-close: 220ms cubic-bezier(0.32, 0.72, 0, 1);
+  --dyn-panel-h: 0px;
+  --dyn-profile-h: 0px;
+  --dyn-pin-h: 0px;
+  --dyn-search-picks-h: 0px;
+  --dyn-settings-w: min(38rem, calc(100vw - 2 * var(--frame-left-edge, var(--frame-border-width))));
+}
+
+/* ==========================================================================
+   Section 2: Frame Corner Notch Display Rules & Surface Layering
+   ========================================================================== */
+
+/* The notch bodies replace the frame's own corner shapes and inner corner arcs. */
+.viewport-frame .dyn-notch--frame {
+  display: none;
+}
+
+body:has(.y2k-command-dock .y2k-library-search) .viewport-frame:not(.viewport-frame--compact) .dyn-notch--frame[data-notch="search"],
+body:has(.y2k-command-dock .y2k-add-form) .viewport-frame:not(.viewport-frame--compact) .dyn-notch--frame[data-notch="add"],
+body:has(.y2k-command-dock .y2k-command-dock__filters) .viewport-frame:not(.viewport-frame--compact) .dyn-notch--frame[data-notch="settings"],
+body:has(.y2k-command-dock .y2k-command-dock__activities) .viewport-frame:not(.viewport-frame--compact) .dyn-notch--frame[data-notch="activities"],
+body:has(.frame-corner-profiles) .viewport-frame:not(.viewport-frame--compact) .dyn-notch--frame[data-notch="profiles"] {
+  display: block;
+}
+
+body:has(.movie-details-modal) .viewport-frame .dyn-notch--frame {
+  visibility: hidden;
+}
+
+body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame .viewport-frame__corner {
+  visibility: hidden;
+}
+
+body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewport-frame--compact)::after {
+  display: none;
+}
+
+/* Foreground controls sit above difference-blended frame notches in full-color compositing. */
+.y2k-command-dock,
+.frame-corner-profiles {
+  z-index: 1100;
+}
+
+.y2k-command-dock :is(
+  .y2k-symbol-control__trigger,
+  .y2k-symbol-control__field,
+  .dyn-notch-status-badge,
+  .y2k-search-capsule,
+  .movie-wall-filters,
+  .frame-games-trigger,
+  .frame-picker-trigger,
+  .frame-messages-trigger,
+  .frame-quiz-trigger
+),
+.frame-corner-profiles .inline-profiles-container {
+  position: relative;
+  z-index: 2;
+  mix-blend-mode: normal;
+}
+
+.y2k-command-dock :is(.dyn-notch-hint, .top-frame-panels, .y2k-command-dock__subbar, .workspace-search__error),
+.frame-corner-profiles .profile-settings-menu {
+  z-index: 1100;
+  mix-blend-mode: normal;
+}
+
+/* Readable high-contrast treatment for foreground notch labels, chevrons, and artwork. */
+.y2k-command-dock :is(
+  .frame-command-label,
+  .movie-wall-filters__trigger-label,
+  .frame-games-trigger > span,
+  .frame-picker-trigger > span,
+  .frame-messages-trigger > span,
+  .frame-quiz-trigger > span
+),
+.y2k-command-dock__profiles .profile-switcher-label {
+  color: var(--notch-ink) !important;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-shadow: var(--notch-label-halo);
+}
+
+.y2k-command-dock .movie-wall-filters__chevron {
+  opacity: 0.92;
+  filter:
+    drop-shadow(0 1px 0 rgb(255 255 255 / 0.84))
+    drop-shadow(0 0 4px rgb(255 255 255 / 0.65));
+}
+
+.y2k-command-dock :is(
+  .frame-command-art,
+  .movie-wall-filters__trigger-art,
+  .frame-games-art,
+  .frame-picker-art,
+  .frame-messages-art,
+  .frame-quiz-art
+) {
+  filter: var(--notch-icon-shadow);
+}
+
+/* ==========================================================================
+   Section 3: Notch Geometry, Positioning, Fillets, & Grips
+   ========================================================================== */
+
+.dyn-notch {
+  --dyn-w: 0px;
+  --dyn-h: 0px;
+  position: fixed;
+  z-index: auto;
+  display: block;
+  width: var(--dyn-w);
+  height: var(--dyn-h);
+  background: var(--frame-color, #c8c8c8);
+  pointer-events: none;
+  filter: none;
+  transition:
+    width var(--notch-close),
+    height var(--notch-close),
+    border-radius var(--notch-close);
+}
+
+/* Seamless 1px-overlapped tangent concave fillets (eliminates subpixel seams and stair-steps). */
+.dyn-notch--frame::before,
+.dyn-notch--frame::after {
+  content: "";
+  position: absolute;
+  width: calc(var(--notch-fillet) + 1px);
+  height: calc(var(--notch-fillet) + 1px);
+  background: radial-gradient(
+    circle var(--notch-fillet) at var(--fillet-at),
+    transparent calc(var(--notch-fillet) - 0.75px),
+    var(--frame-color, #c8c8c8) calc(var(--notch-fillet) + 0.25px)
+  );
+}
+
+/* Interactive host twin carrying grip handle above the difference-blended frame. */
+.dyn-notch:not(.dyn-notch--frame) {
+  z-index: 1;
+  background: transparent;
+  mix-blend-mode: normal;
+}
+
+/* --- Positioning Rules --- */
+
+/* Top left: Search */
+.dyn-notch[data-notch="search"] {
+  --dyn-w: var(--frame-search-width);
+  --dyn-h: var(--frame-corner-height);
+  top: var(--frame-top-edge);
+  left: var(--frame-left-edge, var(--frame-border-width));
+  border-bottom-right-radius: var(--notch-radius);
+}
+
+/* Top right: Add */
+.dyn-notch[data-notch="add"] {
+  --dyn-w: var(--frame-create-width);
+  --dyn-h: var(--frame-corner-height);
+  top: var(--frame-top-edge);
+  right: var(--frame-right-edge, var(--frame-border-width));
+  border-bottom-left-radius: var(--notch-radius);
+}
+
+/* Bottom left: Settings */
+.dyn-notch[data-notch="settings"] {
+  --dyn-w: var(--frame-filter-width);
+  --dyn-h: var(--frame-corner-height);
+  bottom: var(--frame-bottom-edge, var(--frame-border-width));
+  left: var(--frame-left-edge, var(--frame-border-width));
+  border-top-right-radius: var(--notch-radius);
+}
+
+/* Bottom right: Profiles */
+.dyn-notch[data-notch="profiles"] {
+  --dyn-w: var(--frame-account-width);
+  --dyn-h: max(var(--frame-account-height), var(--frame-corner-height));
+  bottom: var(--frame-bottom-edge, var(--frame-border-width));
+  right: var(--frame-right-edge, var(--frame-border-width));
+  border-top-left-radius: var(--notch-radius);
+}
+
+/* Top center: Activities */
+.dyn-notch[data-notch="activities"] {
+  --dyn-w: var(--frame-activities-width, 14rem);
+  --dyn-h: var(--frame-corner-height);
+  top: var(--frame-top-edge);
+  left: 50%;
+  translate: -50% 0;
+  border-bottom-left-radius: var(--notch-radius);
+  border-bottom-right-radius: var(--notch-radius);
+}
+
+/* --- Concave Fillet Curve Alignment --- */
+
+.dyn-notch--frame:is([data-notch="search"], [data-notch="add"])::before { top: calc(100% - 1px); --fillet-at: 100% 100%; }
+.dyn-notch--frame:is([data-notch="search"], [data-notch="add"])::after { top: -1px; --fillet-at: 100% 100%; }
+.dyn-notch--frame[data-notch="search"]::before { left: -1px; }
+.dyn-notch--frame[data-notch="search"]::after { left: calc(100% - 1px); }
+.dyn-notch--frame[data-notch="add"]::before { right: -1px; --fillet-at: 0 100%; }
+.dyn-notch--frame[data-notch="add"]::after { right: calc(100% - 1px); --fillet-at: 0 100%; }
+.dyn-notch--frame:is([data-notch="settings"], [data-notch="profiles"])::before { bottom: calc(100% - 1px); }
+.dyn-notch--frame:is([data-notch="settings"], [data-notch="profiles"])::after { bottom: -1px; }
+.dyn-notch--frame[data-notch="settings"]::before { left: -1px; --fillet-at: 100% 0; }
+.dyn-notch--frame[data-notch="settings"]::after { left: calc(100% - 1px); --fillet-at: 100% 0; }
+.dyn-notch--frame[data-notch="profiles"]::before { right: -1px; --fillet-at: 0 0; }
+.dyn-notch--frame[data-notch="profiles"]::after { right: calc(100% - 1px); --fillet-at: 0 0; }
+.dyn-notch--frame[data-notch="activities"]::before { top: -1px; right: calc(100% - 1px); --fillet-at: 0 100%; }
+.dyn-notch--frame[data-notch="activities"]::after { top: -1px; left: calc(100% - 1px); --fillet-at: 100% 100%; }
+
+/* --- Interactive Grip Handle --- */
+
+.dyn-notch__grip {
+  position: absolute;
+  left: 50%;
+  width: 2.25rem;
+  height: 4px;
+  margin-left: -1.125rem;
+  border-radius: 999px;
+  background: rgb(21 20 15 / 0.48);
+  opacity: 0;
+  transform: scaleX(0.45);
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  transition:
+    opacity 180ms ease,
+    transform 260ms var(--notch-spring),
+    background-color 150ms ease,
+    height 150ms ease;
+}
+
+.dyn-notch__grip::before {
+  content: "";
+  position: absolute;
+  inset: -10px -16px;
+}
+
+.dyn-notch__grip:hover {
+  background: rgb(21 20 15 / 0.78);
+  height: 5px;
+  transform: scaleX(1.12) !important;
+}
+
+.dyn-notch__grip:active {
+  cursor: grabbing;
+  background: var(--notch-ink);
+  transform: scaleX(0.92) !important;
+}
+
+.dyn-notch:is([data-notch="search"], [data-notch="add"], [data-notch="activities"]) .dyn-notch__grip { bottom: 4px; }
+.dyn-notch:is([data-notch="settings"], [data-notch="profiles"]) .dyn-notch__grip { top: 4px; }
+
+.y2k-command-dock :is(.y2k-library-search, .y2k-add-form).is-expanded .dyn-notch .dyn-notch__grip,
+.y2k-command-dock[data-panel-origin="filters"]:has(.top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="settings"] .dyn-notch__grip,
+.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]):has(.top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="activities"] .dyn-notch__grip,
+.frame-corner-profiles:has(.profile-settings-menu:not(.dyn-notch-ghost)) .dyn-notch[data-notch="profiles"] .dyn-notch__grip,
+:root:has(.account-pin-viewport:not(:empty)) .dyn-notch[data-notch="profiles"] .dyn-notch__grip {
+  opacity: 0.42;
+  transform: scaleX(0.85);
+}
+
+/* ==========================================================================
+   Section 4: Expanded States, Status Badges, Inset Hints, & Panels
+   ========================================================================== */
+
+/* --- Search Status Badge --- */
+
+.y2k-command-dock .y2k-library-search.has-active-query:not(.is-expanded) {
+  width: auto;
+  max-width: min(20rem, 48vw);
+  padding-right: 0.45rem;
+  gap: 0.25rem;
+}
+
+:root:has(.y2k-command-dock .y2k-library-search.has-active-query:not(.is-expanded)) .dyn-notch[data-notch="search"] {
+  --dyn-w: calc(var(--frame-search-width) + 6.5rem);
+}
+
+.dyn-notch-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 9.5rem;
+  height: 1.55rem;
+  padding: 0 0.25rem 0 0.5rem;
+  border-radius: 999px;
+  background: rgb(21 20 15 / 0.14);
+  border: 1px solid rgb(21 20 15 / 0.22);
+  color: var(--notch-ink);
+  font-size: 0.7rem;
+  font-weight: 750;
+  white-space: nowrap;
+  animation: dynNotchIn 240ms var(--notch-spring) both;
+}
+
+.dyn-notch-status-badge__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.dyn-notch-status-badge__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(21 20 15 / 0.14);
+  color: var(--notch-ink);
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.dyn-notch-status-badge__clear:hover {
+  background: rgb(21 20 15 / 0.26);
+  transform: scale(1.08);
+}
+
+/* --- Expanded Notch Dimensions --- */
+
+:root:has(.y2k-command-dock .y2k-library-search.is-expanded) .dyn-notch[data-notch="search"] {
+  --dyn-h: calc(var(--frame-corner-height) + var(--notch-hint-h) + var(--dyn-search-picks-h, 0px));
+}
+
+:root:has(.y2k-command-dock .y2k-library-search.is-expanded .dyn-notch-quick-picks) {
+  --dyn-search-picks-h: 3.05rem;
+}
+
+:root:has(.y2k-command-dock .y2k-add-form.is-expanded) .dyn-notch[data-notch="add"] {
+  --dyn-h: calc(var(--frame-corner-height) + var(--notch-hint-h) + var(--dyn-sub-h, 0px));
+}
+
+:root:has(.y2k-command-dock[data-panel-origin="add"] .top-frame-panels[data-expanded="true"]):has(.y2k-add-form.is-expanded) .dyn-notch[data-notch="add"] {
+  --dyn-h: calc(var(--frame-corner-height) + var(--dyn-panel-h) + var(--dyn-sub-h, 0px));
+}
+
+:root:has(.y2k-command-dock[data-panel-origin="filters"] .top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="settings"] {
+  --dyn-w: var(--dyn-settings-w);
+  --dyn-h: calc(var(--frame-corner-height) + var(--dyn-panel-h));
+}
+
+:root:has(.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="activities"] {
+  --dyn-w: min(38rem, calc(100vw - 2 * var(--frame-left-edge, var(--frame-border-width))));
+  --dyn-h: calc(var(--frame-corner-height) + var(--dyn-panel-h));
+}
+
+:root:has(.frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost)) .dyn-notch[data-notch="profiles"] {
+  --dyn-w: max(var(--frame-account-width), 15rem);
+  --dyn-h: calc(var(--frame-corner-height) + var(--dyn-profile-h));
+}
+
+:root:has(.account-pin-viewport:not(:empty)) .dyn-notch[data-notch="profiles"] {
+  --dyn-w: var(--frame-account-width);
+  --dyn-h: calc(4.5rem + var(--dyn-pin-h, 16rem));
+}
+
+:root:has(.y2k-command-dock .y2k-library-search.is-expanded) .dyn-notch[data-notch="search"],
+:root:has(.y2k-command-dock .y2k-add-form.is-expanded) .dyn-notch[data-notch="add"],
+:root:has(.y2k-command-dock[data-panel-origin="filters"] .top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="settings"],
+:root:has(.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="activities"],
+:root:has(.frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost)) .dyn-notch[data-notch="profiles"],
+:root:has(.account-pin-viewport:not(:empty)) .dyn-notch[data-notch="profiles"] {
+  --notch-radius: var(--notch-radius-open);
+  transition:
+    width var(--notch-open),
+    height var(--notch-open),
+    border-radius var(--notch-open);
+}
+
+.y2k-command-dock .y2k-library-search,
+.y2k-command-dock .y2k-add-form {
+  transition: width var(--notch-close), border-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+
+.y2k-command-dock .y2k-library-search.is-expanded,
+.y2k-command-dock .y2k-add-form.is-expanded {
+  transition: width var(--notch-open), border-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+
+/* --- Notch Hints & Keyboard Shortcuts --- */
+
+.dyn-notch-hint {
+  position: absolute;
+  top: 100%;
+  left: 0.85rem;
+  right: 0.85rem;
+  z-index: 1105;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  height: var(--notch-hint-h);
+  margin: 0;
+  padding-bottom: 0.3rem;
+  color: var(--notch-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: dynNotchIn 220ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+  --dyn-in-y: -6px;
+}
+
+.dyn-notch-hint__status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dyn-notch-hint strong {
+  color: var(--notch-ink);
+  font-weight: 850;
+}
+
+.dyn-notch-hint__actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  pointer-events: auto;
+}
+
+.dyn-notch-hint__action,
+.dyn-notch-hint__close,
+.dyn-notch-hint__keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 1.7rem;
+  padding: 0 0.56rem;
+  border-radius: 999px;
+  border: 1px solid rgb(21 20 15 / 0.3);
+  background: rgb(255 253 247 / 0.96);
+  color: var(--notch-ink);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 1px 3px rgb(21 20 15 / 0.14);
+}
+
+.dyn-notch-hint__action,
+.dyn-notch-hint__close {
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.dyn-notch-hint__action:hover,
+.dyn-notch-hint__close:hover {
+  background: #fffdf7;
+  border-color: rgb(21 20 15 / 0.48);
+}
+
+.dyn-notch-hint__action--add {
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-color: #202c2c;
+  background: #202c2c;
+  color: #faf6eb;
+}
+
+.dyn-notch-hint__action--add:hover {
+  background: #2d3e3e;
+  border-color: #2d3e3e;
+  color: #fffdf7;
+}
+
+.dyn-notch-hint__close kbd {
+  padding: 0.08rem 0.28rem;
+  border-radius: 0.28rem;
+  border: 1px solid rgb(21 20 15 / 0.2);
+  background: rgb(21 20 15 / 0.06);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+/* --- Top Frame Panels & Content Styling --- */
+
+.y2k-command-dock .top-frame-panels {
+  --dyn-panel-w: var(--frame-create-width);
+  top: calc(var(--frame-top-edge) + var(--frame-corner-height));
+  right: var(--frame-right-edge, var(--frame-border-width));
+  bottom: auto;
+  left: auto;
+  width: var(--frame-create-width);
+  height: var(--dyn-panel-h);
+  max-height: none;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transition: height var(--notch-close), width var(--notch-close);
+}
+
+.y2k-command-dock .top-frame-panels[data-expanded="true"] {
+  transition: height var(--notch-open), width var(--notch-open);
+}
+
+.y2k-command-dock .top-frame-panels .top-frame-panels__content {
+  width: var(--dyn-panel-w);
+  max-height: calc(100dvh - var(--frame-top-edge) - 2 * var(--frame-corner-height) - var(--frame-bottom-edge, var(--frame-border-width)) - var(--dyn-sub-h, 0px) - 1.5rem);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.y2k-command-dock[data-panel-origin="filters"] .top-frame-panels {
+  --dyn-panel-w: var(--dyn-settings-w);
+  top: auto;
+  right: auto;
+  left: var(--frame-left-edge, var(--frame-border-width));
+  bottom: calc(var(--frame-bottom-edge, var(--frame-border-width)) + var(--frame-corner-height));
+  width: var(--frame-filter-width);
+}
+
+.y2k-command-dock[data-panel-origin="filters"] .top-frame-panels[data-expanded="true"] {
+  width: var(--dyn-settings-w);
+}
+
+.y2k-command-dock[data-panel-origin="filters"] .top-frame-panels .top-frame-panels__content {
+  max-height: calc(100dvh - var(--frame-top-edge) - 2 * var(--frame-corner-height) - var(--notch-fillet) - var(--frame-bottom-edge, var(--frame-border-width)) - 1rem);
+}
+
+.y2k-command-dock .top-frame-panel {
+  --dyn-in-y: -8px;
+  animation: dynNotchIn 240ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
+}
+
+.y2k-command-dock[data-panel-origin="filters"] .top-frame-panel {
+  --dyn-in-y: 8px;
+}
+
+.dyn-notch-ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  animation: dynNotchOut 200ms ease-out forwards !important;
+}
+
+.y2k-command-dock[data-panel-origin="filters"] .dyn-notch-ghost {
+  top: auto;
+  bottom: 0;
+}
+
+.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels {
+  --dyn-panel-w: min(38rem, calc(100vw - 2 * var(--frame-left-edge, var(--frame-border-width))));
+  top: calc(var(--frame-top-edge) + var(--frame-corner-height));
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  translate: -50% 0;
+  width: var(--frame-activities-width, 14rem);
+}
+
+.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"] {
+  width: min(38rem, calc(100vw - 2 * var(--frame-left-edge, var(--frame-border-width))));
+}
+
+.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels .top-frame-panels__content {
+  width: var(--dyn-panel-w);
+  max-height: calc(100dvh - var(--frame-top-edge) - 2 * var(--frame-corner-height) - var(--notch-fillet) - var(--frame-bottom-edge, var(--frame-border-width)) - 1.5rem);
+}
+
+.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panel {
+  --dyn-in-y: -8px;
+}
+
+.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .dyn-notch-ghost {
+  top: 0;
+  bottom: auto;
+}
+
+/* --- Panel Keyframe Animations --- */
+
+@keyframes dynNotchIn {
+  from { opacity: 0; transform: translateY(var(--dyn-in-y, 8px)) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes dynNotchOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes dynNotchFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* --- Component Surface Lists & Recommendations --- */
+
+.y2k-command-dock .top-frame-panels .movie-wall-filters__panel.settings-menu,
+.y2k-command-dock .top-frame-panels .frame-games-menu,
+.y2k-command-dock .top-frame-panels .frame-movie-picker,
+.y2k-command-dock .top-frame-panels .frame-messages-panel {
+  color: var(--notch-ink);
+}
+
+.y2k-command-dock .top-frame-panels [role="listbox"] {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--notch-ink);
+}
+
+.y2k-command-dock .top-frame-panels [role="listbox"] > div {
+  padding: 0.2rem 0.35rem 0.45rem;
+  gap: 0.25rem;
+}
+
+.y2k-command-dock .top-frame-panels [role="listbox"] [role="presentation"] {
+  margin-top: 0.35rem;
+  padding: 0.35rem 0.4rem 0.22rem;
+  border-bottom: 1px solid rgb(21 20 15 / 0.12);
+}
+
+.y2k-command-dock .top-frame-panels [role="listbox"] [role="presentation"]:first-child {
+  margin-top: 0;
+}
+
+.y2k-command-dock .top-frame-panels [role="listbox"] [role="presentation"] > span {
+  color: var(--notch-ink-soft);
+  font-size: 0.68rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+}
+
+.y2k-command-dock .top-frame-panels [role="listbox"] :is(.text-white, .text-slate-100, .text-slate-200) {
+  color: var(--notch-ink);
+  font-weight: 750;
+}
+
+.y2k-command-dock .top-frame-panels [role="listbox"] :is(.text-slate-300, .text-slate-400, .text-slate-500, .text-indigo-200, .text-indigo-300\/90) {
+  color: var(--notch-ink-soft);
+  font-weight: 600;
+}
+
+.y2k-command-dock .top-frame-panels [role="option"] {
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.72rem;
+  border: 1px solid transparent;
+  background: transparent;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.y2k-command-dock .top-frame-panels [role="option"]:hover {
+  background: rgb(255 251 242 / 0.72);
+  border-color: rgb(21 20 15 / 0.16);
+}
+
+.y2k-command-dock .top-frame-panels [role="option"][aria-selected="true"] {
+  background: rgb(255 252 244 / 0.94);
+  border-color: #202c2c;
+  box-shadow: 0 2px 8px rgb(21 20 15 / 0.12), inset 3px 0 0 #f5c451;
+  color: var(--notch-ink);
+  transform: translateX(2px);
+}
+
+.y2k-command-dock .top-frame-panels [role="option"] > span:first-child {
+  border-radius: 0.42rem;
+  border: 1px solid rgb(21 20 15 / 0.18);
+  background: rgb(21 20 15 / 0.08);
+  box-shadow: 0 2px 5px rgb(21 20 15 / 0.14);
+}
+
+.y2k-command-dock .top-frame-panels [role="option"] > span:last-child.rounded-full {
+  padding: 0.26rem 0.62rem;
+  border-color: rgb(21 20 15 / 0.28);
+  background: rgb(255 251 242 / 0.85);
+  color: var(--notch-ink);
+  font-weight: 800;
+}
+
+.y2k-command-dock .top-frame-panels [role="option"][aria-selected="true"] > span:last-child.rounded-full {
+  border-color: #202c2c;
+  background: #202c2c;
+  color: #faf6eb;
+}
+
+.y2k-command-dock .top-frame-panels [role="listbox"] [role="status"] {
+  padding: 0.85rem 0.75rem;
+  color: var(--notch-ink-soft);
+  font-weight: 650;
+}
+
+.y2k-command-dock .top-frame-panels .workspace-search__loading-stage {
+  padding: 0.45rem;
+}
+
+.y2k-command-dock .top-frame-panels .workspace-search__loading-stage > div:first-child {
+  border-color: rgb(21 20 15 / 0.14);
+  color: var(--notch-ink-soft);
+}
+
+.y2k-command-dock .top-frame-panels .workspace-search__loading-stage .bg-indigo-400 {
+  background: #202c2c;
+}
+
+.y2k-command-dock .top-frame-panels .workspace-search__skeleton-row {
+  background: rgb(255 251 242 / 0.62);
+  border-color: rgb(21 20 15 / 0.12);
+}
+
+.y2k-command-dock .top-frame-panels .workspace-search__shimmer-block {
+  background: rgb(21 20 15 / 0.12);
+}
+
+/* Subbar / Recommend footer row inside Add notch */
+:root:has(.y2k-command-dock__subbar) {
+  --dyn-sub-h: 3.1rem;
+}
+
+.y2k-command-dock .y2k-command-dock__subbar {
+  display: flex;
+  align-items: center;
+  top: calc(var(--frame-top-edge) + var(--frame-corner-height) + var(--notch-hint-h));
+  right: var(--frame-right-edge, var(--frame-border-width));
+  width: var(--frame-create-width);
+  max-width: none;
+  height: var(--dyn-sub-h);
+  margin: 0;
+  padding: 0.25rem 0.75rem 0.45rem;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  border-top: 1px solid rgb(21 20 15 / 0.12);
+  background: transparent;
+  animation: dynNotchIn 240ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+  --dyn-in-y: -6px;
+  transition: top var(--notch-open);
+}
+
+.y2k-command-dock[data-panel-origin="add"]:has(.top-frame-panels[data-expanded="true"]) .y2k-command-dock__subbar {
+  top: calc(var(--frame-top-edge) + var(--frame-corner-height) + var(--dyn-panel-h));
+}
+
+.y2k-command-dock .y2k-command-dock__subbar :is(.curved-library-search__secondary-actions, .curved-library-search__selection) {
+  min-width: 0;
+  border-radius: 999px;
+  border-color: rgb(21 20 15 / 0.24);
+  background: rgb(255 251 242 / 0.88);
+  box-shadow: 0 1px 2px rgb(21 20 15 / 0.12);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--notch-ink);
+}
+
+.y2k-command-dock .y2k-command-dock__subbar .curved-library-search__selection > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.y2k-command-dock .y2k-command-dock__subbar :is(button, strong) {
+  color: var(--notch-ink);
+  white-space: nowrap;
+}
+
+.y2k-command-dock > .workspace-search__error {
+  position: fixed;
+  top: calc(var(--frame-top-edge) + var(--frame-corner-height) + var(--notch-hint-h) + var(--dyn-sub-h, 0px) + 0.4rem);
+  right: var(--frame-right-edge, var(--frame-border-width));
+  left: auto;
+  width: min(var(--frame-create-width), calc(100vw - 2 * var(--frame-right-edge, var(--frame-border-width))));
+  margin-top: 0;
+  pointer-events: auto;
+  color: #7a1616;
+  background: rgb(254 242 242 / 0.96);
+  border-color: rgb(185 28 28 / 0.35);
+  box-shadow: 0 8px 24px rgb(21 20 15 / 0.18);
+}
+
+/* --- Profiles Menu inside Account Notch --- */
+
+.frame-corner-profiles .profile-settings-menu {
+  --dyn-in-y: 12px;
+  position: absolute;
+  top: auto;
+  right: 0;
+  bottom: 100%;
+  width: 15rem;
+  max-width: calc(100vw - 2 * var(--frame-left-edge, var(--frame-border-width)));
+  padding: 0.6rem 0.5rem 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--notch-ink);
+  opacity: 1;
+  transform: none;
+  transition: none;
+  animation: dynNotchIn 320ms cubic-bezier(0.2, 0.8, 0.2, 1) 110ms both;
+}
+
+.frame-corner-profiles .profile-settings-menu.dyn-notch-ghost {
+  top: auto;
+  left: auto;
+  right: 0;
+  bottom: 100%;
+}
+
+.frame-corner-profiles .profile-settings-header {
+  padding: 0.2rem 0.5rem 0.45rem;
+  border-bottom: 1px solid rgb(21 20 15 / 0.16);
+  background: transparent;
+}
+
+.frame-corner-profiles .profile-settings-title {
+  color: var(--notch-ink);
+  font-size: 0.95rem;
+  font-weight: 850;
+}
+
+.frame-corner-profiles .profile-settings-subtitle {
+  color: var(--notch-ink-soft);
+  font-weight: 650;
+}
+
+.frame-corner-profiles .profile-settings-section {
+  padding: 0.35rem 0 0.25rem;
+}
+
+.frame-corner-profiles .profile-settings-action-btn {
+  color: var(--notch-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  border-radius: 0.6rem;
+}
+
+.frame-corner-profiles .profile-settings-action-btn:hover {
+  background: rgb(21 20 15 / 0.08);
+  color: var(--notch-ink);
+}
+
+.frame-corner-profiles .profile-settings-action-btn.is-logout,
+.frame-corner-profiles .profile-settings-action-btn.is-logout:hover {
+  color: #7a1616;
+}
+
+.frame-corner-profiles .profile-settings-action-btn.is-logout:hover {
+  background: rgb(122 22 22 / 0.1);
+}
+
+.frame-corner-profiles .app-header__profile-backdrop {
+  background: transparent;
+}
+
+:root:has(.frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost)) .chat-fab-anchor {
+  display: none;
+}
+
+/* --- Island Fields & Capsule Inset Controls --- */
+
+.y2k-command-dock .y2k-symbol-control.is-expanded,
+.y2k-command-dock .y2k-symbol-control:focus-within {
+  box-shadow: none;
+}
+
+.y2k-command-dock :is(.y2k-library-search, .y2k-add-form).is-expanded {
+  --island-field-h: 2.6rem;
+  --island-icon-w: 2.75rem;
+  align-items: center;
+}
+
+.y2k-command-dock :is(.y2k-library-search, .y2k-add-form).is-expanded .y2k-symbol-control__trigger {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 var(--island-icon-w);
+  width: var(--island-icon-w);
+  min-width: 0;
+  height: var(--island-field-h);
+  margin-right: calc(-1 * var(--island-icon-w));
+  padding: 0 0 0 0.5rem;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  transform: none;
+}
+
+.y2k-command-dock :is(.y2k-library-search, .y2k-add-form).is-expanded .y2k-symbol-control__trigger .frame-command-label {
+  display: none;
+}
+
+.y2k-command-dock :is(.y2k-library-search, .y2k-add-form).is-expanded .y2k-symbol-control__trigger .frame-command-art {
+  display: block;
+  width: 1.55rem;
+  height: 1.55rem;
+  margin: 0;
+}
+
+.y2k-command-dock :is(.y2k-library-search, .y2k-add-form).is-expanded .y2k-symbol-control__field {
+  align-self: center;
+  height: var(--island-field-h);
+  gap: 0.3rem;
+  padding: 0 0.3rem 0 calc(var(--island-icon-w) + 0.15rem);
+  border-radius: 999px;
+  background: rgb(255 253 248 / 0.88);
+  box-shadow: inset 0 1px 2px rgb(21 20 15 / 0.14), inset 0 0 0 1.25px rgb(21 20 15 / 0.24);
+  transition: box-shadow 180ms ease-out, background-color 180ms ease-out;
+}
+
+.y2k-command-dock :is(.y2k-library-search, .y2k-add-form).is-expanded .y2k-symbol-control__field:focus-within {
+  background: rgb(255 254 250 / 0.98);
+  box-shadow:
+    inset 0 1px 2px rgb(21 20 15 / 0.12),
+    inset 0 0 0 1.5px #182324,
+    0 0 0 3px rgb(245 196 81 / 0.48),
+    0 0 18px rgb(245 196 81 / 0.34);
+}
+
+.y2k-command-dock .y2k-symbol-control .y2k-search-capsule__input,
+.y2k-command-dock .y2k-symbol-control .y2k-search-capsule__input:focus-visible {
+  height: 100%;
+  padding: 0 0.2rem;
+  outline: none;
+  color: var(--notch-ink);
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.y2k-command-dock .y2k-symbol-control .y2k-search-capsule__input::placeholder {
+  color: color-mix(in srgb, var(--notch-ink-soft) 92%, transparent);
+  font-weight: 600;
+}
+
+.y2k-command-dock .y2k-symbol-control .y2k-search-capsule__kbd {
+  flex: 0 0 auto;
+  min-width: 1.4rem;
+  height: 1.4rem;
+  margin-right: 0.35rem;
+  padding: 0 0.35rem;
+  border: 1px solid rgb(21 20 15 / 0.2);
+  border-bottom-width: 2px;
+  border-radius: 0.4rem;
+  background: rgb(255 255 255 / 0.35);
+  color: var(--notch-ink-soft);
+  font-size: 0.68rem;
+  box-shadow: none;
+}
+
+.y2k-command-dock .y2k-symbol-control .y2k-search-capsule__clear {
+  flex: 0 0 auto;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 999px;
+  background: rgb(21 20 15 / 0.1);
+  color: var(--notch-ink);
+}
+
+.y2k-command-dock .y2k-symbol-control .y2k-search-capsule__clear:hover {
+  background: rgb(21 20 15 / 0.18);
+}
+
+.y2k-command-dock .y2k-symbol-control .y2k-search-capsule__submit {
+  flex: 0 0 auto;
+  height: 2rem;
+  padding: 0 0.85rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--notch-ink);
+  color: #f3ecd9;
+  font-size: 0.8rem;
+  font-weight: 750;
+  box-shadow: none;
+}
+
+.y2k-command-dock .y2k-symbol-control :is(.y2k-search-capsule__clear, .y2k-search-capsule__submit):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgb(255 240 200 / 0.95), 0 0 0 4px rgb(21 20 15 / 0.55);
+}
+
+.y2k-command-dock .y2k-command-dock__subbar .curved-library-search__secondary-actions {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: none;
+}
+
+.y2k-command-dock .y2k-command-dock__subbar .curved-library-search__secondary-actions button {
+  display: inline-flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.35rem;
+  width: auto;
+  min-width: max-content;
+}
+
+/* ==========================================================================
+   Section 5: Scrim, Physics, Accessibility, TV, & Mobile Responsiveness
+   ========================================================================== */
+
+/* --- Backdrop Scrim & Poster Blur --- */
+
+.dyn-notch-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 79;
+  background: transparent;
+  pointer-events: none;
+  cursor: pointer;
+}
+
+body:has(.y2k-command-dock .y2k-library-search.is-expanded) .dyn-notch-scrim,
+body:has(.y2k-command-dock .y2k-add-form.is-expanded) .dyn-notch-scrim,
+body:has(.y2k-command-dock .top-frame-panels[data-expanded="true"]) .dyn-notch-scrim,
+body:has(.frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost)) .dyn-notch-scrim,
+body:has(.account-pin-viewport:not(:empty)) .dyn-notch-scrim {
+  pointer-events: auto;
+}
+
+.movies-wall-container :is(.movie-library-grid, .drift-wall) {
+  transition: filter 320ms ease;
+}
+
+body:has(.y2k-command-dock .y2k-library-search.is-expanded) .movies-wall-container :is(.movie-library-grid, .drift-wall),
+body:has(.y2k-command-dock .y2k-add-form.is-expanded) .movies-wall-container :is(.movie-library-grid, .drift-wall),
+body:has(.y2k-command-dock .top-frame-panels[data-expanded="true"]) .movies-wall-container :is(.movie-library-grid, .drift-wall),
+body:has(.frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost)) .movies-wall-container :is(.movie-library-grid, .drift-wall),
+body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-library-grid, .drift-wall) {
+  filter: brightness(0.45) saturate(0.75) blur(4px);
+}
+
+/* --- Peek Physics, Drag, & Magnetic Hover --- */
+
+.dyn-notch {
+  width: calc(var(--dyn-w) + var(--dyn-peek, 0px) + var(--dyn-pull-x, 0px) * 0.65 - var(--dyn-press, 0) * 3px);
+  height: max(2.25rem, calc(var(--dyn-h) + var(--dyn-peek, 0px) * 0.75 + var(--dyn-drag-h, 0px) + var(--dyn-pull-y, 0px) * 0.65 - var(--dyn-press, 0) * 2px));
+}
+
+.dyn-notch:is([data-notch="search"], [data-notch="add"], [data-notch="activities"]) {
+  transform-origin: top center;
+}
+
+.dyn-notch:is([data-notch="settings"], [data-notch="profiles"]) {
+  transform-origin: bottom center;
+}
+
+[data-dragging="true"] .dyn-notch,
+.dyn-notch[data-dragging="true"] {
+  transition: border-radius 120ms ease !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:has(.y2k-library-search:not(.is-expanded):has(:focus-visible)) .dyn-notch[data-notch="search"],
+  :root:has(.y2k-add-form:not(.is-expanded):has(:focus-visible)) .dyn-notch[data-notch="add"],
+  :root:has(.y2k-command-dock:not(:has(.top-frame-panels[data-expanded="true"])) .y2k-command-dock__activities:not(.is-expanded):has(:focus-visible)) .dyn-notch[data-notch="activities"],
+  :root:has(.y2k-command-dock:not(:has(.top-frame-panels[data-expanded="true"])) .y2k-command-dock__filters:has(:focus-visible)) .dyn-notch[data-notch="settings"],
+  :root:not(:has(.account-pin-viewport:not(:empty))):has(.frame-corner-profiles:not(:has(.profile-settings-menu:not(.dyn-notch-ghost))):has(:focus-visible)) .dyn-notch[data-notch="profiles"] {
+    --dyn-peek: var(--notch-peek);
+  }
+  :root :is(.y2k-library-search, .y2k-add-form, .y2k-command-dock__activities):not(.is-expanded):has(:focus-visible) .dyn-notch .dyn-notch__grip,
+  :root .y2k-command-dock:not(:has(.top-frame-panels[data-expanded="true"])) :is(.y2k-command-dock__filters, .y2k-command-dock__activities):has(:focus-visible) .dyn-notch .dyn-notch__grip,
+  :root:not(:has(.account-pin-viewport:not(:empty))) .frame-corner-profiles:not(:has(.profile-settings-menu:not(.dyn-notch-ghost))):has(:focus-visible) .dyn-notch .dyn-notch__grip {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root:not(.is-tv-runtime, .is-silk-browser):has(.y2k-library-search:not(.is-expanded):hover) .dyn-notch[data-notch="search"],
+  :root:not(.is-tv-runtime, .is-silk-browser):has(.y2k-add-form:not(.is-expanded):hover) .dyn-notch[data-notch="add"],
+  :root:not(.is-tv-runtime, .is-silk-browser):has(.y2k-command-dock:not(:has(.top-frame-panels[data-expanded="true"])) .y2k-command-dock__activities:not(.is-expanded):hover) .dyn-notch[data-notch="activities"],
+  :root:not(.is-tv-runtime, .is-silk-browser):has(.y2k-command-dock:not(:has(.top-frame-panels[data-expanded="true"])) .y2k-command-dock__filters:hover) .dyn-notch[data-notch="settings"],
+  :root:not(.is-tv-runtime, .is-silk-browser):not(:has(.account-pin-viewport:not(:empty))):has(.frame-corner-profiles:not(:has(.profile-settings-menu:not(.dyn-notch-ghost))):hover) .dyn-notch[data-notch="profiles"] {
+    --dyn-peek: var(--notch-peek);
+  }
+  :root:not(.is-tv-runtime, .is-silk-browser) :is(.y2k-library-search, .y2k-add-form, .y2k-command-dock__activities):not(.is-expanded):hover .dyn-notch .dyn-notch__grip,
+  :root:not(.is-tv-runtime, .is-silk-browser) .y2k-command-dock:not(:has(.top-frame-panels[data-expanded="true"])) :is(.y2k-command-dock__filters, .y2k-command-dock__activities):hover .dyn-notch .dyn-notch__grip,
+  :root:not(.is-tv-runtime, .is-silk-browser):not(:has(.account-pin-viewport:not(:empty))) .frame-corner-profiles:not(:has(.profile-settings-menu:not(.dyn-notch-ghost))):hover .dyn-notch .dyn-notch__grip {
+    opacity: 1;
+    transform: none;
+  }
+  :root:not(.is-tv-runtime, .is-silk-browser) :is(.y2k-library-search, .y2k-add-form, .y2k-command-dock__filters, .y2k-command-dock__activities, .frame-corner-profiles) :is(.y2k-symbol-control__trigger, .movie-wall-filters__trigger, .frame-games-trigger, .frame-picker-trigger, .frame-messages-trigger, .frame-quiz-trigger, .profiles-switcher-row) {
+    transform: translate3d(calc(var(--dyn-pull-x, 0px) * 0.45), calc(var(--dyn-pull-y, 0px) * 0.45), 0) scale(calc(1 - var(--dyn-press, 0) * 0.03));
+    transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+/* --- Reduced Motion --- */
+
+@media (prefers-reduced-motion: reduce) {
+  .dyn-notch,
+  .dyn-notch[class],
+  .y2k-command-dock .top-frame-panels,
+  .y2k-command-dock .top-frame-panels[data-expanded="true"],
+  .y2k-command-dock .y2k-library-search,
+  .y2k-command-dock .y2k-add-form {
+    transition: none !important;
+  }
+  .y2k-command-dock .top-frame-panel,
+  .frame-corner-profiles .profile-settings-menu,
+  .dyn-notch-hint {
+    animation: dynNotchFade 160ms ease both;
+  }
+  .movies-wall-container :is(.movie-library-grid, .drift-wall) {
+    transition: none;
+  }
+}
+
+/* --- TV & Silk Browser Adaptations --- */
+
+:is(.is-tv-runtime, .is-silk-browser) .dyn-notch,
+:is(.is-tv-runtime, .is-silk-browser) .dyn-notch::before {
+  filter: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+:is(.is-tv-runtime, .is-silk-browser) .movies-wall-container :is(.movie-library-grid, .drift-wall) {
+  transition: opacity 300ms ease;
+}
+
+:is(.is-tv-runtime, .is-silk-browser) body:has(.y2k-command-dock .y2k-library-search.is-expanded) .movies-wall-container :is(.movie-library-grid, .drift-wall),
+:is(.is-tv-runtime, .is-silk-browser) body:has(.y2k-command-dock .y2k-add-form.is-expanded) .movies-wall-container :is(.movie-library-grid, .drift-wall),
+:is(.is-tv-runtime, .is-silk-browser) body:has(.y2k-command-dock .top-frame-panels[data-expanded="true"]) .movies-wall-container :is(.movie-library-grid, .drift-wall),
+:is(.is-tv-runtime, .is-silk-browser) body:has(.frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost)) .movies-wall-container :is(.movie-library-grid, .drift-wall) {
+  filter: none;
+  opacity: 0.42;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.is-tv-runtime, .is-silk-browser) .movies-wall-container :is(.movie-library-grid, .drift-wall) {
+    transition: none;
+  }
+}
+
+.is-tv-runtime .y2k-command-dock .y2k-symbol-control .y2k-search-capsule__kbd {
+  display: none;
+}
+
+.is-tv-runtime .y2k-command-dock :is(.y2k-library-search, .y2k-add-form).is-expanded .y2k-symbol-control__field:focus-within {
+  box-shadow: inset 0 0 0 2px rgb(244 233 140 / 0.95), 0 0 0 4px #183b48;
+}
+
+.is-tv-runtime .y2k-command-dock .dyn-notch-hint {
+  font-size: 0.88rem;
+}
+
+/* --- Mobile Responsiveness (Touch screens <= 600px & phone landscape) --- */
+
+@media (hover: none), (pointer: coarse) {
+  .y2k-command-dock .y2k-symbol-control .y2k-search-capsule__kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+  :root {
+    --notch-radius: 1.1rem;
+    --notch-fillet: 12px;
+  }
+  .dyn-notch:is([data-notch="search"], [data-notch="add"], [data-notch="activities"]) {
+    top: var(--frame-border-top-width);
+    --dyn-h: calc(var(--frame-top-edge) - var(--frame-border-top-width) + var(--frame-corner-height));
+  }
+  .dyn-notch--frame:is([data-notch="search"], [data-notch="add"])::after,
+  .dyn-notch--frame[data-notch="activities"]::before,
+  .dyn-notch--frame[data-notch="activities"]::after {
+    top: -1px;
+  }
+  .dyn-notch[data-notch="settings"] {
+    bottom: var(--frame-border-width);
+    --dyn-h: calc(var(--frame-bottom-edge) - var(--frame-border-width) + var(--frame-corner-height));
+  }
+  .dyn-notch[data-notch="profiles"] {
+    bottom: var(--frame-border-width);
+    --dyn-h: calc(var(--frame-bottom-edge) - var(--frame-border-width) + max(var(--frame-account-height), var(--frame-corner-height)));
+  }
+  :root:has(.y2k-command-dock[data-panel-origin="filters"] .top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="settings"] {
+    --dyn-h: calc(var(--frame-bottom-edge) - var(--frame-border-width) + var(--frame-corner-height) + var(--dyn-panel-h));
+  }
+  :root:has(.frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost)) .dyn-notch[data-notch="profiles"] {
+    --dyn-h: calc(var(--frame-bottom-edge) - var(--frame-border-width) + var(--frame-corner-height) + var(--dyn-profile-h));
+  }
+  :root:has(.y2k-library-search.is-expanded) .viewport-frame .dyn-notch--frame:is([data-notch="add"], [data-notch="activities"]),
+  :root:has(.y2k-add-form.is-expanded) .viewport-frame .dyn-notch--frame:is([data-notch="search"], [data-notch="activities"]) {
+    visibility: hidden;
+  }
+  .y2k-command-dock .y2k-command-dock__filters {
+    bottom: var(--frame-bottom-edge);
+  }
+  .frame-corner-profiles {
+    bottom: var(--frame-bottom-edge);
+  }
+  .account-pin-viewport {
+    bottom: calc(var(--frame-bottom-edge) + 4.5rem);
+  }
+  .y2k-command-dock[data-panel-origin="filters"] .top-frame-panels {
+    bottom: calc(var(--frame-bottom-edge) + var(--frame-corner-height));
+  }
+  .y2k-command-dock[data-panel-origin="filters"] .top-frame-panels .top-frame-panels__content {
+    max-height: calc(100dvh - var(--frame-top-edge) - 2 * var(--frame-corner-height) - var(--notch-fillet) - var(--frame-bottom-edge) - 1rem);
+  }
+  .y2k-command-dock .top-frame-panels .top-frame-panels__content {
+    max-height: calc(100dvh - var(--frame-top-edge) - 2 * var(--frame-corner-height) - var(--frame-bottom-edge) - var(--dyn-sub-h, 0px) - 1.5rem);
+  }
+  .y2k-command-dock .y2k-symbol-control__trigger.y2k-symbol-control__trigger--artwork {
+    flex: 0 0 100%;
+    width: 100%;
+    min-width: 44px;
+    min-height: 44px;
+    height: 100%;
+    gap: 0;
+  }
+  .y2k-command-dock .y2k-symbol-control.is-expanded .y2k-symbol-control__trigger--artwork {
+    flex-basis: 3rem;
+    width: 3rem;
+  }
+  .y2k-command-dock .frame-command-art {
+    width: 2.15rem;
+    height: 2.15rem;
+  }
+  .y2k-command-dock .movie-wall-filters__trigger {
+    min-width: 44px;
+    min-height: 44px;
+    height: 100%;
+    padding: 0.04rem 0.1rem !important;
+    gap: 0.02rem !important;
+  }
+  .y2k-command-dock .movie-wall-filters__trigger-art {
+    width: 2.05rem;
+    height: 2.05rem;
+  }
+  .y2k-command-dock .movie-wall-filters__trigger[data-watch-status] .movie-wall-filters__trigger-art {
+    width: 3.1rem;
+    height: 2.05rem;
+  }
+  .y2k-command-dock .movie-wall-filters__chevron {
+    width: 10px;
+    height: 10px;
+    margin-top: -0.14rem;
+  }
+  .frame-corner-profiles {
+    padding: 0.08rem 0.14rem;
+  }
+  .y2k-command-dock__profiles .profiles-switcher-row {
+    gap: 0.18rem;
+  }
+  .y2k-command-dock__profiles .profile-switcher-btn,
+  .y2k-command-dock__profiles .profile-switcher-btn.is-logged-in,
+  .y2k-command-dock__profiles .profile-switcher-btn.is-active,
+  .y2k-command-dock__profiles .profile-switcher-btn.is-logged-out {
+    width: 2.55rem;
+    min-height: 44px;
+    gap: 0;
+    margin: 0;
+  }
+  .y2k-command-dock__profiles .profile-switcher-btn .profile-switcher-face-wrap,
+  .y2k-command-dock__profiles .profile-switcher-btn.is-logged-in .profile-switcher-face-wrap,
+  .y2k-command-dock__profiles .profile-switcher-btn.is-active .profile-switcher-face-wrap,
+  .y2k-command-dock__profiles .profile-switcher-btn.is-logged-out .profile-switcher-face-wrap {
+    width: 2.35rem;
+    height: 2.35rem;
+    padding: 0;
+  }
+  .y2k-command-dock__profiles .profile-switcher-btn[data-current="true"]::after {
+    bottom: 0.24rem;
+    right: 0.14rem;
+    width: 0.46rem;
+    height: 0.46rem;
+  }
+  .y2k-command-dock .y2k-command-dock__subbar {
+    top: calc(var(--frame-top-edge) + var(--frame-corner-height));
+  }
+  :root:has(.y2k-command-dock .top-frame-panels[data-expanded="true"]) .chat-fab-anchor {
+    display: none;
+  }
+  .dyn-notch-hint__keys,
+  .dyn-notch-hint__close kbd {
+    display: none;
+  }
+  .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__close,
+  .frame-panel-heading button:not(.frame-panel-heading__switch) {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .top-frame-panels .movie-wall-filters__panel.settings-menu :is(.settings-menu__opt, .settings-menu__chip, .settings-switch) {
+    min-height: 2.45rem;
+    padding: 0.3rem 0.72rem;
+    font-size: 0.82rem;
+  }
+  .movie-wall-filters__tags {
+    left: calc(var(--frame-left-edge, 4px) + var(--frame-filter-width, 4.1rem) + 0.45rem);
+    bottom: calc(var(--frame-bottom-edge, 4px) + 0.38rem);
+    max-width: calc(
+      100vw - var(--frame-left-edge, 4px) - var(--frame-right-edge, 4px)
+      - var(--frame-filter-width, 4.1rem) - var(--frame-account-width, 5.6rem) - 1rem
+    );
+  }
+  .movie-wall-filters__tag {
+    min-height: 2.25rem;
+    font-size: 0.76rem;
+  }
+  :root:has(.y2k-command-dock__subbar) {
+    --dyn-sub-h: 3.5rem;
+  }
+}
+
+/* Instant high-contrast tooltips on hover/focus-visible for icon-only notch triggers (never visible at rest) */
+.y2k-command-dock [data-notch-tip],
+.frame-corner-profiles [data-notch-tip] {
+  position: relative;
+}
+
+.y2k-command-dock [data-notch-tip]::before,
+.frame-corner-profiles [data-notch-tip]::before {
+  content: attr(data-notch-tip);
+  position: absolute;
+  z-index: 1260;
+  padding: 0.28rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 246, 235, 0.24);
+  background: rgba(11, 14, 22, 0.95);
+  color: #faf6eb;
+  font-family: var(--font-interface, var(--font-body, system-ui, sans-serif));
+  font-size: 0.72rem;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 130ms ease, transform 130ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.y2k-command-dock .y2k-library-search [data-notch-tip]::before {
+  top: calc(100% + 0.5rem);
+  left: 0.15rem;
+  transform: translateY(-4px);
+}
+
+.y2k-command-dock .y2k-add-form [data-notch-tip]::before {
+  top: calc(100% + 0.5rem);
+  right: 0.15rem;
+  transform: translateY(-4px);
+}
+
+.y2k-command-dock .y2k-command-dock__activities [data-notch-tip]::before {
+  top: calc(100% + 0.5rem);
+  left: 50%;
+  transform: translateX(-50%) translateY(-4px);
+}
+
+.y2k-command-dock .y2k-command-dock__filters [data-notch-tip]::before {
+  bottom: calc(100% + 0.5rem);
+  left: 0.15rem;
+  transform: translateY(4px);
+}
+
+.frame-corner-profiles [data-notch-tip]::before {
+  bottom: calc(100% + 0.5rem);
+  right: 0.1rem;
+  transform: translateY(4px);
+}
+
+.y2k-command-dock [data-notch-tip]:not([aria-expanded="true"]):focus-visible::before,
+.frame-corner-profiles [data-notch-tip]:not([aria-expanded="true"]):focus-visible::before {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.y2k-command-dock .y2k-command-dock__activities [data-notch-tip]:not([aria-expanded="true"]):focus-visible::before {
+  transform: translateX(-50%) translateY(0);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .y2k-command-dock :not(.is-expanded) > [data-notch-tip]:not([aria-expanded="true"]):hover::before,
+  .y2k-command-dock :not(.is-expanded) > .y2k-search-capsule > [data-notch-tip]:not([aria-expanded="true"]):hover::before,
+  .y2k-command-dock .y2k-command-dock__filters [data-notch-tip]:not([aria-expanded="true"]):hover::before,
+  .frame-corner-profiles [data-notch-tip]:not([aria-expanded="true"]):hover::before {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
+
+  .y2k-command-dock .y2k-command-dock__activities [data-notch-tip]:not([aria-expanded="true"]):hover::before {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* Uniform high-contrast keyboard focus rings across all notch triggers */
+.y2k-command-dock :is(
+  .y2k-symbol-control__trigger,
+  .movie-wall-filters__trigger,
+  .frame-games-trigger,
+  .frame-picker-trigger,
+  .frame-messages-trigger,
+  .frame-quiz-trigger,
+  .frame-activities-trigger
+):focus-visible,
+.frame-corner-profiles .profile-switcher-btn:focus-visible {
+  outline: 2.5px solid #090b10 !important;
+  outline-offset: -3px !important;
+  box-shadow: 0 0 0 3px #f5c451 !important;
+  border-radius: 0.75rem !important;
+}
+
+/* Mobile scroll-to-hide chrome (compositor-only transforms, paused when any notch/panel is open) */
+@media (max-width: 600px) and (prefers-reduced-motion: no-preference), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .y2k-command-dock :is(.y2k-library-search, .y2k-add-form) > :not(.dyn-notch),
+  .y2k-command-dock__activities > :not(.dyn-notch),
+  .y2k-command-dock__filters > :not(.dyn-notch),
+  .frame-corner-profiles > :not(.dyn-notch),
+  .movie-wall-filters__tags {
+    transition:
+      transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 180ms ease;
+  }
+
+  .dyn-notch {
+    transition:
+      width var(--notch-close),
+      height var(--notch-close),
+      border-radius var(--notch-close),
+      transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 180ms ease;
+  }
+
+  :root[data-mobile-chrome-hidden="true"]:not(
+    :has(.y2k-library-search.is-expanded),
+    :has(.y2k-add-form.is-expanded),
+    :has(.top-frame-panels[data-expanded="true"]),
+    :has(.frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost)),
+    :has(.account-pin-viewport:not(:empty)),
+    :has(.movie-details-modal)
+  ) :is(
+    .y2k-command-dock :is(.y2k-library-search, .y2k-add-form) > :not(.dyn-notch),
+    .y2k-command-dock__activities > :not(.dyn-notch),
+    .dyn-notch[data-notch="search"],
+    .dyn-notch[data-notch="add"],
+    .dyn-notch[data-notch="activities"]
+  ) {
+    transform: translate3d(0, calc(-100% - var(--frame-top-edge, 4px) - 24px), 0) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  :root[data-mobile-chrome-hidden="true"]:not(
+    :has(.y2k-library-search.is-expanded),
+    :has(.y2k-add-form.is-expanded),
+    :has(.top-frame-panels[data-expanded="true"]),
+    :has(.frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost)),
+    :has(.account-pin-viewport:not(:empty)),
+    :has(.movie-details-modal)
+  ) :is(
+    .y2k-command-dock__filters > :not(.dyn-notch),
+    .frame-corner-profiles > :not(.dyn-notch),
+    .movie-wall-filters__tags,
+    .dyn-notch[data-notch="settings"],
+    .dyn-notch[data-notch="profiles"]
+  ) {
+    transform: translate3d(0, calc(100% + var(--frame-bottom-edge, 4px) + 24px), 0) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+}
