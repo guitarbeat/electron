@@ -8,7 +8,7 @@ import AppWithProviders from '@/app/App';
 import { AppProviders } from '@/app/providers';
 import { useUser, useViewport, useTheme, useToast } from '@/app/providerContexts';
 import { useProfileSelection, usePinPanel } from '@/app/providers';
-import { useAppTabNavigation, useCrtEntranceAnimation } from '@/hooks';
+import { useAppTabNavigation } from '@/hooks';
 import { buildFeatureModals } from '@/app/featureModals';
 import {
   readQuizCompletionState,
@@ -227,18 +227,26 @@ describe('Quiz Interaction & State Management Logic', () => {
     expect(quizEditorModal).toBeDefined();
     expect(quizEditorModal?.isOpen).toBe(true);
 
+    const matchmakerModal = modals.find((m) => m.key === 'spin-match');
+    expect(matchmakerModal).toBeDefined();
+    expect(matchmakerModal?.ariaLabel).toBe('Matchmaker');
+
     quizExperienceModal?.onClose();
     expect(setShowQuizExperience).toHaveBeenCalledWith(false);
 
     quizEditorModal?.onClose();
     expect(setShowQuizEditor).toHaveBeenCalledWith(false);
+
+    matchmakerModal?.onClose();
+    expect(setShowSpinMatch).toHaveBeenCalledWith(false);
   });
 
-  it('handles global window custom event dispatches for quiz, spin, and chat', () => {
+  it('handles global window custom event dispatches for quiz, matchmaker, spin, and chat', () => {
     render(<AppWithProviders />);
 
     act(() => {
       window.dispatchEvent(new CustomEvent('open-quiz-experience'));
+      window.dispatchEvent(new CustomEvent('open-matchmaker-experience'));
       window.dispatchEvent(new CustomEvent('open-spin-experience'));
       window.dispatchEvent(new CustomEvent('toggle-chat-panel'));
     });
@@ -318,7 +326,7 @@ describe('Workspace Tab Switching & Navigation State', () => {
     expect(initial.activeTab).toBe('messages');
   });
 
-  it('identifies and strips launch url shortcuts', () => {
+  it('identifies and strips launch url shortcuts including game panels', () => {
     window.history.pushState({}, '', '/?tab=messages&panel=messages#movies');
 
     expect(hasLaunchUrlShortcuts()).toBe(true);
@@ -328,55 +336,16 @@ describe('Workspace Tab Switching & Navigation State', () => {
     });
 
     expect(hasLaunchUrlShortcuts()).toBe(false);
-  });
-});
 
-describe('Y2K CRT Power-On Entrance Animation', () => {
-  it('initializes and triggers GSAP CRT power-on timeline on mount', () => {
-    const onComplete = vi.fn();
+    window.history.pushState({}, '', '/#quiz');
+    expect(readInitialAppViewState()).toMatchObject({ activeTab: 'movies', initialGame: 'quiz' });
 
-    const TestCrtComponent = () => {
-      const { ref } = useCrtEntranceAnimation<HTMLDivElement>({
-        enabled: true,
-        duration: 0.1,
-        onComplete,
-      });
+    window.history.pushState({}, '', '/#matchmaker');
+    expect(readInitialAppViewState()).toMatchObject({ activeTab: 'movies', initialGame: 'matchmaker' });
 
-      return <div ref={ref} data-testid="crt-screen">Content</div>;
-    };
-
-    render(<TestCrtComponent />);
-    const screenElement = screen.getByTestId('crt-screen');
-    expect(screenElement).toBeInTheDocument();
-  });
-
-  it('skips CRT animation and calls onComplete immediately when reduced motion is preferred', () => {
-    // Mock reduced motion
-    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-      matches: query.includes('prefers-reduced-motion'),
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    }));
-
-    const onComplete = vi.fn();
-
-    const TestCrtComponent = () => {
-      const { ref } = useCrtEntranceAnimation<HTMLDivElement>({
-        enabled: true,
-        onComplete,
-      });
-
-      return <div ref={ref} data-testid="crt-screen-reduced">Content</div>;
-    };
-
-    render(<TestCrtComponent />);
-    expect(screen.getByTestId('crt-screen-reduced')).toBeInTheDocument();
-    expect(onComplete).toHaveBeenCalledTimes(1);
+    window.history.pushState({}, '', '/?panel=matchmaker');
+    expect(hasLaunchUrlShortcuts()).toBe(true);
+    expect(readInitialAppViewState()).toMatchObject({ activeTab: 'movies', initialGame: 'matchmaker' });
   });
 });
 

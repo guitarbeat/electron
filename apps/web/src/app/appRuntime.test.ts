@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { isTelevisionRuntime, parseMainTab } from "./appRuntime.ts";
+import { isTelevisionRuntime, parseLaunchGame, parseMainTab } from "./appRuntime.ts";
 
 describe("appViewState", () => {
 test("redirects the retired memories workspace to movies", () => {
@@ -9,6 +9,22 @@ test("redirects the retired memories workspace to movies", () => {
 
 test("redirects the retired places workspace to movies", () => {
   assert.equal(parseMainTab("places"), "movies");
+});
+
+test("keeps deep-linked game tabs anchored on the movies workspace", () => {
+  assert.equal(parseMainTab("quiz"), "movies");
+  assert.equal(parseMainTab("matchmaker"), "movies");
+  assert.equal(parseMainTab("spin-match"), "movies");
+  assert.equal(parseMainTab("spin"), "movies");
+});
+
+test("parses deep-link game targets for quiz, matchmaker, and spin", () => {
+  assert.equal(parseLaunchGame("quiz"), "quiz");
+  assert.equal(parseLaunchGame("matchmaker"), "matchmaker");
+  assert.equal(parseLaunchGame("spin-match"), "matchmaker");
+  assert.equal(parseLaunchGame("spin"), "spin");
+  assert.equal(parseLaunchGame("movies"), null);
+  assert.equal(parseLaunchGame(""), null);
 });
 });
 

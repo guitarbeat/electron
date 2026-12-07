@@ -15,7 +15,8 @@ import {
   useModalBase,
 } from "@/components/ui";
 
-import { useFeatureFonts, mediaBreakpoints, useMediaQuery } from "@/hooks";
+import { useFeatureFonts } from "@/hooks/ui/useFeatureFonts";
+import { mediaBreakpoints, useMediaQuery } from "@/hooks/ui/useMediaQuery";
 import {
   formatMemoryTimestamp,
 } from "@/utils";

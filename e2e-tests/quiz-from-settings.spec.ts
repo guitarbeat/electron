@@ -8,37 +8,46 @@ async function open(page: Page) {
   await expect(page.locator(".movie-library-grid .movie-item-details-hit-area").first()).toBeVisible();
 }
 
-// The movie quiz moved from the Settings sheet to the top "Activities and messages" dock.
-const quizButtonIn = (page: Page) =>
-  page.getByRole("region", { name: "Activities and messages" }).getByRole("button", { name: "Movie quiz", exact: true });
+// Compatibility Quiz, Matchmaker, and Spin & Match now live behind the single "Games" menu.
+const gamesButtonIn = (page: Page) =>
+  page.getByRole("region", { name: "Activities and messages" }).getByRole("button", { name: "Games", exact: true });
 
 for (const viewport of [{ width: 1024, height: 640 }, { width: 390, height: 844 }]) {
-  test.describe(`movie quiz from the activities dock at ${viewport.width}x${viewport.height}`, () => {
+  test.describe(`games menu at ${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
 
-    test("opens the quiz, collapses Settings, and Escape returns to the wall", async ({ page }) => {
+    test("opens Games, launches Compatibility Quiz, collapses Settings, and returns focus to Games", async ({ page }) => {
       await open(page);
+      const dock = page.getByRole("region", { name: "Activities and messages" });
+      await expect(dock.getByRole("button", { name: "Movie quiz", exact: true })).toHaveCount(0);
+      await expect(dock.getByRole("button", { name: "Pick a movie", exact: true })).toHaveCount(0);
+
       const settings = page.getByRole("button", { name: "Settings", exact: true });
       await settings.click();
       const panel = page.locator('[data-notch-panel="settings"]');
       await expect(panel).toBeVisible();
 
-      // Phones fold Pick / Messages / Movie quiz into one Activities control.
-      // The dock's own Movie quiz button stays in the DOM but is not shown.
-      const phone = viewport.width <= 600;
-      const quizButton = phone
-        ? page.getByRole("tab", { name: "Movie quiz", exact: true })
-        : quizButtonIn(page);
-      if (phone) {
-        await page.getByRole("region", { name: "Activities and messages" }).getByRole("button", { name: "Activities", exact: true }).click();
-        await expect(panel).toBeHidden();
-      }
-      await expect(quizButton).toBeInViewport({ ratio: 1 });
-      await quizButton.click();
+      const gamesButton = gamesButtonIn(page);
+      await expect(gamesButton).toBeInViewport({ ratio: 1 });
+      await gamesButton.click();
+
+      const gamesMenu = page.getByRole("dialog", { name: "Games", exact: true });
+      await expect(gamesMenu).toBeVisible();
+      await expect(panel).toBeHidden();
+
+      // Verify nothing overflows horizontally on phones or desktop
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+
+      const quizItem = gamesMenu.getByRole("button", { name: /Compatibility Quiz/i });
+      await expect(quizItem).toBeInViewport({ ratio: 1 });
+      await expect(gamesMenu.getByRole("button", { name: /Matchmaker/i })).toBeInViewport({ ratio: 1 });
+      await expect(gamesMenu.getByRole("button", { name: /Spin & Match/i })).toBeInViewport({ ratio: 1 });
+      await quizItem.click();
 
       const quiz = page.getByRole("dialog", { name: "Personality quiz" });
       await expect(quiz).toBeVisible();
-      await expect(panel).toBeHidden();
+      await expect(gamesMenu).toBeHidden();
       const start = quiz.getByRole("button", { name: "Start Quiz", exact: true });
       await expect(start).toBeInViewport({ ratio: 1 });
       await start.click();
@@ -47,16 +56,61 @@ for (const viewport of [{ width: 1024, height: 640 }, { width: 390, height: 844 
 
       await page.keyboard.press("Escape");
       await expect(quiz).toBeHidden();
-      // Closing the quiz returns to Settings. On a wide dock the opener keeps focus.
-      await expect(phone ? settings : quizButton).toBeFocused();
+      await expect(gamesButton).toBeFocused();
+    });
+
+    test("launches Matchmaker from the Games menu and Escape returns focus to Games", async ({ page }) => {
+      await open(page);
+      const gamesButton = gamesButtonIn(page);
+      await gamesButton.click();
+
+      const gamesMenu = page.getByRole("dialog", { name: "Games", exact: true });
+      await expect(gamesMenu).toBeVisible();
+      await gamesMenu.getByRole("button", { name: /Matchmaker/i }).click();
+
+      const matchmaker = page.getByRole("dialog", { name: "Matchmaker" });
+      await expect(matchmaker).toBeVisible();
+      await expect(gamesMenu).toBeHidden();
+
+      await page.keyboard.press("Escape");
+      await expect(matchmaker).toBeHidden();
+      await expect(gamesButton).toBeFocused();
     });
   });
 }
 
-test("keyboard: Movie quiz is reachable in the activities dock and opens with Enter", async ({ page }) => {
+test("keyboard: Games menu opens with Enter, focuses Compatibility Quiz, and Escape returns to Games", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page);
-  await quizButtonIn(page).focus();
+  const gamesButton = gamesButtonIn(page);
+  await gamesButton.focus();
+  await page.keyboard.press("Enter");
+
+  const gamesMenu = page.getByRole("dialog", { name: "Games", exact: true });
+  await expect(gamesMenu).toBeVisible();
+  await expect(gamesMenu.getByRole("button", { name: /Compatibility Quiz/i })).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(gamesMenu).toBeHidden();
+  await expect(gamesButton).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(gamesMenu).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Personality quiz" })).toBeVisible();
+});
+
+test("deep links /#quiz and /#matchmaker still open their games directly", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.route("https://**/*", (route) => route.abort());
+  await page.addInitScript(() => localStorage.setItem("useMockData", "true"));
+  await page.route("**/api/session", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ hasAccess: true, currentUser: "Aaron", activeUsers: ["Aaron"], pinProtectedUsers: [], usersMissingPins: [] }) }));
+
+  await page.goto("/#quiz", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("dialog", { name: "Personality quiz" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Personality quiz" })).toBeHidden();
+
+  await page.goto("/#matchmaker", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("dialog", { name: "Matchmaker" })).toBeVisible();
 });

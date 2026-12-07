@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   APP_VIEW_STATE_KEY,
+  readHashLaunchGame,
   readInitialAppViewState,
   stripLaunchUrlShortcuts,
   type StoredAppViewState,
@@ -43,12 +44,13 @@ const modalBodyStyle = {
   overflowY: "auto",
 } satisfies React.CSSProperties;
 
-/** Settings, the wall's own way back in, gets focus when the quiz closes. */
-const focusSettingsTrigger = () => {
+/** Return focus to the Games button (falling back to Settings) when a game modal closes. */
+const focusGamesTrigger = () => {
   window.requestAnimationFrame(() => {
-    document
-      .querySelector<HTMLElement>('.y2k-command-dock__filters [data-notch-trigger="bottom"]')
-      ?.focus({ preventScroll: true });
+    const target =
+      document.querySelector<HTMLElement>(".y2k-command-dock__activities .frame-games-trigger") ??
+      document.querySelector<HTMLElement>('.y2k-command-dock__filters [data-notch-trigger="bottom"]');
+    target?.focus({ preventScroll: true });
   });
 };
 
@@ -77,8 +79,13 @@ const App: React.FC = () => {
   const [quizCompleted, setQuizCompleted] = useState<boolean>(() =>
     readQuizCompletionState(currentUser),
   );
-  const [showQuizExperience, setShowQuizExperience] = useState(false);
+  const [showQuizExperience, setShowQuizExperience] = useState(
+    () => initialViewState.initialGame === "quiz",
+  );
   const [showQuizEditor, setShowQuizEditor] = useState(false);
+  const [showSpinMatch, setShowSpinMatch] = useState(
+    () => initialViewState.initialGame === "matchmaker",
+  );
 
   useEffect(() => {
     setQuizCompleted(readQuizCompletionState(currentUser));
@@ -97,20 +104,56 @@ const App: React.FC = () => {
     [currentUser],
   );
 
-  // The Movie quiz button in Settings opens the quiz with this event.
+  // Open game modals from the Games menu, legacy Settings event, or deep links.
   useEffect(() => {
-    const handleOpenQuiz = () => setShowQuizExperience(true);
+    const handleOpenQuiz = () => {
+      setShowSpinMatch(false);
+      setShowQuizExperience(true);
+    };
+    const handleOpenMatchmaker = () => {
+      setShowQuizExperience(false);
+      setShowQuizEditor(false);
+      setShowSpinMatch(true);
+    };
+    const handleHashGame = () => {
+      const game = readHashLaunchGame();
+      if (game === "quiz") handleOpenQuiz();
+      else if (game === "matchmaker") handleOpenMatchmaker();
+      else if (game === "spin") {
+        window.dispatchEvent(new CustomEvent("open-picker-experience"));
+      }
+    };
     window.addEventListener("open-quiz-experience", handleOpenQuiz);
-    return () => window.removeEventListener("open-quiz-experience", handleOpenQuiz);
+    window.addEventListener("open-matchmaker-experience", handleOpenMatchmaker);
+    window.addEventListener("open-spin-experience", handleOpenMatchmaker);
+    window.addEventListener("hashchange", handleHashGame);
+    return () => {
+      window.removeEventListener("open-quiz-experience", handleOpenQuiz);
+      window.removeEventListener("open-matchmaker-experience", handleOpenMatchmaker);
+      window.removeEventListener("open-spin-experience", handleOpenMatchmaker);
+      window.removeEventListener("hashchange", handleHashGame);
+    };
   }, []);
+
+  useEffect(() => {
+    if (initialViewState.initialGame !== "spin") return;
+    const frameId = window.requestAnimationFrame(() => {
+      window.dispatchEvent(new CustomEvent("open-picker-experience"));
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [initialViewState.initialGame]);
 
   const setQuizExperienceOpen = useCallback((open: boolean) => {
     setShowQuizExperience(open);
-    if (!open) focusSettingsTrigger();
+    if (!open) focusGamesTrigger();
   }, []);
   const setQuizEditorOpen = useCallback((open: boolean) => {
     setShowQuizEditor(open);
-    if (!open) focusSettingsTrigger();
+    if (!open) focusGamesTrigger();
+  }, []);
+  const setSpinMatchOpen = useCallback((open: boolean) => {
+    setShowSpinMatch(open);
+    if (!open) focusGamesTrigger();
   }, []);
 
   const featureModals = useMemo(
@@ -119,21 +162,21 @@ const App: React.FC = () => {
         showMessages: false,
         showQuizEditor,
         showQuizExperience,
-        showSpinMatch: false,
+        showSpinMatch,
         quizCompleted,
         currentUser,
         setShowMessages: () => {},
         setShowQuizEditor: setQuizEditorOpen,
         setShowQuizExperience: setQuizExperienceOpen,
-        setShowSpinMatch: () => {},
+        setShowSpinMatch: setSpinMatchOpen,
         onQuizComplete: (outcome?: QuizResult) => updateQuizCompletion(true, outcome),
         onQuizRetake: () => updateQuizCompletion(false, null),
         onQuizEdit: () => {
           setShowQuizExperience(false);
           setShowQuizEditor(true);
         },
-      }).filter((modal) => modal.key.startsWith("quiz")),
-    [currentUser, quizCompleted, setQuizEditorOpen, setQuizExperienceOpen, showQuizEditor, showQuizExperience, updateQuizCompletion],
+      }).filter((modal) => modal.key.startsWith("quiz") || modal.key === "spin-match"),
+    [currentUser, quizCompleted, setQuizEditorOpen, setQuizExperienceOpen, setSpinMatchOpen, showQuizEditor, showQuizExperience, showSpinMatch, updateQuizCompletion],
   );
 
   const togglePanel = useCallback((panel: TogglePanel) => {

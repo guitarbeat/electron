@@ -44,10 +44,11 @@ test.describe("playful Settings sheet", () => {
     await expect(status).toHaveAttribute("data-active-tone", "watching");
   });
 
-  // Pick a movie moved from the Settings sheet to the top activities dock.
-  test("Pick a movie throws pixel confetti", async ({ page }) => {
+  // Spin & Match moved inside the Games menu in the top activities dock.
+  test("Spin & Match throws pixel confetti", async ({ page }) => {
     await openSettings(page);
-    await page.locator(".frame-picker-trigger").click();
+    await page.locator(".frame-games-trigger").click();
+    await page.locator('#top-frame-games:not(.dyn-notch-ghost) .frame-games-menu__item--spin').click();
     await expect(page.locator("body > .settings-confetti")).toHaveCount(1);
     await expect(page.locator("body > .settings-confetti")).toHaveCount(0, { timeout: 3000 });
   });
@@ -58,10 +59,11 @@ test.describe("reduced motion", () => {
 
   test("no confetti and no looping shimmer", async ({ page }) => {
     await openSettings(page);
-    const trigger = page.locator(".frame-picker-trigger");
-    const shimmer = await trigger.evaluate((element) => getComputedStyle(element, "::after").animationName);
+    const gamesTrigger = page.locator(".frame-games-trigger");
+    const shimmer = await gamesTrigger.evaluate((element) => getComputedStyle(element, "::after").animationName);
     expect(shimmer).toBe("none");
-    await trigger.click();
+    await gamesTrigger.click();
+    await page.locator('#top-frame-games:not(.dyn-notch-ghost) .frame-games-menu__item--spin').click();
     await page.waitForTimeout(100);
     await expect(page.locator("body > .settings-confetti")).toHaveCount(0);
   });

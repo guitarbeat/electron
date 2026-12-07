@@ -55,8 +55,8 @@ test.describe("desktop arrow-key navigation", () => {
     await expect(settings).toBeFocused();
   });
 
-  // Display switches live on Settings' Preferences tab; Pick a movie moved to the top activities dock.
-  test("Preferences switches are one arrow apart and Pick a movie opens the picker from the keyboard", async ({ page }) => {
+  // Display switches live on Settings' Preferences tab; Spin & Match moved inside the Games menu.
+  test("Preferences switches are one arrow apart and Games opens Spin & Match from the keyboard", async ({ page }) => {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     const menu = page.getByRole("dialog", { name: "Settings", exact: true });
     await menu.getByRole("tab", { name: "Preferences", exact: true }).click();
@@ -69,10 +69,17 @@ test.describe("desktop arrow-key navigation", () => {
     await expect(menu.getByRole("switch", { name: "Poster badges", exact: true })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(menu).not.toBeVisible();
-    const pick = page.getByRole("region", { name: "Activities and messages" }).getByRole("button", { name: "Pick a movie", exact: true });
-    await pick.focus();
+    const games = page.getByRole("region", { name: "Activities and messages" }).getByRole("button", { name: "Games", exact: true });
+    await games.focus();
+    await page.keyboard.press("Enter");
+    const gamesDialog = page.getByRole("dialog", { name: "Games", exact: true });
+    await expect(gamesDialog).toBeVisible();
+    await gamesDialog.getByRole("button", { name: /Spin & Match/i }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Movie picker", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Movie picker", exact: true })).not.toBeVisible();
+    await expect(games).toBeFocused();
   });
 
   test("chat opens from the keyboard, keeps arrows inside, and closes back to its button", async ({ page }) => {

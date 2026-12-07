@@ -8,7 +8,7 @@ import React, {
   CSSProperties,
   ReactNode,
 } from "react";
-import { isScrollBlockedElement } from "@/hooks";
+import { isScrollBlockedElement } from "@/hooks/ui/useModalBehavior";
 import { scrollStorage } from "@/utils/browser";
 import { shouldWriteDriftFrame, TV_DRIFT_FRAME_MS } from "./uiUtils";
 

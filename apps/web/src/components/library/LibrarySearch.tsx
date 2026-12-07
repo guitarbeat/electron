@@ -24,24 +24,20 @@ import React, {
 } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
-import { CornerDownLeft, SlidersHorizontal, X } from "lucide-react";
-import { burstConfetti } from "@/components/movies/movieWallUtils";
-import { AccountPinViewport, TopFramePanel, TopFrameViewport, useTopFrame } from "@/app/TopFramePanels";
+import { CornerDownLeft, X } from "lucide-react";
+import { AccountPinViewport, TopFrameViewport, useTopFrame } from "@/app/TopFramePanels";
 import {
   collapseAllNotches,
   useExclusiveNotch,
   useNotchGripDrag,
   useNotchMagneticPhysics,
 } from "@/app/dynamicNotch";
-import { lazyWithRetry } from "@/utils/lazyWithRetry";
-import { Button, ProfileMenu } from "@/components/ui";
+import { ProfileMenu } from "@/components/ui";
 import { PixelNotchIcon } from "@/components/ui/PixelNotchIcons";
 import { concurrentMap } from "@/utils/core";
-import { PlusIcon } from "@/common/Icons";
 import { NavbarToastViewport, useUser, useToast } from "@/app/providerContexts";
 import { useProfileSelection } from "@/app/providers";
-import { useMovies } from "@/hooks/useLibraryData";
-import { useSuggestions } from "@/hooks/useLibraryData";
+import { useMovies, useSuggestions } from "@/hooks/useLibraryData";
 import {
   searchMovieAutocomplete,
   getCachedMovieAutocomplete,
@@ -51,19 +47,9 @@ import type { MovieAutocompleteResult } from "@/services/metadata";
 import {
   MOVIE_AUTOCOMPLETE_DEBOUNCE_MS,
   MOVIE_AUTOCOMPLETE_MIN_QUERY_LENGTH,
-} from "@/components/movies";
+} from "@/components/movies/shared";
 
-import { MovieRecommendationComposer } from "@/components/movies";
-import {
-  WorkspaceSearchActions,
-  WorkspaceAutocompleteCopy,
-  WorkspaceAutocompleteGroup,
-  WorkspaceAutocompleteLoading,
-  WorkspaceAutocompleteOption,
-  WorkspaceAutocompletePanel,
-  WorkspaceAutocompletePoster,
-  WorkspaceAutocompleteStatus,
-} from "@/components/ui";
+import { MovieRecommendationComposer } from "@/components/movies/MovieRecommendationComposer";
 import {
   useAutocompleteFocusBoundary,
   useWorkspaceAutocompleteDismiss,
@@ -72,7 +58,6 @@ import {
 } from "@/components/ui/uiUtils";
 import {
   buildLibraryAutocompleteRows,
-  libraryAutocompleteGroupLabel,
   librarySubmitLabel,
   normalizeLibraryQuery,
   resolveLibrarySubmitKind,
@@ -80,11 +65,8 @@ import {
   type LibrarySelection,
   type LibrarySubmitKind,
 } from "./libraryUtils";
-
-const MoviePickerPanel = lazyWithRetry(() => import("@/components/spin-wheel/SpinWheelGame"));
-const MessageBoardPanel = lazyWithRetry(() =>
-  import("@/components/messages").then((m) => ({ default: m.MessageBoard })),
-);
+import { LibraryTopFramePanels } from "./LibraryTopFramePanels";
+import { LibraryAddAutocompletePanel } from "./LibraryAddAutocompletePanel";
 
 /* ==========================================================================
    Section 2: Component Interfaces & Types
@@ -171,60 +153,83 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
     const { modalOpen } = useTopFrame();
     const shouldReduceMotion = useReducedMotion();
     const [movieSelectPulse, setMovieSelectPulse] = useState(0);
+    const [gamesOpen, setGamesOpen] = useState(false);
     const [pickerOpen, setPickerOpen] = useState(false);
     const [messagesOpen, setMessagesOpen] = useState(false);
-    const pickerTriggerRef = useRef<HTMLButtonElement>(null);
+    const gamesTriggerRef = useRef<HTMLButtonElement>(null);
     const messagesTriggerRef = useRef<HTMLButtonElement>(null);
+
+    const focusGamesButton = useCallback(() => {
+      window.requestAnimationFrame(() => {
+        const trigger = gamesTriggerRef.current?.isConnected
+          ? gamesTriggerRef.current
+          : document.querySelector<HTMLElement>(".y2k-command-dock .movie-wall-filters__trigger");
+        trigger?.focus({ preventScroll: true });
+      });
+    }, []);
+
+    const closeGames = useCallback(() => {
+      setGamesOpen(false);
+      focusGamesButton();
+    }, [focusGamesButton]);
 
     const closePicker = useCallback(() => {
       setPickerOpen(false);
-      window.requestAnimationFrame(() => {
-        const trigger = pickerTriggerRef.current?.isConnected
-          ? pickerTriggerRef.current
-          : document.querySelector<HTMLElement>(".y2k-command-dock .movie-wall-filters__trigger");
-        trigger?.focus();
-      });
-    }, []);
+      focusGamesButton();
+    }, [focusGamesButton]);
 
     const closeMessages = useCallback(() => {
       setMessagesOpen(false);
       window.requestAnimationFrame(() => {
-        const trigger = messagesTriggerRef.current?.isConnected
-          ? messagesTriggerRef.current
-          : document.querySelector<HTMLElement>(".y2k-command-dock .movie-wall-filters__trigger");
-        trigger?.focus();
+        const trigger =
+          messagesTriggerRef.current?.isConnected && messagesTriggerRef.current.offsetWidth > 0
+            ? messagesTriggerRef.current
+            : gamesTriggerRef.current?.isConnected
+              ? gamesTriggerRef.current
+              : document.querySelector<HTMLElement>(".y2k-command-dock .movie-wall-filters__trigger");
+        trigger?.focus({ preventScroll: true });
       });
     }, []);
 
     useEffect(() => {
-      if ((!pickerOpen && !messagesOpen) || modalOpen) return;
+      if ((!gamesOpen && !pickerOpen && !messagesOpen) || modalOpen) return;
       const handleEscape = (event: KeyboardEvent) => {
         if (event.key === "Escape" && !event.defaultPrevented) {
           event.preventDefault();
+          if (gamesOpen) closeGames();
           if (pickerOpen) closePicker();
           if (messagesOpen) closeMessages();
         }
       };
       document.addEventListener("keydown", handleEscape);
       return () => document.removeEventListener("keydown", handleEscape);
-    }, [pickerOpen, messagesOpen, modalOpen, closePicker, closeMessages]);
+    }, [gamesOpen, pickerOpen, messagesOpen, modalOpen, closeGames, closePicker, closeMessages]);
 
     useEffect(() => {
       const handleOpenMessages = () => {
+        setGamesOpen(false);
         setPickerOpen(false);
         setMessagesOpen(true);
       };
       const handleToggleMessages = () => {
+        setGamesOpen(false);
         setPickerOpen(false);
         setMessagesOpen((open) => !open);
+      };
+      const handleOpenPicker = () => {
+        setGamesOpen(false);
+        setMessagesOpen(false);
+        setPickerOpen(true);
       };
       window.addEventListener("open-chat-experience", handleOpenMessages);
       window.addEventListener("open-messages-experience", handleOpenMessages);
       window.addEventListener("toggle-chat-panel", handleToggleMessages);
+      window.addEventListener("open-picker-experience", handleOpenPicker);
       return () => {
         window.removeEventListener("open-chat-experience", handleOpenMessages);
         window.removeEventListener("open-messages-experience", handleOpenMessages);
         window.removeEventListener("toggle-chat-panel", handleToggleMessages);
+        window.removeEventListener("open-picker-experience", handleOpenPicker);
       };
     }, []);
 
@@ -250,7 +255,7 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
     }>({ notch: "", seq: 0, direction: 1 });
     const [recentSearches, setRecentSearches] = useState<string[]>(loadRecentSearches);
     const [latchedPanelOrigin, setLatchedPanelOrigin] = useState<
-      "picker" | "messages" | "add" | "filters"
+      "games" | "picker" | "messages" | "add" | "filters"
     >("filters");
 
     useEffect(() => {
@@ -436,6 +441,7 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
       setIsMounted(false);
       setIsAddExpanded(false);
     });
+    useExclusiveNotch("activities", gamesOpen, () => setGamesOpen(false));
     useExclusiveNotch("activities", pickerOpen, () => setPickerOpen(false));
     useExclusiveNotch("activities", messagesOpen, () => setMessagesOpen(false));
 
@@ -541,12 +547,14 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
 
     const activitiesGrip = useNotchGripDrag({
       edge: "top",
-      isOpen: pickerOpen || messagesOpen,
+      isOpen: gamesOpen || pickerOpen || messagesOpen,
       onOpen: () => {
         setMessagesOpen(false);
-        setPickerOpen(true);
+        setPickerOpen(false);
+        setGamesOpen(true);
       },
       onClose: () => {
+        setGamesOpen(false);
         setPickerOpen(false);
         setMessagesOpen(false);
       },
@@ -991,23 +999,27 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
       [movieSelectPulse, shouldReduceMotion, tabSwitchPulse],
     );
 
-    const activePanelOrigin = pickerOpen
-      ? "picker"
-      : messagesOpen
-        ? "messages"
-        : isOpen
-          ? "add"
-          : latchedPanelOrigin;
+    const activePanelOrigin = gamesOpen
+      ? "games"
+      : pickerOpen
+        ? "picker"
+        : messagesOpen
+          ? "messages"
+          : isOpen
+            ? "add"
+            : latchedPanelOrigin;
 
     useEffect(() => {
-      if (pickerOpen) {
+      if (gamesOpen) {
+        setLatchedPanelOrigin("games");
+      } else if (pickerOpen) {
         setLatchedPanelOrigin("picker");
       } else if (messagesOpen) {
         setLatchedPanelOrigin("messages");
       } else if (isOpen) {
         setLatchedPanelOrigin("add");
       }
-    }, [pickerOpen, messagesOpen, isOpen]);
+    }, [gamesOpen, pickerOpen, messagesOpen, isOpen]);
 
     /* ==========================================================================
        Section 6: JSX Render Tree
@@ -1449,9 +1461,10 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                   onPointerDown={(event) => {
                     if (isOpen) hideAutocomplete();
                     if (
-                      (pickerOpen || messagesOpen) &&
+                      (gamesOpen || pickerOpen || messagesOpen) &&
                       (event.target as Element | null)?.closest(".movie-wall-filters__trigger")
                     ) {
+                      setGamesOpen(false);
                       setPickerOpen(false);
                       setMessagesOpen(false);
                     }
@@ -1476,10 +1489,10 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                   )}
                 </div>
 
-                {/* Top-Center Notch: Activities & Messages */}
+                {/* Top-Center Notch: Games & Messages */}
                 <div
                   ref={activitiesHostRef}
-                  className={`y2k-command-dock__activities${pickerOpen || messagesOpen ? " is-expanded" : ""}`}
+                  className={`y2k-command-dock__activities${gamesOpen || pickerOpen || messagesOpen ? " is-expanded" : ""}`}
                   role="region"
                   aria-label="Activities and messages"
                 >
@@ -1493,27 +1506,33 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                     <i className="dyn-notch__grip" {...activitiesGrip} />
                   </motion.span>
                   <button
-                    ref={pickerTriggerRef}
+                    ref={gamesTriggerRef}
                     type="button"
-                    className="frame-picker-trigger"
+                    className="frame-games-trigger"
                     data-closes-settings
                     data-notch-trigger="top"
-                    data-notch-tip="Pick a movie"
-                    title="Pick a movie"
-                    aria-label="Pick a movie"
-                    aria-expanded={pickerOpen}
-                    aria-controls="top-frame-movie-picker"
-                    onClick={(event) => {
-                      if (!pickerOpen) burstConfetti(event.currentTarget);
+                    data-notch-tip="Games"
+                    title="Games"
+                    aria-label="Games"
+                    aria-haspopup="dialog"
+                    aria-expanded={gamesOpen || pickerOpen}
+                    aria-controls={pickerOpen ? "top-frame-movie-picker" : "top-frame-games"}
+                    onClick={() => {
+                      if (gamesOpen || pickerOpen) {
+                        setGamesOpen(false);
+                        setPickerOpen(false);
+                        return;
+                      }
                       if (messagesOpen) {
                         setTabSwitchPulse((prev) => ({ notch: "activities", seq: prev.seq + 1, direction: -1 }));
                       }
                       setMessagesOpen(false);
-                      setPickerOpen((open) => !open);
+                      setPickerOpen(false);
+                      setGamesOpen(true);
                     }}
                   >
-                    <PixelNotchIcon name="clapper" className="frame-picker-art" />
-                    <span>Pick a movie</span>
+                    <PixelNotchIcon name="clapper" className="frame-games-art" />
+                    <span>Games</span>
                   </button>
 
                   <button
@@ -1528,9 +1547,10 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                     aria-expanded={messagesOpen}
                     aria-controls="top-frame-messages"
                     onClick={() => {
-                      if (pickerOpen) {
+                      if (gamesOpen || pickerOpen) {
                         setTabSwitchPulse((prev) => ({ notch: "activities", seq: prev.seq + 1, direction: 1 }));
                       }
+                      setGamesOpen(false);
                       setPickerOpen(false);
                       setMessagesOpen((open) => !open);
                     }}
@@ -1538,60 +1558,6 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                     <PixelNotchIcon name="message" className="frame-messages-art" />
                     <span>Messages</span>
                   </button>
-
-                  <button
-                    type="button"
-                    className="frame-activities-trigger"
-                    data-closes-settings
-                    data-notch-trigger="top"
-                    data-notch-tip="Activities"
-                    aria-label="Activities"
-                    title="Activities"
-                    aria-expanded={pickerOpen || messagesOpen}
-                    aria-controls={messagesOpen ? "top-frame-messages" : "top-frame-movie-picker"}
-                    onClick={(event) => {
-                      if (pickerOpen || messagesOpen) {
-                        setPickerOpen(false);
-                        setMessagesOpen(false);
-                        return;
-                      }
-                      burstConfetti(event.currentTarget);
-                      setMessagesOpen(false);
-                      setPickerOpen(true);
-                    }}
-                  >
-                    <span className="frame-activities-trigger__icon" aria-hidden="true">
-                      <PixelNotchIcon name="clapper" className="frame-activities-art" />
-                    </span>
-                  </button>
-
-                  {currentUser ? (
-                    <button
-                      type="button"
-                      className="frame-quiz-trigger"
-                      data-closes-settings
-                      data-notch-tip="Movie quiz"
-                      aria-label="Movie quiz"
-                      aria-haspopup="dialog"
-                      title="Which movie character are you?"
-                      onClick={() => {
-                        setPickerOpen(false);
-                        setMessagesOpen(false);
-                        window.dispatchEvent(new CustomEvent("open-quiz-experience"));
-                      }}
-                    >
-                      <img
-                        className="frame-quiz-art"
-                        src="/movie-quiz-cover.svg"
-                        alt=""
-                        aria-hidden="true"
-                        width={400}
-                        height={600}
-                        draggable={false}
-                      />
-                      <span>Movie quiz</span>
-                    </button>
-                  ) : null}
                 </div>
               </>
             ) : null}
@@ -1602,309 +1568,95 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
           <TopFrameViewport />
 
           {/* Expanded Top Frame Panels */}
-          {pickerOpen ? (
-            <TopFramePanel name="picker">
-              <section id="top-frame-movie-picker" className="frame-movie-picker" data-notch-panel="activities" role="dialog" aria-label="Movie picker">
-                <div className="frame-panel-heading">
-                  <h2>Pick a movie</h2>
-                  <div className="frame-panel-heading__actions">
-                    <button
-                      type="button"
-                      className="frame-panel-heading__switch"
-                      onClick={() => {
-                        setPickerOpen(false);
-                        window.setTimeout(() => {
-                          window.dispatchEvent(new CustomEvent("dynamic-notch:open-settings"));
-                        }, 0);
-                      }}
-                      aria-label="Switch to Settings"
-                      title="Switch back to Settings"
-                    >
-                      <SlidersHorizontal size={14} aria-hidden="true" />
-                      <span>Settings</span>
-                    </button>
-                    <button type="button" data-tv-close="" onClick={closePicker} aria-label="Close movie picker">
-                      <X size={20} />
-                    </button>
-                  </div>
-                </div>
-                <div className="frame-activities-tabs" role="tablist" aria-label="Switch activity">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected="true"
-                    className="frame-activities-tabs__tab"
-                    onClick={() => {
-                      setMessagesOpen(false);
-                      setPickerOpen(true);
-                    }}
-                  >
-                    Pick a movie
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected="false"
-                    className="frame-activities-tabs__tab"
-                    onClick={() => {
-                      setTabSwitchPulse((prev) => ({ notch: "activities", seq: prev.seq + 1, direction: 1 }));
-                      setPickerOpen(false);
-                      setMessagesOpen(true);
-                    }}
-                  >
-                    Messages
-                  </button>
-                  {currentUser ? (
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected="false"
-                      className="frame-activities-tabs__tab"
-                      onClick={() => {
-                        setPickerOpen(false);
-                        setMessagesOpen(false);
-                        window.dispatchEvent(new CustomEvent("open-quiz-experience"));
-                      }}
-                    >
-                      Movie quiz
-                    </button>
-                  ) : null}
-                </div>
-                <React.Suspense fallback={<p role="status">Loading movie picker…</p>}>
-                  <MoviePickerPanel />
-                </React.Suspense>
-              </section>
-            </TopFramePanel>
-          ) : null}
+          <LibraryTopFramePanels
+            gamesOpen={gamesOpen}
+            pickerOpen={pickerOpen}
+            messagesOpen={messagesOpen}
+            onSelectGames={() => {
+              if (messagesOpen) {
+                setTabSwitchPulse((prev) => ({ notch: "activities", seq: prev.seq + 1, direction: -1 }));
+              }
+              setMessagesOpen(false);
+              setPickerOpen(false);
+              setGamesOpen(true);
+            }}
+            onSelectPicker={() => {
+              setGamesOpen(false);
+              setMessagesOpen(false);
+              setPickerOpen(true);
+            }}
+            onSelectMessages={() => {
+              if (gamesOpen || pickerOpen) {
+                setTabSwitchPulse((prev) => ({ notch: "activities", seq: prev.seq + 1, direction: 1 }));
+              }
+              setGamesOpen(false);
+              setPickerOpen(false);
+              setMessagesOpen(true);
+            }}
+            onCloseGames={closeGames}
+            onClosePicker={closePicker}
+            onCloseMessages={closeMessages}
+            onLaunchGame={(eventName) => {
+              setGamesOpen(false);
+              setPickerOpen(false);
+              setMessagesOpen(false);
+              window.dispatchEvent(new CustomEvent(eventName));
+            }}
+            onSwitchToSettings={() => {
+              setGamesOpen(false);
+              setPickerOpen(false);
+              setMessagesOpen(false);
+              window.setTimeout(() => {
+                window.dispatchEvent(new CustomEvent("dynamic-notch:open-settings"));
+              }, 0);
+            }}
+          />
 
-          {messagesOpen ? (
-            <TopFramePanel name="messages">
-              <section id="top-frame-messages" className="frame-messages-panel" data-notch-panel="activities" role="dialog" aria-label="Messages">
-                <div className="frame-panel-heading">
-                  <h2>Messages</h2>
-                  <div className="frame-panel-heading__actions">
-                    <button
-                      type="button"
-                      className="frame-panel-heading__switch"
-                      onClick={() => {
-                        setMessagesOpen(false);
-                        window.setTimeout(() => {
-                          window.dispatchEvent(new CustomEvent("dynamic-notch:open-settings"));
-                        }, 0);
-                      }}
-                      aria-label="Switch to Settings"
-                      title="Switch back to Settings"
-                    >
-                      <SlidersHorizontal size={14} aria-hidden="true" />
-                      <span>Settings</span>
-                    </button>
-                    <button type="button" data-tv-close="" onClick={closeMessages} aria-label="Close messages">
-                      <X size={20} />
-                    </button>
-                  </div>
-                </div>
-                <div className="frame-activities-tabs" role="tablist" aria-label="Switch activity">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected="false"
-                    className="frame-activities-tabs__tab"
-                    onClick={(event) => {
-                      burstConfetti(event.currentTarget);
-                      setTabSwitchPulse((prev) => ({ notch: "activities", seq: prev.seq + 1, direction: -1 }));
-                      setMessagesOpen(false);
-                      setPickerOpen(true);
-                    }}
-                  >
-                    Pick a movie
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected="true"
-                    className="frame-activities-tabs__tab"
-                    onClick={() => {
-                      setPickerOpen(false);
-                      setMessagesOpen(true);
-                    }}
-                  >
-                    Messages
-                  </button>
-                  {currentUser ? (
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected="false"
-                      className="frame-activities-tabs__tab"
-                      onClick={() => {
-                        setPickerOpen(false);
-                        setMessagesOpen(false);
-                        window.dispatchEvent(new CustomEvent("open-quiz-experience"));
-                      }}
-                    >
-                      Movie quiz
-                    </button>
-                  ) : null}
-                </div>
-                <React.Suspense fallback={<p role="status">Loading messages…</p>}>
-                  <MessageBoardPanel />
-                </React.Suspense>
-              </section>
-            </TopFramePanel>
-          ) : null}
-
-          {/* Subbar Selection, Recommendation, & Close Bar */}
-          {selection?.kind === "movie-result" ||
-          (hasQuery && submitKind === "movie" && currentUser) ||
-          (addExpanded && showPanel && isOpen) ? (
-            <motion.div
-              className="y2k-command-dock__subbar"
-              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -10, scaleY: 0.9, scaleX: 0.96 }}
-              animate={{ opacity: 1, y: 0, scaleY: 1, scaleX: 1 }}
-              transition={{ type: "spring", stiffness: 420, damping: 28, mass: 0.65 }}
-            >
-              {selection?.kind === "movie-result" ? (
-                <motion.div
-                  key={selection.imdbID ?? selection.title}
-                  className="curved-library-search__selection"
-                  role="status"
-                  aria-live="polite"
-                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.94 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ type: "spring", stiffness: 440, damping: 26 }}
-                >
-                  <span>
-                    <span aria-hidden="true">✓</span> Selected <strong>{selection.title}</strong>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelection(null);
-                      window.requestAnimationFrame(() => {
-                        inputRef.current?.focus();
-                        inputRef.current?.select();
-                      });
-                    }}
-                  >
-                    Change
-                  </button>
-                </motion.div>
-              ) : null}
-
-              {hasQuery && submitKind === "movie" && currentUser ? (
-                <WorkspaceSearchActions className="curved-library-search__secondary-actions">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={isBusy}
-                    leftIcon={<PlusIcon />}
-                    onClick={() => {
-                      hideAutocomplete();
-                      setShowRecommend(true);
-                    }}
-                  >
-                    Recommend
-                  </Button>
-                </WorkspaceSearchActions>
-              ) : null}
-
-              {addExpanded && showPanel && isOpen ? (
-                <button
-                  type="button"
-                  className="dyn-notch-hint__close"
-                  aria-label="Close add movie menu"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => {
-                    clearQuery();
-                    collapseAddNotch();
-                    addTriggerRef.current?.focus();
-                  }}
-                >
-                  <span>Close</span>
-                  <kbd aria-hidden="true">Esc</kbd>
-                </button>
-              ) : null}
-            </motion.div>
-          ) : null}
-
-          {/* Autocomplete Dropdown Listbox */}
-          {showPanel && isOpen ? (
-            <TopFramePanel name="add">
-              <WorkspaceAutocompletePanel
-                id={listId}
-                isOpen={isOpen}
-                ariaLabel="Movie and show suggestions"
-                onPointerDown={() => {
-                  dropdownInteractionPendingRef.current = true;
-                  window.setTimeout(() => {
-                    dropdownInteractionPendingRef.current = false;
-                  }, 300);
-                }}
-              >
-                {isLoading ? <WorkspaceAutocompleteLoading /> : null}
-                {fetchError ? (
-                  <WorkspaceAutocompleteStatus role="alert">
-                    {fetchError}
-                  </WorkspaceAutocompleteStatus>
-                ) : null}
-                {!isLoading && rows.length === 0 && !fetchError && trimmed.length >= 2 ? (
-                  <WorkspaceAutocompleteStatus>
-                    No catalog matches for &ldquo;{trimmed}&rdquo; — press Enter to add it directly.
-                  </WorkspaceAutocompleteStatus>
-                ) : null}
-                {!isLoading
-                  ? groupedRows.map((group) => (
-                      <React.Fragment key={group.group}>
-                        <WorkspaceAutocompleteGroup>
-                          {libraryAutocompleteGroupLabel(group.group)} ({group.rows.length})
-                        </WorkspaceAutocompleteGroup>
-                        {group.rows.map((row) => {
-                          const index = rows.indexOf(row);
-                          const rowActionLabel =
-                            row.selection.kind === "movie-result"
-                              ? isGuest
-                                ? "Suggest"
-                                : "Add"
-                              : row.actionLabel;
-                          return (
-                            <WorkspaceAutocompleteOption
-                              key={row.id}
-                              id={`${listId}-option-${index}`}
-                              isActive={index === activeIndex}
-                              actionLabel={rowActionLabel}
-                              onSelect={() => selectRow(row)}
-                              onHover={() => setActiveIndex(index)}
-                            >
-                              {row.posterUrl || !row.icon ? (
-                                <WorkspaceAutocompletePoster
-                                  src={row.posterUrl}
-                                  fallbackLetter={row.title.charAt(0).toUpperCase()}
-                                />
-                              ) : (
-                                <span className="workspace-search__autocomplete-poster" aria-hidden>
-                                  {row.icon}
-                                </span>
-                              )}
-                              <WorkspaceAutocompleteCopy
-                                title={row.title}
-                                meta={
-                                  row.selection.kind === "movie-result" &&
-                                  row.selection.imdbID &&
-                                  catalogRatings[row.selection.imdbID]
-                                    ? `${row.meta} • IMDb ${catalogRatings[row.selection.imdbID]}`
-                                    : row.meta
-                                }
-                              />
-                            </WorkspaceAutocompleteOption>
-                          );
-                        })}
-                      </React.Fragment>
-                    ))
-                  : null}
-              </WorkspaceAutocompletePanel>
-            </TopFramePanel>
-          ) : null}
+          {/* Subbar Selection, Recommendation, & Autocomplete Dropdown */}
+          <LibraryAddAutocompletePanel
+            listId={listId}
+            trimmed={trimmed}
+            hasQuery={hasQuery}
+            isBusy={isBusy}
+            isGuest={isGuest}
+            isOpen={isOpen}
+            showPanel={showPanel}
+            addExpanded={addExpanded}
+            isLoading={isLoading}
+            fetchError={fetchError}
+            submitKind={submitKind}
+            currentUser={currentUser}
+            selection={selection}
+            rows={rows}
+            groupedRows={groupedRows}
+            activeIndex={activeIndex}
+            catalogRatings={catalogRatings}
+            shouldReduceMotion={shouldReduceMotion}
+            onClearSelection={() => {
+              setSelection(null);
+              window.requestAnimationFrame(() => {
+                inputRef.current?.focus();
+                inputRef.current?.select();
+              });
+            }}
+            onOpenRecommend={() => {
+              hideAutocomplete();
+              setShowRecommend(true);
+            }}
+            onCloseAddMenu={() => {
+              clearQuery();
+              collapseAddNotch();
+              addTriggerRef.current?.focus();
+            }}
+            onDropdownPointerDown={() => {
+              dropdownInteractionPendingRef.current = true;
+              window.setTimeout(() => {
+                dropdownInteractionPendingRef.current = false;
+              }, 300);
+            }}
+            onSelectRow={selectRow}
+            onHoverRow={setActiveIndex}
+          />
         </div>
 
         {actionError ? (

@@ -25,9 +25,11 @@ vi.mock("@/services/metadata", () => ({
   getCachedMovieAutocomplete: () => null,
   fetchOmdbMetadataCached: fixtures.metadata,
 }));
-vi.mock("@/components/movies", () => ({
+vi.mock("@/components/movies/shared", () => ({
   MOVIE_AUTOCOMPLETE_DEBOUNCE_MS: 1,
   MOVIE_AUTOCOMPLETE_MIN_QUERY_LENGTH: 2,
+}));
+vi.mock("@/components/movies/MovieRecommendationComposer", () => ({
   MovieRecommendationComposer: () => null,
 }));
 vi.mock("@/components/ui", () => ({
@@ -279,23 +281,68 @@ describe("independent command dock controls", () => {
     expect(searchTrigger()).toHaveFocus();
   });
 
-  it("opens the Activities sheet from the compact mobile launcher and switches between Pick a movie and Messages", async () => {
-    render(<Dock withFilters />);
-    const activitiesBtn = screen.getByRole("button", { name: "Activities" });
-    expect(activitiesBtn).toHaveAttribute("aria-expanded", "false");
+  it("groups Compatibility Quiz, Matchmaker, and Spin & Match behind a single Games menu and restores focus on close", async () => {
+    const onQuiz = vi.fn();
+    const onMatchmaker = vi.fn();
+    window.addEventListener("open-quiz-experience", onQuiz);
+    window.addEventListener("open-matchmaker-experience", onMatchmaker);
 
-    fireEvent.click(activitiesBtn);
-    expect(await screen.findByRole("dialog", { name: "Movie picker" })).toBeInTheDocument();
-    expect(activitiesBtn).toHaveAttribute("aria-expanded", "true");
+    try {
+      render(<Dock withFilters />);
+      const activitiesRegion = screen.getByRole("region", { name: "Activities and messages" });
+      const gamesBtn = screen.getByRole("button", { name: "Games" });
+      expect(activitiesRegion).toContainElement(gamesBtn);
+      expect(gamesBtn).toHaveAttribute("aria-expanded", "false");
+      expect(gamesBtn).toHaveAttribute("data-notch-trigger", "top");
+      expect(gamesBtn).toHaveAttribute("data-closes-settings");
+      expect(screen.queryByRole("button", { name: "Movie quiz" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Pick a movie" })).not.toBeInTheDocument();
 
-    const messagesTab = screen.getByRole("tab", { name: "Messages" });
-    fireEvent.click(messagesTab);
-    expect(await screen.findByRole("dialog", { name: "Messages" })).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Movie picker" })).not.toBeInTheDocument();
+      fireEvent.click(gamesBtn);
+      const gamesDialog = await screen.findByRole("dialog", { name: "Games" });
+      expect(gamesDialog).toHaveAttribute("data-notch-panel", "activities");
+      expect(gamesBtn).toHaveAttribute("aria-expanded", "true");
+      expect(document.querySelector(".y2k-command-dock")).toHaveAttribute("data-panel-origin", "games");
 
-    fireEvent.click(activitiesBtn);
-    expect(screen.queryByRole("dialog", { name: "Messages" })).not.toBeInTheDocument();
-    expect(activitiesBtn).toHaveAttribute("aria-expanded", "false");
+      const quizItem = screen.getByRole("button", { name: /Compatibility Quiz/i });
+      const matchmakerItem = screen.getByRole("button", { name: /Matchmaker/i });
+      const spinItem = screen.getByRole("button", { name: /Spin & Match/i });
+      expect(quizItem).toBeInTheDocument();
+      expect(matchmakerItem).toBeInTheDocument();
+      expect(spinItem).toBeInTheDocument();
+
+      // Launching Compatibility Quiz dispatches the global event and closes the menu
+      fireEvent.click(quizItem);
+      expect(onQuiz).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole("dialog", { name: "Games" })).not.toBeInTheDocument();
+
+      // Launching Matchmaker dispatches the global event and closes the menu
+      fireEvent.click(gamesBtn);
+      fireEvent.click(await screen.findByRole("button", { name: /Matchmaker/i }));
+      expect(onMatchmaker).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole("dialog", { name: "Games" })).not.toBeInTheDocument();
+
+      // Launching Spin & Match opens the inline picker and Back to Games returns
+      fireEvent.click(gamesBtn);
+      fireEvent.click(await screen.findByRole("button", { name: /Spin & Match/i }));
+      expect(await screen.findByRole("dialog", { name: "Movie picker" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Back to Games" }));
+      expect(await screen.findByRole("dialog", { name: "Games" })).toBeInTheDocument();
+
+      // Mobile tab switcher moves between Games and Messages inside the notch
+      fireEvent.click(screen.getByRole("tab", { name: "Messages" }));
+      expect(await screen.findByRole("dialog", { name: "Messages" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("tab", { name: "Games" }));
+      expect(await screen.findByRole("dialog", { name: "Games" })).toBeInTheDocument();
+
+      // Escape closes Games and returns focus to the Games button
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(screen.queryByRole("dialog", { name: "Games" })).not.toBeInTheDocument();
+      await waitFor(() => expect(gamesBtn).toHaveFocus());
+    } finally {
+      window.removeEventListener("open-quiz-experience", onQuiz);
+      window.removeEventListener("open-matchmaker-experience", onMatchmaker);
+    }
   });
 });
 

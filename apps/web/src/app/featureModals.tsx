@@ -225,14 +225,14 @@ export function buildFeatureModals(
       isOpen: showSpinMatch,
       onClose: () => setShowSpinMatch(false),
       title: "",
-      ariaLabel: "Spin game",
+      ariaLabel: "Matchmaker",
       maxWidth: 720,
       maxHeight: 900,
       isUnstyled: true,
       contentStyle: uncontainedContentStyle,
       content: renderSuspended(
         <SpinSwipeGamePanel />,
-        "Loading spin game",
+        "Loading matchmaker",
       ),
     },
   ];

@@ -4,10 +4,35 @@ export type { MainTab };
 
 export const APP_VIEW_STATE_KEY = "electron.appViewState.v1";
 
+export type LaunchGame = "quiz" | "matchmaker" | "spin";
+
 export interface StoredAppViewState {
   activeTab: MainTab;
   showMessages?: boolean;
+  initialGame?: LaunchGame | null;
 }
+
+export const parseLaunchGame = (
+  value: string | null | undefined,
+): LaunchGame | null => {
+  if (!value) {
+    return null;
+  }
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "quiz") return "quiz";
+  if (normalized === "matchmaker" || normalized === "spin-match") {
+    return "matchmaker";
+  }
+  if (normalized === "spin") return "spin";
+  return null;
+};
+
+export const readHashLaunchGame = (): LaunchGame | null => {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  return parseLaunchGame(window.location.hash.replace(/^#/, ""));
+};
 
 export const parseMainTab = (
   value: string | null | undefined,
@@ -16,9 +41,13 @@ export const parseMainTab = (
     return null;
   }
 
-  // Memories and places now live in the unified library workspace. Preserve old links without
-  // exposing a stranded top-level workspace.
-  if (value === "memories" || value === "places") {
+  // Memories, places, and games now live inside the unified library workspace.
+  // Preserve old links without exposing a stranded top-level workspace.
+  if (
+    value === "memories" ||
+    value === "places" ||
+    parseLaunchGame(value) !== null
+  ) {
     return "movies";
   }
 
@@ -60,13 +89,17 @@ export const readStoredAppViewState = (): StoredAppViewState | null => {
 /** Resolve launch view state (hash → query → stored state → defaults). */
 export const readInitialAppViewState = (): StoredAppViewState => {
   if (typeof window === "undefined") {
-    return { activeTab: "movies", showMessages: false };
+    return { activeTab: "movies", showMessages: false, initialGame: null };
   }
 
   const stored = readStoredAppViewState();
   const search = new URLSearchParams(window.location.search);
   const fromHash = readHashMainTab();
   const fromQuery = parseMainTab(search.get("tab"));
+  const initialGame =
+    readHashLaunchGame() ??
+    parseLaunchGame(search.get("panel")) ??
+    parseLaunchGame(search.get("tab"));
 
   const panelIsMessages = search.get("panel") === "messages";
   return {
@@ -77,6 +110,7 @@ export const readInitialAppViewState = (): StoredAppViewState => {
       stored?.activeTab ??
       "movies",
     showMessages: panelIsMessages || Boolean(stored?.showMessages),
+    initialGame,
   };
 };
 
@@ -93,7 +127,8 @@ export const hasLaunchUrlShortcuts = (): boolean => {
   const search = new URLSearchParams(window.location.search);
   return (
     parseMainTab(search.get("tab")) !== null ||
-    search.get("panel") === "messages"
+    search.get("panel") === "messages" ||
+    parseLaunchGame(search.get("panel")) !== null
   );
 };
 

@@ -109,6 +109,7 @@
 .is-tv-runtime :is(
   .frame-command-label,
   .movie-wall-filters__trigger-label,
+  .frame-games-trigger > span,
   .frame-picker-trigger > span,
   .frame-messages-trigger > span,
   .frame-quiz-trigger > span,
@@ -116,6 +117,19 @@
 ) {
   font-size: 0.82rem !important;
   letter-spacing: 0.02em;
+}
+
+.is-tv-runtime .frame-games-menu__item {
+  min-height: 4.5rem;
+  padding: 0.7rem 0.95rem;
+  background: #edeae2;
+  border-color: rgba(21, 20, 15, 0.24);
+}
+.is-tv-runtime .frame-games-menu__title {
+  font-size: 1.1rem;
+}
+.is-tv-runtime .frame-games-menu__desc {
+  font-size: 0.92rem;
 }
 
 .is-tv-runtime .top-frame-panels .settings-menu .settings-menu__title,

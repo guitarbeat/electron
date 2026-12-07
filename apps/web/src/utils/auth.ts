@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import type { User } from "../shared/types.js";
-import type { SessionState as BaseSessionState } from "../services/state.ts";
+import type { SessionState as BaseSessionState } from "../services/state/types.js";
 
 type SessionState = BaseSessionState & { token?: string | null };
 import {

@@ -52,7 +52,7 @@ test.describe("Fire TV remote navigation", () => {
     const settings = page.getByRole("dialog", { name: "Settings", exact: true });
     await expect(settings).toBeVisible();
     await expect(settings.getByRole("button", { name: /Queue:/ })).toBeFocused();
-    // The view switches live on the Preferences tab; Pick a movie moved to the activities dock.
+    // The view switches live on the Preferences tab; Games lives in the activities dock.
     await settings.getByRole("tab", { name: "Preferences", exact: true }).focus();
     await page.keyboard.press("Enter");
     await settings.getByRole("switch", { name: "Moving wall", exact: true }).focus();
@@ -60,15 +60,42 @@ test.describe("Fire TV remote navigation", () => {
     await expect(settings.getByRole("switch", { name: "Menu sounds", exact: true })).toBeFocused();
     expect(await page.evaluate(() => window.electronTvBack?.())).toBe(true);
     await expect(settings).not.toBeVisible();
-    const pick = page.getByRole("region", { name: "Activities and messages" }).getByRole("button", { name: "Pick a movie", exact: true });
-    await pick.focus();
+
+    const games = page.getByRole("region", { name: "Activities and messages" }).getByRole("button", { name: "Games", exact: true });
+    await games.focus();
+    const gamesRing = await games.evaluate((el) => getComputedStyle(el).outlineWidth);
+    expect(parseFloat(gamesRing)).toBeGreaterThan(0);
+    await page.keyboard.press("Enter");
+    const gamesDialog = page.getByRole("dialog", { name: "Games", exact: true });
+    await expect(gamesDialog).toBeVisible();
+    const quizItem = gamesDialog.getByRole("button", { name: /Compatibility Quiz/i });
+    const matchmakerItem = gamesDialog.getByRole("button", { name: /Matchmaker/i });
+    const spinItem = gamesDialog.getByRole("button", { name: /Spin & Match/i });
+    await expect(quizItem).toBeFocused();
+    const itemRing = await quizItem.evaluate((el) => getComputedStyle(el).outlineWidth);
+    expect(parseFloat(itemRing)).toBeGreaterThan(0);
+    await page.keyboard.press("ArrowDown");
+    await expect(matchmakerItem).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(spinItem).toBeFocused();
+    // Remote Back closes the Games menu and returns focus to the Games button.
+    expect(await page.evaluate(() => window.electronTvBack?.())).toBe(true);
+    await expect(gamesDialog).not.toBeVisible();
+    await expect(games).toBeFocused();
+
+    // Reopen Games with Enter and launch Spin & Match using D-pad only.
+    await page.keyboard.press("Enter");
+    await expect(gamesDialog).toBeVisible();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(spinItem).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Movie picker", exact: true })).toBeVisible();
     await page.keyboard.press("ArrowDown");
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest(".frame-movie-picker"))).toBe(true);
     expect(await page.evaluate(() => window.electronTvBack?.())).toBe(true);
     await expect(page.getByRole("dialog", { name: "Movie picker", exact: true })).not.toBeVisible();
-    await expect(pick).toBeFocused();
+    await expect(games).toBeFocused();
     await menu.focus();
     await page.keyboard.press("Enter");
     const filters = page.getByRole("dialog", { name: "Settings", exact: true });

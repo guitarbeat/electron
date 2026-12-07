@@ -11,7 +11,7 @@ import { colors, radius, spacing, zIndex } from "../../theme/tokens.ts";
 import {
   SYNC_WARNING_CLIENT_NETWORK,
   SYNC_WARNING_OUTBOX,
-} from "../../services/state.ts";
+} from "../../services/state/storage.js";
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -613,7 +613,7 @@ const buildCopyPayload = ({
       `  3. Browser is offline`,
       "",
       `Relevant files:`,
-      `  src/services/state/stateClient.ts  — fetch calls to /api/state`,
+      `  apps/web/src/services/state/syncEngine.ts — fetch calls to /api/state`,
       `  api/state/[scope].ts               — API route entry point`,
     ].join("\n");
   }

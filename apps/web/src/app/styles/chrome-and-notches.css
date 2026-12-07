@@ -4723,7 +4723,7 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
-.y2k-command-dock__activities :is(.frame-picker-trigger, .frame-messages-trigger, .frame-quiz-trigger) {
+.y2k-command-dock__activities :is(.frame-games-trigger, .frame-picker-trigger, .frame-messages-trigger, .frame-quiz-trigger) {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -4748,16 +4748,16 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   cursor: pointer;
   transition: transform 160ms ease-out, background-color 160ms ease-out;
 }
-.y2k-command-dock__activities :is(.frame-picker-trigger, .frame-messages-trigger, .frame-quiz-trigger):hover {
+.y2k-command-dock__activities :is(.frame-games-trigger, .frame-picker-trigger, .frame-messages-trigger, .frame-quiz-trigger):hover {
   background: rgb(21 20 15 / 0.07);
   transform: none;
   box-shadow: none;
 }
-.y2k-command-dock__activities :is(.frame-picker-trigger, .frame-messages-trigger, .frame-quiz-trigger):focus-visible {
+.y2k-command-dock__activities :is(.frame-games-trigger, .frame-picker-trigger, .frame-messages-trigger, .frame-quiz-trigger):focus-visible {
   outline: 2px solid #0c4a6e;
   outline-offset: 2px;
 }
-.y2k-command-dock__activities :is(.frame-picker-trigger, .frame-messages-trigger, .frame-quiz-trigger) > span {
+.y2k-command-dock__activities :is(.frame-games-trigger, .frame-picker-trigger, .frame-messages-trigger, .frame-quiz-trigger) > span {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -4768,10 +4768,10 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   white-space: nowrap;
   border: 0;
 }
-.y2k-command-dock__activities :is(.frame-picker-trigger, .frame-messages-trigger)[aria-expanded="true"] {
+.y2k-command-dock__activities :is(.frame-games-trigger, .frame-picker-trigger, .frame-messages-trigger)[aria-expanded="true"] {
   box-shadow: inset 0 -2.5px 0 #f5c451;
 }
-.y2k-command-dock__activities .frame-picker-art {
+.y2k-command-dock__activities :is(.frame-games-art, .frame-picker-art) {
   display: block;
   width: 2.5rem;
   height: 2.5rem;
@@ -4799,6 +4799,83 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   display: none;
 }
 
+/* Games menu inside the expanded top-center notch */
+.frame-games-menu {
+  padding: 0.7rem 0.85rem 0.9rem;
+  color: var(--notch-ink);
+}
+.frame-games-menu__list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+}
+.frame-games-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 3.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1.5px solid rgb(21 20 15 / 0.16);
+  border-radius: 0.9rem;
+  background: rgb(255 251 242 / 0.78);
+  color: var(--notch-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms ease, box-shadow 150ms ease;
+}
+.frame-games-menu__item:hover {
+  background: rgb(255 252 244 / 0.96);
+  border-color: rgb(21 20 15 / 0.34);
+  box-shadow: 0 3px 10px rgb(21 20 15 / 0.1);
+}
+.frame-games-menu__item:active {
+  transform: scale(0.985);
+}
+.frame-games-menu__item:focus-visible {
+  outline: 3px solid #202c2c;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #f5c451;
+}
+.frame-games-menu__art {
+  display: block;
+  flex: 0 0 auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
+  pointer-events: none;
+}
+.frame-games-menu__art--cover {
+  width: 2.15rem;
+  height: 2.85rem;
+  border-radius: 0.32rem;
+  object-fit: cover;
+  box-shadow: 0 2px 6px rgb(21 20 15 / 0.22);
+}
+.frame-games-menu__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.frame-games-menu__title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--notch-ink);
+}
+.frame-games-menu__desc {
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--notch-ink-soft, rgb(21 20 15 / 0.7));
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 600px) {
   .y2k-command-dock .y2k-command-dock__activities {
     gap: 0;
@@ -4807,49 +4884,26 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   .y2k-command-dock__activities :is(.frame-picker-trigger, .frame-messages-trigger, .frame-quiz-trigger) {
     display: none;
   }
-  .y2k-command-dock__activities .frame-activities-trigger {
-    position: relative;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  .y2k-command-dock__activities .frame-games-trigger {
     width: 100%;
     min-width: 44px;
     min-height: 44px;
-    height: 100%;
     padding: 0.05rem;
-    border: 0;
     border-radius: 0.65rem;
-    background: transparent;
-    color: var(--notch-ink);
-    cursor: pointer;
-    transition: transform 160ms ease-out, background-color 160ms ease-out;
   }
-  .y2k-command-dock__activities .frame-activities-trigger:active {
+  .y2k-command-dock__activities .frame-games-trigger:active {
     transform: scale(0.95);
   }
-  .y2k-command-dock__activities .frame-activities-trigger:focus-visible {
-    outline: 2px solid #0c4a6e;
-    outline-offset: 2px;
-  }
-  .y2k-command-dock__activities .frame-activities-trigger[aria-expanded="true"] {
-    box-shadow: inset 0 -2.5px 0 #f5c451;
-  }
-  .y2k-command-dock__activities .frame-activities-trigger__icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.35rem;
-    height: 2.35rem;
-    color: var(--notch-ink);
-    filter: var(--notch-icon-shadow);
-  }
-  .y2k-command-dock__activities .frame-activities-art {
-    display: block;
+  .y2k-command-dock__activities .frame-games-art {
     width: 2.2rem;
     height: 2.2rem;
-    object-fit: contain;
-    pointer-events: none;
+  }
+  .frame-games-menu {
+    padding: 0.6rem 0.7rem 0.8rem;
+  }
+  .frame-games-menu__item {
+    gap: 0.65rem;
+    padding: 0.5rem 0.65rem;
   }
   .frame-activities-tabs {
     display: flex;
@@ -5249,6 +5303,7 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
   .dyn-notch-status-badge,
   .y2k-search-capsule,
   .movie-wall-filters,
+  .frame-games-trigger,
   .frame-picker-trigger,
   .frame-messages-trigger,
   .frame-quiz-trigger
@@ -5269,6 +5324,7 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
 .y2k-command-dock :is(
   .frame-command-label,
   .movie-wall-filters__trigger-label,
+  .frame-games-trigger > span,
   .frame-picker-trigger > span,
   .frame-messages-trigger > span,
   .frame-quiz-trigger > span
@@ -5290,6 +5346,7 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
 .y2k-command-dock :is(
   .frame-command-art,
   .movie-wall-filters__trigger-art,
+  .frame-games-art,
   .frame-picker-art,
   .frame-messages-art,
   .frame-quiz-art
@@ -5458,7 +5515,7 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
 
 .y2k-command-dock :is(.y2k-library-search, .y2k-add-form).is-expanded .dyn-notch .dyn-notch__grip,
 .y2k-command-dock[data-panel-origin="filters"]:has(.top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="settings"] .dyn-notch__grip,
-.y2k-command-dock:is([data-panel-origin="picker"], [data-panel-origin="messages"]):has(.top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="activities"] .dyn-notch__grip,
+.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]):has(.top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="activities"] .dyn-notch__grip,
 .frame-corner-profiles:has(.profile-settings-menu:not(.dyn-notch-ghost)) .dyn-notch[data-notch="profiles"] .dyn-notch__grip,
 :root:has(.account-pin-viewport:not(:empty)) .dyn-notch[data-notch="profiles"] .dyn-notch__grip {
   opacity: 0.42;
@@ -5553,7 +5610,7 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
   --dyn-h: calc(var(--frame-corner-height) + var(--dyn-panel-h));
 }
 
-:root:has(.y2k-command-dock:is([data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="activities"] {
+:root:has(.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="activities"] {
   --dyn-w: min(38rem, calc(100vw - 2 * var(--frame-left-edge, var(--frame-border-width))));
   --dyn-h: calc(var(--frame-corner-height) + var(--dyn-panel-h));
 }
@@ -5571,7 +5628,7 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
 :root:has(.y2k-command-dock .y2k-library-search.is-expanded) .dyn-notch[data-notch="search"],
 :root:has(.y2k-command-dock .y2k-add-form.is-expanded) .dyn-notch[data-notch="add"],
 :root:has(.y2k-command-dock[data-panel-origin="filters"] .top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="settings"],
-:root:has(.y2k-command-dock:is([data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="activities"],
+:root:has(.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="activities"],
 :root:has(.frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost)) .dyn-notch[data-notch="profiles"],
 :root:has(.account-pin-viewport:not(:empty)) .dyn-notch[data-notch="profiles"] {
   --notch-radius: var(--notch-radius-open);
@@ -5761,7 +5818,7 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
   bottom: 0;
 }
 
-.y2k-command-dock:is([data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels {
+.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels {
   --dyn-panel-w: min(38rem, calc(100vw - 2 * var(--frame-left-edge, var(--frame-border-width))));
   top: calc(var(--frame-top-edge) + var(--frame-corner-height));
   right: auto;
@@ -5771,20 +5828,20 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
   width: var(--frame-activities-width, 14rem);
 }
 
-.y2k-command-dock:is([data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"] {
+.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"] {
   width: min(38rem, calc(100vw - 2 * var(--frame-left-edge, var(--frame-border-width))));
 }
 
-.y2k-command-dock:is([data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels .top-frame-panels__content {
+.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels .top-frame-panels__content {
   width: var(--dyn-panel-w);
   max-height: calc(100dvh - var(--frame-top-edge) - 2 * var(--frame-corner-height) - var(--notch-fillet) - var(--frame-bottom-edge, var(--frame-border-width)) - 1.5rem);
 }
 
-.y2k-command-dock:is([data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panel {
+.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panel {
   --dyn-in-y: -8px;
 }
 
-.y2k-command-dock:is([data-panel-origin="picker"], [data-panel-origin="messages"]) .dyn-notch-ghost {
+.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .dyn-notch-ghost {
   top: 0;
   bottom: auto;
 }
@@ -5809,6 +5866,7 @@ body:has(.y2k-command-dock, .frame-corner-profiles) .viewport-frame:not(.viewpor
 /* --- Component Surface Lists & Recommendations --- */
 
 .y2k-command-dock .top-frame-panels .movie-wall-filters__panel.settings-menu,
+.y2k-command-dock .top-frame-panels .frame-games-menu,
 .y2k-command-dock .top-frame-panels .frame-movie-picker,
 .y2k-command-dock .top-frame-panels .frame-messages-panel {
   color: var(--notch-ink);
@@ -6296,7 +6354,7 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
     opacity: 1;
     transform: none;
   }
-  :root:not(.is-tv-runtime, .is-silk-browser) :is(.y2k-library-search, .y2k-add-form, .y2k-command-dock__filters, .y2k-command-dock__activities, .frame-corner-profiles) :is(.y2k-symbol-control__trigger, .movie-wall-filters__trigger, .frame-picker-trigger, .frame-messages-trigger, .frame-quiz-trigger, .profiles-switcher-row) {
+  :root:not(.is-tv-runtime, .is-silk-browser) :is(.y2k-library-search, .y2k-add-form, .y2k-command-dock__filters, .y2k-command-dock__activities, .frame-corner-profiles) :is(.y2k-symbol-control__trigger, .movie-wall-filters__trigger, .frame-games-trigger, .frame-picker-trigger, .frame-messages-trigger, .frame-quiz-trigger, .profiles-switcher-row) {
     transform: translate3d(calc(var(--dyn-pull-x, 0px) * 0.45), calc(var(--dyn-pull-y, 0px) * 0.45), 0) scale(calc(1 - var(--dyn-press, 0) * 0.03));
     transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
@@ -6630,6 +6688,7 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
 .y2k-command-dock :is(
   .y2k-symbol-control__trigger,
   .movie-wall-filters__trigger,
+  .frame-games-trigger,
   .frame-picker-trigger,
   .frame-messages-trigger,
   .frame-quiz-trigger,
@@ -7055,19 +7114,19 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
 
 /* ---- The notch grows out of its corner on a clean expo-out curve ---- */
 :root:has(.y2k-command-dock[data-panel-origin="filters"] .top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="settings"],
-:root:has(.y2k-command-dock:is([data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="activities"],
+:root:has(.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"]) .dyn-notch[data-notch="activities"],
 :root:has(.frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost)) .dyn-notch[data-notch="profiles"] {
   transition: width var(--book-lift), height var(--book-lift), border-radius var(--book-lift);
 }
-.y2k-command-dock:is([data-panel-origin="filters"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"] {
+.y2k-command-dock:is([data-panel-origin="filters"], [data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"] {
   transition: height var(--book-lift), width var(--book-lift);
 }
 
 /* ---- The cover ---- */
-.y2k-command-dock .top-frame-panel:is([data-frame-panel="filters"], [data-frame-panel="picker"], [data-frame-panel="messages"]),
+.y2k-command-dock .top-frame-panel:is([data-frame-panel="filters"], [data-frame-panel="games"], [data-frame-panel="picker"], [data-frame-panel="messages"]),
 .frame-corner-profiles .profile-settings-menu { isolation: isolate; }
-.y2k-command-dock .top-frame-panel:is([data-frame-panel="filters"], [data-frame-panel="picker"], [data-frame-panel="messages"]) { position: relative; }
-.y2k-command-dock .top-frame-panel:is([data-frame-panel="filters"], [data-frame-panel="picker"], [data-frame-panel="messages"])::before,
+.y2k-command-dock .top-frame-panel:is([data-frame-panel="filters"], [data-frame-panel="games"], [data-frame-panel="picker"], [data-frame-panel="messages"]) { position: relative; }
+.y2k-command-dock .top-frame-panel:is([data-frame-panel="filters"], [data-frame-panel="games"], [data-frame-panel="picker"], [data-frame-panel="messages"])::before,
 .frame-corner-profiles .profile-settings-menu::before {
   content: var(--book-cover-title, "");
   position: absolute;
@@ -7097,13 +7156,19 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
   pointer-events: none;
   visibility: hidden;
 }
-.y2k-command-dock .top-frame-panel:is([data-frame-panel="picker"], [data-frame-panel="messages"])::before {
+.y2k-command-dock .top-frame-panel:is([data-frame-panel="games"], [data-frame-panel="picker"], [data-frame-panel="messages"])::before {
   border-radius: 0 0 var(--notch-radius-open) var(--notch-radius-open);
 }
 .y2k-command-dock .top-frame-panel[data-frame-panel="filters"] { --book-cover-art: url("/icons/pixel-sliders.png"); --book-cover-title: "Settings"; }
+.y2k-command-dock .top-frame-panel[data-frame-panel="games"] {
+  --book-cover-art: url("/icons/pixel-clapper.png");
+  --book-cover-title: "Games";
+  --book-cover-a: #f7d77a;
+  --book-cover-b: #c8922f;
+}
 .y2k-command-dock .top-frame-panel[data-frame-panel="picker"] {
   --book-cover-art: url("/icons/pixel-clapper.png");
-  --book-cover-title: "Pick a movie";
+  --book-cover-title: "Spin & Match";
   --book-cover-a: #f7d77a;
   --book-cover-b: #c8922f;
 }
@@ -7126,18 +7191,18 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .y2k-command-dock .top-frame-panel:is([data-frame-panel="filters"], [data-frame-panel="picker"], [data-frame-panel="messages"])::before,
+  .y2k-command-dock .top-frame-panel:is([data-frame-panel="filters"], [data-frame-panel="games"], [data-frame-panel="picker"], [data-frame-panel="messages"])::before,
   .frame-corner-profiles .profile-settings-menu::before { display: flex; }
 
   /* Opening: the cover sits on the sheet while the notch grows, then swings open on its spine. */
-  .y2k-command-dock .top-frame-panel:is([data-frame-panel="filters"], [data-frame-panel="picker"], [data-frame-panel="messages"]):not(.dyn-notch-ghost)::before {
+  .y2k-command-dock .top-frame-panel:is([data-frame-panel="filters"], [data-frame-panel="games"], [data-frame-panel="picker"], [data-frame-panel="messages"]):not(.dyn-notch-ghost)::before {
     animation: bookCoverOpen var(--book-swing-ms) var(--book-swing-ease) var(--book-swing-delay) both;
   }
   .frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost)::before {
     animation: bookCoverOpenRight var(--book-swing-ms) var(--book-swing-ease) var(--book-swing-delay) both;
   }
   /* The spread slides a little away from the spine as the cover turns, like the book does. */
-  .y2k-command-dock .top-frame-panel:is([data-frame-panel="filters"], [data-frame-panel="picker"], [data-frame-panel="messages"]):not(.dyn-notch-ghost) {
+  .y2k-command-dock .top-frame-panel:is([data-frame-panel="filters"], [data-frame-panel="games"], [data-frame-panel="picker"], [data-frame-panel="messages"]):not(.dyn-notch-ghost) {
     animation: bookSpread 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .frame-corner-profiles .profile-settings-menu:not(.dyn-notch-ghost) {
@@ -7156,11 +7221,11 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
   .y2k-command-dock .top-frame-panel .settings-menu > :nth-child(n + 6) { --page: 5; }
 
   /* Closing: the copy left behind stays put while the cover swings shut over it, then fades. */
-  .y2k-command-dock .top-frame-panel.dyn-notch-ghost:is([data-frame-panel="filters"], [data-frame-panel="picker"], [data-frame-panel="messages"]),
+  .y2k-command-dock .top-frame-panel.dyn-notch-ghost:is([data-frame-panel="filters"], [data-frame-panel="games"], [data-frame-panel="picker"], [data-frame-panel="messages"]),
   .frame-corner-profiles .profile-settings-menu.dyn-notch-ghost {
     animation: bookGhost var(--book-close-ms) linear forwards !important;
   }
-  .y2k-command-dock .top-frame-panel.dyn-notch-ghost:is([data-frame-panel="filters"], [data-frame-panel="picker"], [data-frame-panel="messages"])::before {
+  .y2k-command-dock .top-frame-panel.dyn-notch-ghost:is([data-frame-panel="filters"], [data-frame-panel="games"], [data-frame-panel="picker"], [data-frame-panel="messages"])::before {
     animation: bookCoverClose calc(var(--book-close-ms) * 0.8) cubic-bezier(0.4, 0, 1, 1) both;
   }
   .frame-corner-profiles .profile-settings-menu.dyn-notch-ghost::before {
@@ -7169,7 +7234,7 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
 }
 
 /* TV: no 3D. The cover folds flat toward its spine and the pages arrive together. */
-:is(.is-tv-runtime, .is-silk-browser) .y2k-command-dock .top-frame-panel:is([data-frame-panel="filters"], [data-frame-panel="picker"], [data-frame-panel="messages"]):not(.dyn-notch-ghost)::before {
+:is(.is-tv-runtime, .is-silk-browser) .y2k-command-dock .top-frame-panel:is([data-frame-panel="filters"], [data-frame-panel="games"], [data-frame-panel="picker"], [data-frame-panel="messages"]):not(.dyn-notch-ghost)::before {
   animation-name: bookCoverFold;
   animation-duration: 340ms;
 }
@@ -8158,17 +8223,13 @@ body:has(.account-pin-viewport:not(:empty)) .movies-wall-container :is(.movie-li
   --frame-search-width: 4.85rem;
   --frame-create-width: 4.85rem;
   --frame-filter-width: 4.75rem;
-  --frame-activities-width: 10.5rem;
+  --frame-activities-width: 8.2rem;
   --frame-account-width: 6.35rem;
   --frame-account-height: 3.55rem;
   --frame-corner-height: 3.55rem;
   --frame-top-left-shape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20200%20120%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20fill%3D%22black%22%20transform%3D%22translate%28200%20120%29%20scale%28-1%20-1%29%22%20d%3D%22M0%20120C11.05%20120%2020%20111.05%2020%20100V52C20%2034.33%2034.33%2020%2052%2020H180C191.05%2020%20200%2011.05%20200%200V120Z%22%2F%3E%3C%2Fsvg%3E");
   --frame-top-right-shape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20200%20120%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20fill%3D%22black%22%20transform%3D%22translate%280%20120%29%20scale%281%20-1%29%22%20d%3D%22M0%20120C11.05%20120%2020%20111.05%2020%20100V52C20%2034.33%2034.33%2020%2052%2020H180C191.05%2020%20200%2011.05%20200%200V120Z%22%2F%3E%3C%2Fsvg%3E");
   --frame-bottom-left-shape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20200%20120%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20fill%3D%22black%22%20transform%3D%22translate%28200%200%29%20scale%28-1%201%29%22%20d%3D%22M0%20120C11.05%20120%2020%20111.05%2020%20100V52C20%2034.33%2034.33%2020%2052%2020H180C191.05%2020%20200%2011.05%20200%200V120Z%22%2F%3E%3C%2Fsvg%3E");
-}
-
-:root:has(.y2k-command-dock__activities:not(:has(.frame-quiz-trigger))) {
-  --frame-activities-width: 8.2rem;
 }
 
 :root:has(.y2k-library-search.is-expanded) {
@@ -8282,9 +8343,6 @@ body:has(.frame-corner-profiles) .viewport-frame:not(.viewport-frame--compact) .
     --notch-radius: 1.1rem;
     --notch-fillet: 12px;
     --vignette-edge-size-mobile: 3.15rem;
-  }
-  :root:has(.y2k-command-dock__activities:not(:has(.frame-quiz-trigger))) {
-    --frame-activities-width: 4.1rem;
   }
   :root:has(.y2k-library-search.is-expanded) { --frame-search-width: calc(100vw - 2 * var(--frame-border-width)); }
   :root:has(.y2k-add-form.is-expanded) { --frame-create-width: calc(100vw - 2 * var(--frame-border-width)); }

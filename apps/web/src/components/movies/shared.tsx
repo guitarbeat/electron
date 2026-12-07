@@ -15,15 +15,12 @@ import {
   formatMemoryTimestamp,
   resolvePosterUrl,
 } from "@/utils";
-import { useViewport } from "@/app/providerContexts";
-import { useProfileSelection } from "@/app/providers";
-import { useMediaQuery } from "@/hooks";
+import { useViewport } from "@/app/providers/ViewportProvider";
+import { useProfileSelection } from "@/app/providers/ProfilePinProvider";
+import { useMediaQuery } from "@/hooks/ui/useMediaQuery";
 import { getCachedPosterUrlSync } from "@/services/posterCache";
 import { getCachedObjectUrlSync } from "@/utils/media";
-import {
-  getListEnterSelectionIndex,
-  getNextListIndex,
-} from "@/components/ui/uiUtils";
+import { WatchStatusArtwork } from "@/components/ui/WatchStatusArtwork";
 import {
   StremioButton,
   YoutubeButton,
@@ -40,31 +37,19 @@ import {
   StarIcon,
   TvIcon,
 } from "@/common/Icons";
-import type { MovieAutocompleteResult } from "@/services/metadata";
 import { isTvSeriesItem } from "./movieWallUtils";
 
 /* -------------------------------------------------------------------------- */
 /*                               Domain Constants                             */
 /* -------------------------------------------------------------------------- */
 
-export const MAX_MOVIE_NOTE_LENGTH = 500;
 export const MAX_RECOMMENDATION_REASON_LENGTH = 150;
 export const MAX_GUEST_SUGGESTER_NAME_LENGTH = 30;
 
 export const MOVIE_AUTOCOMPLETE_MIN_QUERY_LENGTH = 2;
 export const MOVIE_AUTOCOMPLETE_DEBOUNCE_MS = 75;
 
-export const MOVIE_SCROLL_DECK_MAX_DESKTOP = 24;
-export const MOVIE_SCROLL_DECK_MAX_MOBILE = 16;
-
-const STORAGE_KEY = "movie-watch.movies.browseLayout";
 const USERS: User[] = ["Aaron", "Electra"];
-
-export const MOVIE_SECTION_IDS = {
-  incoming: "movies-section-incoming",
-  queue: "movies-section-queue",
-  completed: "movies-section-watched",
-};
 
 export const MOVIE_SORTS: BentoSortChipConfig[] = [
   { value: "recent", label: "🕐 Recent" },
@@ -72,32 +57,12 @@ export const MOVIE_SORTS: BentoSortChipConfig[] = [
   { value: "rating", label: "★ Rating" },
 ];
 
-export const MOVIE_BROWSE_LAYOUTS: Array<{
-  value: MovieBrowseLayout;
-  label: string;
-}> = [
-  { value: "grid", label: "⊞ Grid" },
-  { value: "scroll", label: "↕ Scroll" },
-];
-
 /* -------------------------------------------------------------------------- */
 /*                              Type Definitions                              */
 /* -------------------------------------------------------------------------- */
 
-export type MovieBrowseLayout = "grid" | "scroll";
 export type MovieSortOrder = "recent" | "alpha" | "rating";
-export type MediaTypeFilter = "all" | "movie" | "series";
 export type MovieSections = CollectionSections<Movie, MovieSuggestion>;
-
-export interface MovieActionState {
-  isGuest: boolean;
-  watchedByCurrentUser: boolean;
-  showActionRail: boolean;
-  showWatchedAction: boolean;
-  primaryActionLabel: string;
-  primaryActionCompactLabel: string;
-  primaryActionAriaLabel: string | null;
-}
 
 export interface MovieTransitionOrigin {
   top: number;
@@ -119,110 +84,9 @@ export interface MovieBodyActions {
   ) => void | unknown;
 }
 
-export interface MovieSectionIds {
-  incoming?: string;
-  queue?: string;
-  completed?: string;
-}
-
 export type MoviesWorkspaceViewProps = MoviesViewProps & {
   posterPlaceCards?: React.ReactNode[];
   isInteractionStatic?: boolean;
-};
-
-/* -------------------------------------------------------------------------- */
-/*                          Autocomplete & Query Helpers                      */
-/* -------------------------------------------------------------------------- */
-
-export const normalizeMovieAutocompleteQuery = (value: string): string =>
-  value.trim().toLowerCase();
-
-export const shouldFetchMovieAutocomplete = (
-  query: string,
-  selectedResult: MovieAutocompleteResult | null,
-): boolean => {
-  const normalizedQuery = normalizeMovieAutocompleteQuery(query);
-  if (normalizedQuery.length < MOVIE_AUTOCOMPLETE_MIN_QUERY_LENGTH) {
-    return false;
-  }
-
-  if (!selectedResult) {
-    return true;
-  }
-
-  return (
-    normalizeMovieAutocompleteQuery(selectedResult.title) !== normalizedQuery
-  );
-};
-
-export const shouldClearSelectedMovieResult = (
-  query: string,
-  selectedResult: MovieAutocompleteResult | null,
-): boolean => {
-  if (!selectedResult) {
-    return false;
-  }
-
-  return (
-    normalizeMovieAutocompleteQuery(query) !==
-    normalizeMovieAutocompleteQuery(selectedResult.title)
-  );
-};
-
-export const hasStoredMovieAutocompleteFeedback = (
-  query: string,
-  cachedQuery: string,
-  resultCount: number,
-  error: string | null,
-): boolean => {
-  const normalizedQuery = normalizeMovieAutocompleteQuery(query);
-  if (normalizedQuery.length < MOVIE_AUTOCOMPLETE_MIN_QUERY_LENGTH) {
-    return false;
-  }
-
-  return normalizedQuery === cachedQuery && (resultCount > 0 || error !== null);
-};
-
-export const getMovieAutocompleteEnterSelectionIndex =
-  getListEnterSelectionIndex;
-
-export const getNextMovieAutocompleteIndex = getNextListIndex;
-
-/* -------------------------------------------------------------------------- */
-/*                          Browse Layout & Storage Helpers                   */
-/* -------------------------------------------------------------------------- */
-
-export const movieScrollDeckMax = (isMobile: boolean): number =>
-  isMobile ? MOVIE_SCROLL_DECK_MAX_MOBILE : MOVIE_SCROLL_DECK_MAX_DESKTOP;
-
-export const shouldUseMovieScrollDeck = (
-  movieCount: number,
-  browseLayout: MovieBrowseLayout,
-  isMobile: boolean,
-): boolean =>
-  browseLayout === "scroll" &&
-  movieCount >= 2 &&
-  movieCount <= movieScrollDeckMax(isMobile);
-
-export const readMovieBrowseLayout = (): MovieBrowseLayout => {
-  if (typeof window === "undefined") {
-    return "grid";
-  }
-
-  const stored = window.localStorage.getItem(STORAGE_KEY);
-  if (stored === "scroll" || stored === "grid") {
-    return stored;
-  }
-
-  return "grid";
-};
-
-export const writeMovieBrowseLayout = (layout: MovieBrowseLayout): void => {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  window.localStorage.setItem(STORAGE_KEY, layout);
 };
 
 /* -------------------------------------------------------------------------- */
@@ -248,11 +112,6 @@ function sortMovies(movies: Movie[], sortOrder: MovieSortOrder): Movie[] {
   }
 }
 
-export const getAllMovies = (sections: MovieSections): Movie[] => [
-  ...sections.queue,
-  ...sections.completed,
-];
-
 export const buildMovieSections = (
   movies: Movie[],
   pendingSuggestions: MovieSuggestion[],
@@ -272,56 +131,9 @@ export const buildMovieSections = (
  */
 export const isTvSeries = (movie: Partial<Movie>): boolean => isTvSeriesItem(movie);
 
-export const getMediaType = (movie: Partial<Movie>): "movie" | "series" =>
-  isTvSeries(movie) ? "series" : "movie";
-
-export const filterMoviesByMediaType = (
-  movies: Movie[],
-  filter: MediaTypeFilter,
-): Movie[] => {
-  if (filter === "all") return movies;
-  return movies.filter((m) =>
-    filter === "series" ? isTvSeries(m) : !isTvSeries(m),
-  );
-};
-
 /* -------------------------------------------------------------------------- */
 /*                         Action & Status Resolvers                          */
 /* -------------------------------------------------------------------------- */
-
-interface GetMovieActionStateParams {
-  movie: Movie;
-  currentUser: User | null;
-}
-
-export const getMovieActionState = ({
-  movie,
-  currentUser,
-}: GetMovieActionStateParams): MovieActionState => {
-  const isGuest = !currentUser;
-  const watchedByCurrentUser = currentUser
-    ? movie.watchedBy.includes(currentUser)
-    : false;
-  const showWatchedAction = Boolean(currentUser);
-  const showActionRail = showWatchedAction;
-
-  let primaryActionAriaLabel: string | null = null;
-  if (showWatchedAction) {
-    primaryActionAriaLabel = watchedByCurrentUser
-      ? `Mark "${movie.title}" as unwatched`
-      : `Mark "${movie.title}" as watched`;
-  }
-
-  return {
-    isGuest,
-    watchedByCurrentUser,
-    showActionRail,
-    showWatchedAction,
-    primaryActionLabel: watchedByCurrentUser ? "Watched" : "Mark watched",
-    primaryActionCompactLabel: watchedByCurrentUser ? "Watched" : "Watch",
-    primaryActionAriaLabel,
-  };
-};
 
 export const getMovieWatchStatus = (movie: Movie) => {
   if (movie.watchedBy.length === USERS.length) {
@@ -1019,65 +831,10 @@ export const PosterHero: React.FC<PosterHeroProps> = ({
   );
 };
 
-export type WatchArtworkStatus = "queue" | "watching" | "seen";
-
-/** Frame the supplied transparent artwork without modifying its source pixels. */
-export function WatchStatusArtwork({
-  status,
-  className,
-  user,
-}: {
-  status: WatchArtworkStatus;
-  className?: string;
-  user?: "Aaron" | "Electra";
-}) {
-  const artwork = {
-    queue: {
-      width: 1693,
-      height: 929,
-      viewBox: "200 30 1300 860",
-      aaronViewBox: "200 30 670 860",
-      electraViewBox: "830 30 670 860",
-    },
-    watching: {
-      width: 1774,
-      height: 887,
-      viewBox: "230 60 1300 780",
-      aaronViewBox: "230 60 670 780",
-      electraViewBox: "860 60 670 780",
-    },
-    seen: {
-      width: 1538,
-      height: 1022,
-      viewBox: "60 10 1410 960",
-      aaronViewBox: "60 10 715 960",
-      electraViewBox: "755 10 715 960",
-    },
-  }[status];
-
-  const resolvedViewBox =
-    user === "Aaron"
-      ? artwork.aaronViewBox
-      : user === "Electra"
-        ? artwork.electraViewBox
-        : artwork.viewBox;
-
-  return (
-    <svg
-      className={className}
-      viewBox={resolvedViewBox}
-      preserveAspectRatio="xMidYMid meet"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <image
-        href={`/avatars/${status}-artwork-transparent.png`}
-        width={artwork.width}
-        height={artwork.height}
-      />
-    </svg>
-  );
-}
+export {
+  WatchStatusArtwork,
+  type WatchArtworkStatus,
+} from "@/components/ui/WatchStatusArtwork";
 
 export interface SegmentOption<T extends string> {
   value: T;

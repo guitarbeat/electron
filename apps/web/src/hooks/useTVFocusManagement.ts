@@ -914,7 +914,7 @@ export function useTvSpatialNavigation(enabled = true) {
           scope.open = false;
           scope.querySelector<HTMLElement>("summary")?.focus();
         } else {
-          const close = scope.querySelector<HTMLElement>('[data-tv-close],button[aria-label="Close details"],button[aria-label="Close movie picker"],button[aria-label="Close settings"],button[aria-label="Close chat"],button[aria-label="Close"],button[aria-label="Cancel"]');
+          const close = scope.querySelector<HTMLElement>('[data-tv-close],button[aria-label="Close details"],button[aria-label="Close games"],button[aria-label="Close movie picker"],button[aria-label="Close settings"],button[aria-label="Close chat"],button[aria-label="Close"],button[aria-label="Cancel"]');
           if (close) close.click();
           else dispatchEscape();
         }
@@ -1068,7 +1068,7 @@ export function useTvSpatialNavigation(enabled = true) {
         }
         // Handle Back before component listeners, without redispatching recursively.
         const scope = scopeForFocus();
-        const close = scope !== document.body && scope.querySelector<HTMLElement>('[data-tv-close],button[aria-label="Close details"],button[aria-label="Close movie picker"],button[aria-label="Close settings"],button[aria-label="Close chat"]');
+        const close = scope !== document.body && scope.querySelector<HTMLElement>('[data-tv-close],button[aria-label="Close details"],button[aria-label="Close games"],button[aria-label="Close movie picker"],button[aria-label="Close settings"],button[aria-label="Close chat"]');
         if (scope instanceof HTMLDetailsElement) {
           scope.open = false;
           scope.querySelector<HTMLElement>("summary")?.focus();
@@ -1079,7 +1079,9 @@ export function useTvSpatialNavigation(enabled = true) {
           playXmbCue("cancel");
           event.preventDefault(); event.stopPropagation();
         }
-      } else if (event.key === "Backspace" && !enabled) {
+      } else if (event.key === "GoBack" || event.key === "BrowserBack") {
+        if (back()) { event.preventDefault(); event.stopPropagation(); }
+      } else if (event.key === "Backspace") {
         if (active?.matches("input,textarea,select") || active?.isContentEditable) return;
         if (back()) { event.preventDefault(); event.stopPropagation(); }
       } else if (event.key === "Enter" && !event.repeat && active?.matches('button,a[href],summary,[role="button"],[role="gridcell"],[role="tab"],[role="radio"],[role="switch"]')) {
