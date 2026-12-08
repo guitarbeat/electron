@@ -1,7 +1,7 @@
-import React, { useRef } from "react";
+import React from "react";
 import { toggleSettingsNotch } from "@/app/dynamicNotch";
-import { DynamicNotchBackdrop } from "./DynamicNotchPrimitives";
-import type { NotchMotionState } from "./useNotchMotion";
+import { useNotchContext } from "@/app/notchContextValue";
+import { NotchShell } from "./NotchShell";
 
 export interface SettingsNotchProps {
   renderFilterSlot: (settings: React.ReactNode) => React.ReactNode;
@@ -11,7 +11,6 @@ export interface SettingsNotchProps {
   dimSlot?: React.ReactNode;
   onHostPointerDown?: () => void;
   onBeforeTriggerPointerDown?: () => void;
-  motionState: NotchMotionState;
 }
 
 /**
@@ -25,13 +24,16 @@ export const SettingsNotch: React.FC<SettingsNotchProps> = ({
   dimSlot,
   onHostPointerDown,
   onBeforeTriggerPointerDown,
-  motionState,
 }) => {
-  const hostRef = useRef<HTMLDivElement>(null);
+  const { activeNotch, closeNotch } = useNotchContext();
+  const isOpen = activeNotch === "settings";
 
   return (
-    <div
-      ref={hostRef}
+    <NotchShell
+      name="settings"
+      isOpen={isOpen}
+      onOpen={toggleSettingsNotch}
+      onClose={() => closeNotch("settings")}
       className="y2k-command-dock__filters"
       onPointerDown={(event) => {
         onHostPointerDown?.();
@@ -44,14 +46,6 @@ export const SettingsNotch: React.FC<SettingsNotchProps> = ({
         }
       }}
     >
-      <DynamicNotchBackdrop
-        name="settings"
-        isOpen={false}
-        onOpen={toggleSettingsNotch}
-        onClose={toggleSettingsNotch}
-        hostRef={hostRef}
-        motionState={motionState}
-      />
       {renderFilterSlot(
         <div className="settings-menu__switches">
           {viewSlot}
@@ -60,6 +54,6 @@ export const SettingsNotch: React.FC<SettingsNotchProps> = ({
           {dimSlot}
         </div>,
       )}
-    </div>
+    </NotchShell>
   );
 };

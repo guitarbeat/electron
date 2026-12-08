@@ -7,11 +7,8 @@ import React, {
 } from "react";
 import { createPortal } from "react-dom";
 import { TopFrameViewport, useTopFrame } from "@/app/TopFramePanels";
-import {
-  collapseAllNotches,
-  NOTCH_EVENTS,
-  type NotchName,
-} from "@/app/dynamicNotch";
+import { DOCK_NOTCH_REGISTRY, type NotchName } from "@/app/dynamicNotch";
+import { useNotchContext } from "@/app/notchContextValue";
 import { NavbarToastViewport } from "@/app/providerContexts";
 import { MovieRecommendationComposer } from "@/components/movies/MovieRecommendationComposer";
 import {
@@ -49,11 +46,9 @@ export interface LibrarySearchProps {
   onOpenMovie: (movieId: string) => void;
 }
 
-type PanelOrigin = "games" | "picker" | "messages" | "add" | "filters";
-
 /**
- * Orchestrates the five dynamic viewport frame notches (Search, Add, Activities,
- * Settings, Profiles) and their shared top-frame portal panels.
+ * Declarative command dock orchestrating the registered dynamic viewport frame notches
+ * via unified `NotchContext` and `DOCK_NOTCH_REGISTRY`.
  */
 const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
   (
@@ -73,31 +68,23 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
     forwardedRef,
   ) => {
     const { modalOpen } = useTopFrame();
+    const { activeNotch, panelOrigin, collapseAll, getNotchPosition } =
+      useNotchContext();
     const motionState = useNotchMotion(selectedMovieId);
 
     const [isSearchExpanded, setIsSearchExpanded] = useState(false);
     const [isSearchPinnedCollapsed, setIsSearchPinnedCollapsed] =
       useState(false);
-    const [latchedPanelOrigin, setLatchedPanelOrigin] =
-      useState<PanelOrigin>("filters");
 
     const searchInputRef = useRef<HTMLInputElement>(null);
     const autocompleteRegionRef = useRef<HTMLDivElement>(null);
 
-    const handleActivitiesTabSwitch = useCallback(
-      (direction: 1 | -1) => {
-        motionState.triggerTabSwitchPulse("activities", direction);
-      },
-      [motionState],
-    );
-
-    const activities = useActivitiesNotch(modalOpen, handleActivitiesTabSwitch);
+    const activities = useActivitiesNotch(modalOpen);
 
     const add = useAddNotch({
       isSearchExpanded,
       onSearchExpandedChange: setIsSearchExpanded,
       onOpenMovie,
-      onMovieSelectedPulse: motionState.triggerMovieSelectPulse,
       autocompleteRegionRef,
     });
 
@@ -126,27 +113,6 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
       () => ({ focusSearchInput, focusAddInput: add.focusAddInput }),
       [add.focusAddInput, focusSearchInput],
     );
-
-    // Keep panel origin latched while the active panel fades out during collapse
-    useEffect(() => {
-      const handleNotchExpand = (event: Event) => {
-        const name = (event as CustomEvent<NotchName>).detail;
-        if (name === "settings") setLatchedPanelOrigin("filters");
-        else if (name === "add") setLatchedPanelOrigin("add");
-      };
-      window.addEventListener(NOTCH_EVENTS.expand, handleNotchExpand);
-      return () => {
-        window.removeEventListener(NOTCH_EVENTS.expand, handleNotchExpand);
-      };
-    }, []);
-
-    useEffect(() => {
-      if (activities.activePanel) {
-        setLatchedPanelOrigin(activities.activePanel);
-      } else if (add.isOpen) {
-        setLatchedPanelOrigin("add");
-      }
-    }, [activities.activePanel, add.isOpen]);
 
     // Global keyboard shortcuts: "/" for Search, Cmd/Ctrl+K for Add
     useEffect(() => {
@@ -180,27 +146,26 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
       return () => document.removeEventListener("keydown", onKeyDown);
     }, [add, focusSearchInput, modalOpen]);
 
-    const activePanelOrigin: PanelOrigin = activities.activePanel
+    const activePanelOrigin = activities.activePanel
       ? activities.activePanel
       : add.isOpen
         ? "add"
-        : latchedPanelOrigin;
+        : panelOrigin;
 
-    const commandDock = (
-      <div
-        className="workspace-search__stage curved-library-search y2k-command-dock"
-        data-panel-origin={activePanelOrigin}
-        role="navigation"
-        aria-label="Movie controls"
-      >
-        <div
-          ref={autocompleteRegionRef}
-          className={`curved-library-search__boundary y2k-command-dock__boundary${add.showPanel && add.isOpen ? " is-autocomplete-active" : ""}${add.isFocused ? " is-focused" : ""}`}
-          onFocusCapture={add.onFocusCapture}
-          onBlurCapture={add.onBlurCapture}
-        >
-          <div className="y2k-command-dock__bar" inert={modalOpen}>
+    const panelOwnerNotch: NotchName =
+      activePanelOrigin === "add"
+        ? "add"
+        : activePanelOrigin === "filters"
+          ? "settings"
+          : "activities";
+    const panelPos = getNotchPosition(panelOwnerNotch);
+
+    const renderDockSlot = (id: NotchName): React.ReactNode => {
+      switch (id) {
+        case "search":
+          return (
             <SearchNotch
+              key={id}
               searchQuery={searchQuery}
               onSearchQueryChange={onSearchQueryChange}
               searchResultCount={searchResultCount}
@@ -214,37 +179,56 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
               onFocusSearch={focusSearchInput}
               onSwitchToAdd={switchSearchToAdd}
               inputRef={searchInputRef}
-              motionState={motionState}
             />
+          );
+        case "add":
+          return <AddNotchForm key={id} controller={add} />;
+        case "settings":
+          return renderFilterSlot ? (
+            <React.Fragment key={id}>
+              <div className="y2k-command-dock__divider" aria-hidden="true" />
+              <SettingsNotch
+                renderFilterSlot={renderFilterSlot}
+                viewSlot={viewSlot}
+                soundSlot={soundSlot}
+                badgeSlot={badgeSlot}
+                dimSlot={dimSlot}
+                onHostPointerDown={() => {
+                  if (add.isOpen) add.hideAutocomplete();
+                }}
+                onBeforeTriggerPointerDown={() => {
+                  if (activities.isAnyOpen) activities.closeAll();
+                }}
+              />
+            </React.Fragment>
+          ) : null;
+        case "activities":
+          return renderFilterSlot ? (
+            <ActivitiesNotch key={id} controller={activities} />
+          ) : null;
+        default:
+          return null;
+      }
+    };
 
-            <AddNotchForm controller={add} motionState={motionState} />
-
-            {renderFilterSlot ? (
-              <>
-                <div className="y2k-command-dock__divider" aria-hidden="true" />
-
-                <SettingsNotch
-                  renderFilterSlot={renderFilterSlot}
-                  viewSlot={viewSlot}
-                  soundSlot={soundSlot}
-                  badgeSlot={badgeSlot}
-                  dimSlot={dimSlot}
-                  onHostPointerDown={() => {
-                    if (add.isOpen) add.hideAutocomplete();
-                  }}
-                  onBeforeTriggerPointerDown={() => {
-                    if (activities.isAnyOpen) activities.closeAll();
-                  }}
-                  motionState={motionState}
-                />
-
-                <ActivitiesNotch
-                  controller={activities}
-                  motionState={motionState}
-                />
-              </>
-            ) : null}
-
+    const commandDock = (
+      <div
+        className="workspace-search__stage curved-library-search y2k-command-dock"
+        data-panel-origin={activePanelOrigin}
+        data-panel-edge={panelPos.edge}
+        data-panel-align={panelPos.align}
+        data-active-notch={activeNotch ?? undefined}
+        role="navigation"
+        aria-label="Movie controls"
+      >
+        <div
+          ref={autocompleteRegionRef}
+          className={`curved-library-search__boundary y2k-command-dock__boundary${add.showPanel && add.isOpen ? " is-autocomplete-active" : ""}${add.isFocused ? " is-focused" : ""}`}
+          onFocusCapture={add.onFocusCapture}
+          onBlurCapture={add.onBlurCapture}
+        >
+          <div className="y2k-command-dock__bar" inert={modalOpen}>
+            {DOCK_NOTCH_REGISTRY.map((entry) => renderDockSlot(entry.id))}
             <NavbarToastViewport />
           </div>
 
@@ -321,14 +305,12 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
               <>
                 <div
                   className="dyn-notch-scrim"
+                  data-notch-scrim={activeNotch ? "true" : "false"}
                   aria-hidden="true"
-                  onClick={collapseAllNotches}
+                  onClick={collapseAll}
                 />
                 {commandDock}
-                <ProfilesNotch
-                  modalOpen={modalOpen}
-                  motionState={motionState}
-                />
+                <ProfilesNotch modalOpen={modalOpen} />
               </>,
               document.body,
             )

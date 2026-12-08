@@ -2,10 +2,10 @@ import React, { useCallback, useId, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { X } from "lucide-react";
 import { useExclusiveNotch } from "@/app/dynamicNotch";
-import { PixelNotchIcon } from "@/components/ui/PixelNotchIcons";
+import { useNotchContext, useNotchSlot } from "@/app/notchContextValue";
 import { readStoredString, writeStoredString } from "@/utils/core";
-import { DynamicNotchBackdrop, NotchHintBar } from "./DynamicNotchPrimitives";
-import type { NotchMotionState } from "./useNotchMotion";
+import { NotchShell } from "./NotchShell";
+import { NotchInputShell } from "./NotchInputShell";
 
 const RECENT_SEARCHES_KEY = "electron_recent_library_searches_v1";
 const MAX_RECENT_SEARCHES = 4;
@@ -49,7 +49,6 @@ export interface SearchNotchProps {
   onFocusSearch: () => void;
   onSwitchToAdd: (seedTitle: string) => void;
   inputRef: React.RefObject<HTMLInputElement | null>;
-  motionState: NotchMotionState;
 }
 
 export const SearchNotch: React.FC<SearchNotchProps> = ({
@@ -66,9 +65,10 @@ export const SearchNotch: React.FC<SearchNotchProps> = ({
   onFocusSearch,
   onSwitchToAdd,
   inputRef,
-  motionState,
 }) => {
-  const hostRef = useRef<HTMLDivElement>(null);
+  const {
+    motion: { shouldReduceMotion },
+  } = useNotchContext();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const inputId = useId();
   const [recentSearches, setRecentSearches] = useState<string[]>(loadRecentSearches);
@@ -82,6 +82,11 @@ export const SearchNotch: React.FC<SearchNotchProps> = ({
   }, [onExpandedChange, onPinnedCollapsedChange, searchQuery]);
 
   useExclusiveNotch("search", isExpanded, collapseSearchNotch);
+  useNotchSlot("search", {
+    isOpen: searchExpanded,
+    onOpen: onFocusSearch,
+    onClose: collapseSearchNotch,
+  });
 
   const quickPickChips = useMemo(() => {
     const chips: Array<{ label: string; kind: "recent" | "genre" }> = [];
@@ -142,183 +147,174 @@ export const SearchNotch: React.FC<SearchNotchProps> = ({
     inputRef.current?.focus();
   }, [inputRef, onPinnedCollapsedChange, onSearchQueryChange]);
 
-  const { shouldReduceMotion } = motionState;
+  const hasBadge = Boolean(searchQuery && !searchExpanded);
 
   return (
-    <div
-      ref={hostRef}
-      className={`y2k-library-search y2k-symbol-control${searchExpanded ? " is-expanded" : ""}${searchQuery && !searchExpanded ? " has-active-query" : ""}`}
+    <NotchShell
+      name="search"
+      isOpen={searchExpanded}
+      hasBadge={hasBadge}
+      onOpen={onFocusSearch}
+      onClose={collapseSearchNotch}
+      className={`y2k-library-search y2k-symbol-control${searchExpanded ? " is-expanded" : ""}${hasBadge ? " has-active-query" : ""}`}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget) && !searchQuery) {
           onExpandedChange(false);
         }
       }}
     >
-      <DynamicNotchBackdrop
-        name="search"
-        isOpen={searchExpanded}
-        onOpen={onFocusSearch}
-        onClose={collapseSearchNotch}
-        hostRef={hostRef}
-        motionState={motionState}
-      />
-
-      <button
-        ref={triggerRef}
-        type="button"
-        className="y2k-symbol-control__trigger y2k-symbol-control__trigger--artwork"
-        aria-label="Search movies (/)"
-        title="Search watchlist (/)"
-        data-notch-trigger="top"
-        data-notch-tip="Search (/)"
-        aria-expanded={searchExpanded}
-        aria-controls={inputId}
-        onClick={onFocusSearch}
-      >
-        <PixelNotchIcon name="search" className="frame-command-art" />
-        <span className="frame-command-label" aria-hidden="true">
-          Search
-        </span>
-      </button>
-
-      {searchQuery && !searchExpanded ? (
-        <motion.span
-          className="dyn-notch-status-badge"
-          aria-live="polite"
-          initial={
-            shouldReduceMotion
-              ? { opacity: 0 }
-              : { opacity: 0, x: -8, scale: 0.92 }
-          }
-          animate={{ opacity: 1, x: 0, scale: 1 }}
-          transition={{ type: "spring", stiffness: 420, damping: 28 }}
-        >
-          <button
-            type="button"
-            className="dyn-notch-status-badge__text"
-            onClick={onFocusSearch}
-            title={`Filtering by "${searchQuery}" — click to edit`}
-          >
-            &ldquo;{searchQuery}&rdquo;
-            {searchResultCount !== undefined ? ` · ${searchResultCount}` : ""}
-          </button>
-          <button
-            type="button"
-            className="dyn-notch-status-badge__clear"
-            aria-label="Clear active search filter"
-            title="Clear search filter"
-            onClick={(event) => {
-              event.stopPropagation();
-              onSearchQueryChange("");
-              onPinnedCollapsedChange(false);
-            }}
-          >
-            <X size={11} />
-          </button>
-        </motion.span>
-      ) : null}
-
-      <div className="y2k-symbol-control__field" hidden={!searchExpanded}>
-        <input
-          id={inputId}
-          ref={inputRef}
-          type="search"
-          className="y2k-search-capsule__input"
-          value={searchQuery}
-          onChange={(event) => {
-            onPinnedCollapsedChange(false);
-            onSearchQueryChange(event.target.value);
-          }}
-          placeholder="Search movies..."
-          aria-label="Search your watchlist"
-          autoComplete="off"
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
-            if (event.key === "Enter" && searchQuery.trim().length >= 2) {
-              setRecentSearches((prev) => saveRecentSearch(searchQuery, prev));
-              return;
-            }
-            if (event.key === "Escape") {
-              event.preventDefault();
-              event.stopPropagation();
-              onSearchQueryChange("");
-              onPinnedCollapsedChange(false);
-              onExpandedChange(false);
-              triggerRef.current?.focus();
-            }
-          }}
-        />
-        {searchQuery ? (
-          <button
-            type="button"
-            className="y2k-search-capsule__clear"
-            aria-label="Clear watchlist search"
-            onClick={clearAndRefocus}
-          >
-            <X size={14} />
-          </button>
-        ) : (
-          <kbd className="y2k-search-capsule__kbd" aria-hidden="true">
-            /
-          </kbd>
-        )}
-      </div>
-
-      {searchExpanded ? (
-        <>
-          <NotchHintBar
-            shouldReduceMotion={shouldReduceMotion}
-            closeLabel="Close watchlist search"
-            onClose={() => {
-              collapseSearchNotch();
-              triggerRef.current?.focus();
-            }}
-            status={
-              searchQuery && searchResultCount !== undefined ? (
-                searchResultCount === 0 ? (
-                  <span>
-                    No matches for <strong>&ldquo;{searchQuery.trim()}&rdquo;</strong>
-                  </span>
-                ) : (
-                  <span>
-                    <strong>{searchResultCount}</strong> of{" "}
-                    {libraryCount ?? searchResultCount}{" "}
-                    {(libraryCount ?? searchResultCount) === 1
-                      ? "title"
-                      : "titles"}{" "}
-                    match
-                  </span>
-                )
-              ) : (
-                <span>Filters the wall as you type</span>
-              )
-            }
-            actions={
-              <>
-                {searchQuery.trim().length >= 2 && searchResultCount === 0 ? (
-                  <button
-                    type="button"
-                    className="dyn-notch-hint__action dyn-notch-hint__action--add"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => onSwitchToAdd(searchQuery)}
-                  >
-                    + Add &ldquo;{searchQuery.trim()}&rdquo;
-                  </button>
-                ) : null}
-                {searchQuery ? (
-                  <button
-                    type="button"
-                    className="dyn-notch-hint__action"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={clearAndRefocus}
-                  >
-                    Clear
-                  </button>
-                ) : null}
-              </>
-            }
-          />
-          {quickPickChips.length > 0 ? (
+      <NotchInputShell
+        notch="search"
+        isExpanded={searchExpanded}
+        icon="search"
+        triggerLabel="Search"
+        triggerRef={triggerRef}
+        triggerAriaLabel="Search movies (/)"
+        triggerTitle="Search watchlist (/)"
+        triggerTooltip="Search (/)"
+        controlsId={inputId}
+        onTriggerClick={onFocusSearch}
+        statusBadge={
+          hasBadge ? (
+            <motion.span
+              className="dyn-notch-status-badge"
+              aria-live="polite"
+              initial={
+                shouldReduceMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, x: -8, scale: 0.92 }
+              }
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              transition={{ type: "spring", stiffness: 420, damping: 28 }}
+            >
+              <button
+                type="button"
+                className="dyn-notch-status-badge__text"
+                onClick={onFocusSearch}
+                title={`Filtering by "${searchQuery}" — click to edit`}
+              >
+                &ldquo;{searchQuery}&rdquo;
+                {searchResultCount !== undefined ? ` · ${searchResultCount}` : ""}
+              </button>
+              <button
+                type="button"
+                className="dyn-notch-status-badge__clear"
+                aria-label="Clear active search filter"
+                title="Clear search filter"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onSearchQueryChange("");
+                  onPinnedCollapsedChange(false);
+                }}
+              >
+                <X size={11} />
+              </button>
+            </motion.span>
+          ) : null
+        }
+        fieldChildren={
+          <>
+            <input
+              id={inputId}
+              ref={inputRef}
+              type="search"
+              className="y2k-search-capsule__input"
+              value={searchQuery}
+              onChange={(event) => {
+                onPinnedCollapsedChange(false);
+                onSearchQueryChange(event.target.value);
+              }}
+              placeholder="Search movies..."
+              aria-label="Search your watchlist"
+              autoComplete="off"
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === "Enter" && searchQuery.trim().length >= 2) {
+                  setRecentSearches((prev) => saveRecentSearch(searchQuery, prev));
+                  return;
+                }
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onSearchQueryChange("");
+                  onPinnedCollapsedChange(false);
+                  onExpandedChange(false);
+                  triggerRef.current?.focus();
+                }
+              }}
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                className="y2k-search-capsule__clear"
+                aria-label="Clear watchlist search"
+                onClick={clearAndRefocus}
+              >
+                <X size={14} />
+              </button>
+            ) : (
+              <kbd className="y2k-search-capsule__kbd" aria-hidden="true">
+                /
+              </kbd>
+            )}
+          </>
+        }
+        hint={
+          searchExpanded
+            ? {
+                closeLabel: "Close watchlist search",
+                onClose: () => {
+                  collapseSearchNotch();
+                  triggerRef.current?.focus();
+                },
+                status:
+                  searchQuery && searchResultCount !== undefined ? (
+                    searchResultCount === 0 ? (
+                      <span>
+                        No matches for <strong>&ldquo;{searchQuery.trim()}&rdquo;</strong>
+                      </span>
+                    ) : (
+                      <span>
+                        <strong>{searchResultCount}</strong> of{" "}
+                        {libraryCount ?? searchResultCount}{" "}
+                        {(libraryCount ?? searchResultCount) === 1
+                          ? "title"
+                          : "titles"}{" "}
+                        match
+                      </span>
+                    )
+                  ) : (
+                    <span>Filters the wall as you type</span>
+                  ),
+                actions: (
+                  <>
+                    {searchQuery.trim().length >= 2 && searchResultCount === 0 ? (
+                      <button
+                        type="button"
+                        className="dyn-notch-hint__action dyn-notch-hint__action--add"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => onSwitchToAdd(searchQuery)}
+                      >
+                        + Add &ldquo;{searchQuery.trim()}&rdquo;
+                      </button>
+                    ) : null}
+                    {searchQuery ? (
+                      <button
+                        type="button"
+                        className="dyn-notch-hint__action"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={clearAndRefocus}
+                      >
+                        Clear
+                      </button>
+                    ) : null}
+                  </>
+                ),
+              }
+            : null
+        }
+        footer={
+          searchExpanded && quickPickChips.length > 0 ? (
             <motion.div
               className="dyn-notch-quick-picks"
               role="group"
@@ -358,9 +354,9 @@ export const SearchNotch: React.FC<SearchNotchProps> = ({
                 );
               })}
             </motion.div>
-          ) : null}
-        </>
-      ) : null}
-    </div>
+          ) : null
+        }
+      />
+    </NotchShell>
   );
 };

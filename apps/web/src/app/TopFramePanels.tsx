@@ -10,6 +10,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { leaveNotchGhost, observeElementHeight } from "./dynamicNotch";
+import { NotchProvider } from "./NotchContext";
+import { useNotchContext } from "./notchContextValue";
+import { NotchDropZones } from "@/components/notches/DynamicNotchPrimitives";
 
 interface TopFrameContextValue {
   target: HTMLDivElement | null;
@@ -49,7 +52,9 @@ export function TopFrameProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <TopFrameContext.Provider value={value}>{children}</TopFrameContext.Provider>
+    <TopFrameContext.Provider value={value}>
+      <NotchProvider>{children}</NotchProvider>
+    </TopFrameContext.Provider>
   );
 }
 
@@ -78,13 +83,16 @@ export function TopFrameViewport() {
   }, [target, modalOpen]);
 
   return (
-    <div
-      className="top-frame-panels"
-      data-modal-open={modalOpen}
-      data-expanded={height > 0}
-    >
-      <div ref={setTarget} className="top-frame-panels__content" />
-    </div>
+    <>
+      <div
+        className="top-frame-panels"
+        data-modal-open={modalOpen}
+        data-expanded={height > 0}
+      >
+        <div ref={setTarget} className="top-frame-panels__content" />
+      </div>
+      <NotchDropZones />
+    </>
   );
 }
 
@@ -121,6 +129,8 @@ export function TopFramePanel({
 
 export function AccountPinViewport() {
   const { accountTarget, setAccountTarget } = useTopFrame();
+  const { getNotchPosition } = useNotchContext();
+  const profilesPos = getNotchPosition("profiles");
   const [height, setHeight] = useState(0);
 
   useLayoutEffect(() => {
@@ -151,6 +161,8 @@ export function AccountPinViewport() {
       ref={setAccountTarget}
       className="account-pin-viewport"
       data-expanded={height > 0}
+      data-notch-edge={profilesPos.edge}
+      data-notch-align={profilesPos.align}
     />
   );
 }

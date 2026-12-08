@@ -1,7 +1,7 @@
 import React from "react";
-import { SlidersHorizontal, X } from "lucide-react";
-import { TopFramePanel } from "@/app/TopFramePanels";
+import { SlidersHorizontal } from "lucide-react";
 import { burstConfetti } from "@/components/movies/movieWallUtils";
+import { NotchPanel } from "@/components/notches";
 import { PixelNotchIcon } from "@/components/ui/PixelNotchIcons";
 import { lazyWithRetry } from "@/utils/lazyWithRetry";
 
@@ -74,67 +74,6 @@ const ActivitiesTabSwitcher: React.FC<{
   </div>
 );
 
-interface ActivitiesFrameDialogProps {
-  panelName: string;
-  id: string;
-  className: string;
-  title: string;
-  dialogLabel: string;
-  closeLabel: string;
-  activeTab: "games" | "messages";
-  headerAction: React.ReactNode;
-  onSelectGames: () => void;
-  onSelectMessages: () => void;
-  onClose: () => void;
-  children: React.ReactNode;
-}
-
-const ActivitiesFrameDialog: React.FC<ActivitiesFrameDialogProps> = ({
-  panelName,
-  id,
-  className,
-  title,
-  dialogLabel,
-  closeLabel,
-  activeTab,
-  headerAction,
-  onSelectGames,
-  onSelectMessages,
-  onClose,
-  children,
-}) => (
-  <TopFramePanel name={panelName}>
-    <section
-      id={id}
-      className={className}
-      data-notch-panel="activities"
-      role="dialog"
-      aria-label={dialogLabel}
-    >
-      <div className="frame-panel-heading">
-        <h2>{title}</h2>
-        <div className="frame-panel-heading__actions">
-          {headerAction}
-          <button
-            type="button"
-            data-tv-close=""
-            onClick={onClose}
-            aria-label={closeLabel}
-          >
-            <X size={20} />
-          </button>
-        </div>
-      </div>
-      <ActivitiesTabSwitcher
-        activeTab={activeTab}
-        onSelectGames={onSelectGames}
-        onSelectMessages={onSelectMessages}
-      />
-      {children}
-    </section>
-  </TopFramePanel>
-);
-
 export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
   gamesOpen,
   pickerOpen,
@@ -150,17 +89,22 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
 }) => (
   <>
     {gamesOpen ? (
-      <ActivitiesFrameDialog
+      <NotchPanel
+        notch="activities"
         panelName="games"
         id="top-frame-games"
         className="frame-games-menu"
         title="Games"
         dialogLabel="Games"
         closeLabel="Close games"
-        activeTab="games"
         headerAction={<SettingsSwitchButton onClick={onSwitchToSettings} />}
-        onSelectGames={onSelectGames}
-        onSelectMessages={onSelectMessages}
+        tabs={
+          <ActivitiesTabSwitcher
+            activeTab="games"
+            onSelectGames={onSelectGames}
+            onSelectMessages={onSelectMessages}
+          />
+        }
         onClose={onCloseGames}
       >
         <div
@@ -237,18 +181,18 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
             </span>
           </button>
         </div>
-      </ActivitiesFrameDialog>
+      </NotchPanel>
     ) : null}
 
     {pickerOpen ? (
-      <ActivitiesFrameDialog
+      <NotchPanel
+        notch="activities"
         panelName="picker"
         id="top-frame-movie-picker"
         className="frame-movie-picker"
         title="Spin & Match"
         dialogLabel="Movie picker"
         closeLabel="Close movie picker"
-        activeTab="games"
         headerAction={
           <button
             type="button"
@@ -260,8 +204,13 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
             <span>Games</span>
           </button>
         }
-        onSelectGames={onSelectGames}
-        onSelectMessages={onSelectMessages}
+        tabs={
+          <ActivitiesTabSwitcher
+            activeTab="games"
+            onSelectGames={onSelectGames}
+            onSelectMessages={onSelectMessages}
+          />
+        }
         onClose={onClosePicker}
       >
         <React.Suspense
@@ -269,27 +218,32 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
         >
           <MoviePickerPanel />
         </React.Suspense>
-      </ActivitiesFrameDialog>
+      </NotchPanel>
     ) : null}
 
     {messagesOpen ? (
-      <ActivitiesFrameDialog
+      <NotchPanel
+        notch="activities"
         panelName="messages"
         id="top-frame-messages"
         className="frame-messages-panel"
         title="Messages"
         dialogLabel="Messages"
         closeLabel="Close messages"
-        activeTab="messages"
         headerAction={<SettingsSwitchButton onClick={onSwitchToSettings} />}
-        onSelectGames={onSelectGames}
-        onSelectMessages={onSelectMessages}
+        tabs={
+          <ActivitiesTabSwitcher
+            activeTab="messages"
+            onSelectGames={onSelectGames}
+            onSelectMessages={onSelectMessages}
+          />
+        }
         onClose={onCloseMessages}
       >
         <React.Suspense fallback={<p role="status">Loading messages…</p>}>
           <MessageBoardPanel />
         </React.Suspense>
-      </ActivitiesFrameDialog>
+      </NotchPanel>
     ) : null}
   </>
 );

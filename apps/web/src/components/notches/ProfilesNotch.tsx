@@ -1,25 +1,21 @@
-import React, { useCallback, useRef } from "react";
+import React, { useCallback } from "react";
 import { AccountPinViewport } from "@/app/TopFramePanels";
-import { collapseAllNotches } from "@/app/dynamicNotch";
+import { useNotchContext } from "@/app/notchContextValue";
 import { useProfileSelection } from "@/app/providers";
 import { ProfileMenu } from "@/components/ui";
-import { DynamicNotchBackdrop } from "./DynamicNotchPrimitives";
-import type { NotchMotionState } from "./useNotchMotion";
+import { NotchShell } from "./NotchShell";
 
 export interface ProfilesNotchProps {
   modalOpen: boolean;
-  motionState: NotchMotionState;
 }
 
 /**
  * Bottom-Right dynamic notch hosting the Aaron & Electra account switcher and PIN viewport.
  */
-export const ProfilesNotch: React.FC<ProfilesNotchProps> = ({
-  modalOpen,
-  motionState,
-}) => {
-  const hostRef = useRef<HTMLDivElement>(null);
+export const ProfilesNotch: React.FC<ProfilesNotchProps> = ({ modalOpen }) => {
+  const { activeNotch, collapseAll } = useNotchContext();
   const { requestLogin, currentUser } = useProfileSelection();
+  const isOpen = activeNotch === "profiles";
 
   const handleOpenProfiles = useCallback(() => {
     if (currentUser) {
@@ -34,23 +30,18 @@ export const ProfilesNotch: React.FC<ProfilesNotchProps> = ({
 
   return (
     <>
-      <div
-        ref={hostRef}
+      <NotchShell
+        name="profiles"
+        isOpen={isOpen}
+        onOpen={handleOpenProfiles}
+        onClose={collapseAll}
         className="frame-corner-profiles y2k-command-dock__profiles"
         role="region"
         aria-label="Account controls"
         inert={modalOpen}
       >
-        <DynamicNotchBackdrop
-          name="profiles"
-          isOpen={false}
-          onOpen={handleOpenProfiles}
-          onClose={collapseAllNotches}
-          hostRef={hostRef}
-          motionState={motionState}
-        />
         <ProfileMenu />
-      </div>
+      </NotchShell>
       <AccountPinViewport />
     </>
   );

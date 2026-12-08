@@ -2,11 +2,11 @@ import React from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { TopFramePanel, useTopFrame } from "@/app/TopFramePanels";
 import {
-  announceNotchTabChange,
   useExclusiveNotch,
   useNotchDismiss,
   useSettingsNotchCommands,
 } from "@/app/dynamicNotch";
+import { useNotchContext, useNotchSlot } from "@/app/notchContextValue";
 import {
   ArrowDownAZ,
   Calendar,
@@ -168,10 +168,19 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
   settingsSlot,
 }) => {
   const { modalOpen } = useTopFrame();
+  const { notifyTabChange, hasCustomPositions, resetNotchPositions } =
+    useNotchContext();
   const panelRef = React.useRef<HTMLDivElement | null>(null);
   const [isOpen, setIsOpen] = React.useState(false);
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   useExclusiveNotch("settings", isOpen, () => setIsOpen(false));
+  useNotchSlot("settings", {
+    isOpen,
+    onOpen: () => setIsOpen(true),
+    onClose: () => setIsOpen(false),
+    onToggle: () => setIsOpen((prev) => !prev),
+    panelOrigin: "filters",
+  });
 
   const genres = React.useMemo(() => getMovieWallGenres(movies), [movies]);
   const genreCounts = React.useMemo(
@@ -211,9 +220,9 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
       const direction: 1 | -1 = nextIdx >= prevIdx ? 1 : -1;
       setTabDirection(direction);
       setActiveTab(nextTab);
-      announceNotchTabChange({ notch: "settings", tab: nextTab, direction });
+      notifyTabChange("settings", direction, nextTab);
     },
-    [activeTab],
+    [activeTab, notifyTabChange],
   );
 
   const handleTabListKeyDown = React.useCallback(
@@ -487,12 +496,6 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
             ) : null}
           </span>
         ) : null}
-
-        <ChevronUp
-          size={13}
-          aria-hidden="true"
-          className={`movie-wall-filters__chevron${isOpen ? " is-open" : ""}`}
-        />
       </button>
 
       {/* Color-coded active tags ribbon anchored along bottom edge when Settings panel is closed */}
@@ -872,6 +875,18 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
               <section className="settings-menu__section" aria-labelledby="settings-menu-view">
                 <h3 id="settings-menu-view" className="settings-menu__label">Preferences &amp; Display</h3>
                 <div className="settings-menu__view">{settingsSlot}</div>
+              </section>
+            ) : null}
+            {hasCustomPositions ? (
+              <section className="settings-menu__section" aria-labelledby="settings-menu-notches">
+                <h3 id="settings-menu-notches" className="settings-menu__label">Notch Layout</h3>
+                <button
+                  type="button"
+                  className="settings-menu__opt"
+                  onClick={resetNotchPositions}
+                >
+                  Reset notch positions
+                </button>
               </section>
             ) : null}
           </motion.div>

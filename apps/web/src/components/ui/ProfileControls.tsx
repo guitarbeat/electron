@@ -16,6 +16,7 @@ import {
   useNotchDismiss,
   useNotchGhost,
 } from "@/app/dynamicNotch";
+import { useNotchSlot } from "@/app/notchContextValue";
 import {
   usePinPanel,
   useProfileSelection,
@@ -154,6 +155,10 @@ export const ProfileMenu: FC<ProfileMenuProps> = ({ onOpenChange }) => {
   );
 
   useExclusiveNotch("profiles", isSettingsOpen, () => toggleSettings(false));
+  useNotchSlot("profiles", {
+    isOpen: isSettingsOpen,
+    onClose: () => toggleSettings(false),
+  });
   useNotchContentHeight(menuRef, "--dyn-profile-h", isSettingsOpen);
   useNotchGhost(isSettingsOpen, menuRef, containerRef);
   useNotchDismiss({
@@ -343,6 +348,10 @@ const ProfileChooserModal: React.FC<ProfileChooserModalProps> = ({
   const firstButtonRef = useRef<HTMLButtonElement>(null);
 
   useExclusiveNotch("profiles", isOpen, onCancel);
+  useNotchSlot("profiles", {
+    isOpen,
+    onClose: onCancel,
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -702,6 +711,12 @@ const PinDialog: React.FC<PinDialogProps> = ({
 
   useExclusiveNotch("profiles", isOpen, () => {
     if (!isLoading) onCancel();
+  });
+  useNotchSlot("profiles", {
+    isOpen,
+    onClose: () => {
+      if (!isLoading) onCancel();
+    },
   });
 
   useEffect(() => {

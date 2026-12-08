@@ -48,4 +48,17 @@ describe("FrameEffect & ViewportFrame", () => {
     const htmlOriginal = renderToStaticMarkup(React.createElement(FrameEffect));
     expect(htmlAlias).toBe(htmlOriginal);
   });
+
+  it("renders declarative notch cutouts with standardized data-notch attributes", () => {
+    const html = renderToStaticMarkup(React.createElement(FrameEffect));
+    expect(html).toContain('data-notch-slot="search"');
+    expect(html).toContain('data-notch-slot="activities"');
+    expect(html).toContain('data-notch-slot="add"');
+    expect(html).toContain('data-notch-slot="settings"');
+    expect(html).toContain('data-notch-slot="profiles"');
+    expect(html).toContain('data-notch-edge="top"');
+    expect(html).toContain('data-notch-edge="bottom"');
+    expect(html).toContain('data-notch-align="center"');
+    expect(html).toContain('data-notch-open="false"');
+  });
 });

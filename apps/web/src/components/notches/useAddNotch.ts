@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { useExclusiveNotch } from "@/app/dynamicNotch";
+import { useNotchContext, useNotchSlot } from "@/app/notchContextValue";
 import { useToast, useUser } from "@/app/providerContexts";
 import { useProfileSelection } from "@/app/providers";
 import { useMovies, useSuggestions } from "@/hooks/useLibraryData";
@@ -42,7 +43,6 @@ export interface UseAddNotchOptions {
   isSearchExpanded: boolean;
   onSearchExpandedChange: (expanded: boolean) => void;
   onOpenMovie: (movieId: string) => void;
-  onMovieSelectedPulse: () => void;
   autocompleteRegionRef: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -54,9 +54,11 @@ export function useAddNotch({
   isSearchExpanded,
   onSearchExpandedChange,
   onOpenMovie,
-  onMovieSelectedPulse,
   autocompleteRegionRef,
 }: UseAddNotchOptions) {
+  const {
+    motion: { triggerMovieSelectPulse },
+  } = useNotchContext();
   const [query, setQuery] = useState("");
   const [isFocused, setIsFocused] = useState(false);
   const [isAddExpanded, setIsAddExpanded] = useState(false);
@@ -167,10 +169,17 @@ export function useAddNotch({
     setIsLoading(false);
   }, [resetActiveIndex]);
 
-  useExclusiveNotch("add", isAddExpanded || isOpen, () => {
+  const closeAddFromContext = useCallback(() => {
     setIsOpen(false);
     setIsMounted(false);
     setIsAddExpanded(false);
+  }, []);
+
+  useExclusiveNotch("add", isAddExpanded || isOpen, closeAddFromContext);
+  useNotchSlot("add", {
+    isOpen: addExpanded || isOpen,
+    onClose: closeAddFromContext,
+    panelOrigin: isOpen ? "add" : undefined,
   });
 
   useEffect(() => {
@@ -436,7 +445,7 @@ export function useAddNotch({
 
   const selectRow = useCallback(
     async (row: LibraryAutocompleteRow) => {
-      onMovieSelectedPulse();
+      triggerMovieSelectPulse();
       if (row.selection?.kind === "library-movie") {
         revealLibraryItem(row.selection);
         hideAutocomplete();
@@ -463,9 +472,9 @@ export function useAddNotch({
     [
       clearQuery,
       hideAutocomplete,
-      onMovieSelectedPulse,
       revealLibraryItem,
       saveMovieEntry,
+      triggerMovieSelectPulse,
     ],
   );
 

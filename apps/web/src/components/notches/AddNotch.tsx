@@ -1,82 +1,58 @@
-import React, { useRef } from "react";
+import React from "react";
 import { CornerDownLeft, X } from "lucide-react";
-import { PixelNotchIcon } from "@/components/ui/PixelNotchIcons";
 import { normalizeLibraryQuery } from "@/components/library/libraryUtils";
-import { DynamicNotchBackdrop, NotchHintBar } from "./DynamicNotchPrimitives";
+import { NotchShell } from "./NotchShell";
+import { NotchInputShell } from "./NotchInputShell";
 import type { AddNotchController } from "./useAddNotch";
-import type { NotchMotionState } from "./useNotchMotion";
 
 export interface AddNotchFormProps {
   controller: AddNotchController;
-  motionState: NotchMotionState;
 }
 
 /**
  * Top-Right dynamic notch form for searching the catalog and adding movies/shows.
  */
-export const AddNotchForm: React.FC<AddNotchFormProps> = ({
-  controller,
-  motionState,
-}) => {
-  const hostRef = useRef<HTMLFormElement>(null);
-
-  return (
-    <form
-      ref={hostRef}
-      className={`y2k-search-form y2k-add-form y2k-symbol-control${controller.addExpanded ? " is-expanded" : ""}`}
-      onBlur={(event) => {
-        if (
-          !event.currentTarget.contains(event.relatedTarget) &&
-          !controller.dropdownInteractionPendingRef.current
-        ) {
-          controller.setIsFocused(false);
-          if (!controller.query && !controller.isBusy) {
-            controller.setIsAddExpanded(false);
-          }
+export const AddNotchForm: React.FC<AddNotchFormProps> = ({ controller }) => (
+  <NotchShell
+    name="add"
+    as="form"
+    isOpen={controller.addExpanded}
+    onOpen={controller.focusAddInput}
+    onClose={controller.collapseAddNotch}
+    className={`y2k-search-form y2k-add-form y2k-symbol-control${controller.addExpanded ? " is-expanded" : ""}`}
+    onBlur={(event) => {
+      if (
+        !event.currentTarget.contains(event.relatedTarget) &&
+        !controller.dropdownInteractionPendingRef.current
+      ) {
+        controller.setIsFocused(false);
+        if (!controller.query && !controller.isBusy) {
+          controller.setIsAddExpanded(false);
         }
-      }}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (controller.isBusy || !controller.hasQuery) return;
-        controller.clearFocusBoundaryCheck();
-        controller.hideAutocomplete();
-        controller.handlePrimary();
-      }}
-    >
-      <DynamicNotchBackdrop
-        name="add"
-        isOpen={controller.addExpanded}
-        onOpen={controller.focusAddInput}
-        onClose={controller.collapseAddNotch}
-        hostRef={hostRef}
-        motionState={motionState}
-      />
-
-      <div
-        className={`y2k-search-capsule${controller.isFocused ? " is-focused" : ""}${controller.isLoading || controller.isBusy ? " is-loading" : ""}`}
-      >
-        <button
-          ref={controller.addTriggerRef}
-          type="button"
-          className="y2k-symbol-control__trigger y2k-symbol-control__trigger--artwork"
-          aria-label="Add a movie or show (Cmd+K)"
-          title="Add a movie or show (Cmd/Ctrl+K)"
-          data-notch-trigger="top"
-          data-notch-tip="Add (⌘K)"
-          aria-expanded={controller.addExpanded}
-          aria-controls={controller.addInputId}
-          onClick={controller.focusAddInput}
-        >
-          <PixelNotchIcon name="add" className="frame-command-art" />
-          <span className="frame-command-label" aria-hidden="true">
-            {controller.isBusy ? "Saving…" : "Add"}
-          </span>
-        </button>
-
-        <div
-          className="y2k-symbol-control__field"
-          hidden={!controller.addExpanded}
-        >
+      }
+    }}
+    onSubmit={(event) => {
+      event.preventDefault();
+      if (controller.isBusy || !controller.hasQuery) return;
+      controller.clearFocusBoundaryCheck();
+      controller.hideAutocomplete();
+      controller.handlePrimary();
+    }}
+  >
+    <NotchInputShell
+      notch="add"
+      isExpanded={controller.addExpanded}
+      capsuleClassName={`y2k-search-capsule${controller.isFocused ? " is-focused" : ""}${controller.isLoading || controller.isBusy ? " is-loading" : ""}`}
+      icon="add"
+      triggerLabel={controller.isBusy ? "Saving…" : "Add"}
+      triggerRef={controller.addTriggerRef}
+      triggerAriaLabel="Add a movie or show (Cmd+K)"
+      triggerTitle="Add a movie or show (Cmd/Ctrl+K)"
+      triggerTooltip="Add (⌘K)"
+      controlsId={controller.addInputId}
+      onTriggerClick={controller.focusAddInput}
+      fieldChildren={
+        <>
           <input
             id={controller.addInputId}
             ref={controller.inputRef}
@@ -191,31 +167,29 @@ export const AddNotchForm: React.FC<AddNotchFormProps> = ({
               <CornerDownLeft size={13} aria-hidden="true" />
             </button>
           ) : null}
-        </div>
-      </div>
-
-      {controller.addExpanded && !(controller.showPanel && controller.isOpen) ? (
-        <NotchHintBar
-          shouldReduceMotion={motionState.shouldReduceMotion}
-          closeLabel="Close add movie menu"
-          onClose={() => {
-            controller.clearQuery();
-            controller.collapseAddNotch();
-            controller.addTriggerRef.current?.focus();
-          }}
-          status={
-            controller.isBusy
-              ? "Saving to watchlist…"
-              : controller.hasQuery && controller.trimmed.length < 2
-                ? "Type 1 more letter for matches, or press Enter"
-                : controller.hasQuery
-                  ? "Press Enter to add directly"
-                  : controller.isGuest
-                    ? "Suggest any movie or show"
-                    : "Search catalog to pick, or type any title"
-          }
-        />
-      ) : null}
-    </form>
-  );
-};
+        </>
+      }
+      hint={
+        controller.addExpanded && !(controller.showPanel && controller.isOpen)
+          ? {
+              closeLabel: "Close add movie menu",
+              onClose: () => {
+                controller.clearQuery();
+                controller.collapseAddNotch();
+                controller.addTriggerRef.current?.focus();
+              },
+              status: controller.isBusy
+                ? "Saving to watchlist…"
+                : controller.hasQuery && controller.trimmed.length < 2
+                  ? "Type 1 more letter for matches, or press Enter"
+                  : controller.hasQuery
+                    ? "Press Enter to add directly"
+                    : controller.isGuest
+                      ? "Suggest any movie or show"
+                      : "Search catalog to pick, or type any title",
+            }
+          : null
+      }
+    />
+  </NotchShell>
+);

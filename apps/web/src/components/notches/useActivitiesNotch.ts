@@ -5,6 +5,7 @@ import {
   useExclusiveNotch,
   useNotchDismiss,
 } from "@/app/dynamicNotch";
+import { useNotchContext, useNotchSlot } from "@/app/notchContextValue";
 
 export type ActivitiesPanelKind = "games" | "picker" | "messages";
 
@@ -33,13 +34,13 @@ export interface ActivitiesNotchController {
 
 /**
  * Manages the Top-Center Activities notch (Games, Spin & Match, Messages),
- * including exclusive notch coordination, Escape dismissal, focus restoration,
+ * including unified NotchContext coordination, Escape dismissal, focus restoration,
  * and global launch shortcut events.
  */
 export function useActivitiesNotch(
   modalOpen: boolean,
-  onTabSwitch: (direction: 1 | -1) => void,
 ): ActivitiesNotchController {
+  const { notifyTabChange } = useNotchContext();
   const [activePanel, setActivePanel] = useState<ActivitiesPanelKind | null>(
     null,
   );
@@ -96,7 +97,20 @@ export function useActivitiesNotch(
     focusMessagesButton();
   }, [focusMessagesButton]);
 
+  const selectGames = useCallback(() => {
+    if (activePanel === "messages") {
+      notifyTabChange("activities", -1, "games");
+    }
+    setActivePanel("games");
+  }, [activePanel, notifyTabChange]);
+
   useExclusiveNotch("activities", isAnyOpen, closeAll);
+  useNotchSlot("activities", {
+    isOpen: isAnyOpen,
+    onOpen: selectGames,
+    onClose: closeAll,
+    panelOrigin: activePanel ?? undefined,
+  });
 
   useNotchDismiss({
     isOpen: isAnyOpen,
@@ -130,33 +144,34 @@ export function useActivitiesNotch(
     };
   }, []);
 
-  const selectGames = useCallback(() => {
-    if (activePanel === "messages") onTabSwitch(-1);
-    setActivePanel("games");
-  }, [activePanel, onTabSwitch]);
-
   const selectPicker = useCallback(() => {
     setActivePanel("picker");
   }, []);
 
   const selectMessages = useCallback(() => {
-    if (activePanel === "games" || activePanel === "picker") onTabSwitch(1);
+    if (activePanel === "games" || activePanel === "picker") {
+      notifyTabChange("activities", 1, "messages");
+    }
     setActivePanel("messages");
-  }, [activePanel, onTabSwitch]);
+  }, [activePanel, notifyTabChange]);
 
   const toggleGames = useCallback(() => {
     if (activePanel === "games" || activePanel === "picker") {
       setActivePanel(null);
       return;
     }
-    if (activePanel === "messages") onTabSwitch(-1);
+    if (activePanel === "messages") {
+      notifyTabChange("activities", -1, "games");
+    }
     setActivePanel("games");
-  }, [activePanel, onTabSwitch]);
+  }, [activePanel, notifyTabChange]);
 
   const toggleMessages = useCallback(() => {
-    if (activePanel === "games" || activePanel === "picker") onTabSwitch(1);
+    if (activePanel === "games" || activePanel === "picker") {
+      notifyTabChange("activities", 1, "messages");
+    }
     setActivePanel((current) => (current === "messages" ? null : "messages"));
-  }, [activePanel, onTabSwitch]);
+  }, [activePanel, notifyTabChange]);
 
   const launchGame = useCallback(
     (eventName: "open-quiz-experience" | "open-matchmaker-experience") => {

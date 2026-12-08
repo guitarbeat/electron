@@ -1,12 +1,11 @@
-import React, { useRef } from "react";
+import React from "react";
+import { useNotchContext } from "@/app/notchContextValue";
 import { PixelNotchIcon } from "@/components/ui/PixelNotchIcons";
-import { DynamicNotchBackdrop } from "./DynamicNotchPrimitives";
+import { NotchShell } from "./NotchShell";
 import type { ActivitiesNotchController } from "./useActivitiesNotch";
-import type { NotchMotionState } from "./useNotchMotion";
 
 export interface ActivitiesNotchProps {
   controller: ActivitiesNotchController;
-  motionState: NotchMotionState;
 }
 
 /**
@@ -14,32 +13,26 @@ export interface ActivitiesNotchProps {
  */
 export const ActivitiesNotch: React.FC<ActivitiesNotchProps> = ({
   controller,
-  motionState,
 }) => {
-  const hostRef = useRef<HTMLDivElement>(null);
+  const { getNotchPosition } = useNotchContext();
+  const { edge } = getNotchPosition("activities");
 
   return (
-    <div
-      ref={hostRef}
+    <NotchShell
+      name="activities"
+      isOpen={controller.isAnyOpen}
+      onOpen={controller.selectGames}
+      onClose={controller.closeAll}
       className={`y2k-command-dock__activities${controller.isAnyOpen ? " is-expanded" : ""}`}
       role="region"
       aria-label="Activities and messages"
     >
-      <DynamicNotchBackdrop
-        name="activities"
-        isOpen={controller.isAnyOpen}
-        onOpen={controller.selectGames}
-        onClose={controller.closeAll}
-        hostRef={hostRef}
-        motionState={motionState}
-      />
-
       <button
         ref={controller.gamesTriggerRef}
         type="button"
         className="frame-games-trigger"
         data-closes-settings
-        data-notch-trigger="top"
+        data-notch-trigger={edge}
         data-notch-tip="Games"
         title="Games"
         aria-label="Games"
@@ -59,7 +52,7 @@ export const ActivitiesNotch: React.FC<ActivitiesNotchProps> = ({
         type="button"
         className="frame-messages-trigger"
         data-closes-settings
-        data-notch-trigger="top"
+        data-notch-trigger={edge}
         data-notch-tip="Messages"
         title="Messages"
         aria-label="Messages"
@@ -70,6 +63,6 @@ export const ActivitiesNotch: React.FC<ActivitiesNotchProps> = ({
         <PixelNotchIcon name="message" className="frame-messages-art" />
         <span>Messages</span>
       </button>
-    </div>
+    </NotchShell>
   );
 };

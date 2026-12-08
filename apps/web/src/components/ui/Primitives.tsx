@@ -26,7 +26,8 @@ import {
 } from "@/utils/browser";
 import { cn, getCatPosterUrl } from "@/utils";
 import { fetchWikipediaPosterOrSummary } from "@/services/metadata";
-import { DYNAMIC_NOTCH_NAMES } from "@/app/dynamicNotch";
+import { NOTCH_REGISTRY } from "@/app/dynamicNotch";
+import { useNotchContext } from "@/app/notchContextValue";
 
 // ─── Shared UI Config Types ───────────────────────────────────────────────────
 
@@ -1308,6 +1309,7 @@ export const FrameEffect: React.FC<FrameEffectProps> = ({
   zIndex,
   className = "",
 }) => {
+  const { activeNotch, positions, dragState } = useNotchContext();
   const customStyles: Record<string, string | number> = {};
   if (borderWidth) customStyles["--frame-border-width"] = borderWidth;
   if (color) customStyles["--frame-color"] = color;
@@ -1329,14 +1331,24 @@ export const FrameEffect: React.FC<FrameEffectProps> = ({
           <span className="viewport-frame__notch" />
         </span>
       ))}
-      {DYNAMIC_NOTCH_NAMES.map((notch) => (
-        <span
-          key={notch}
-          className="dyn-notch dyn-notch--frame"
-          data-notch={notch}
-          aria-hidden="true"
-        />
-      ))}
+      {NOTCH_REGISTRY.map((entry) => {
+        const pos = positions[entry.id] ?? entry;
+        return (
+          <span
+            key={entry.id}
+            className="dyn-notch dyn-notch--frame"
+            data-notch={entry.id}
+            data-notch-slot={entry.id}
+            data-notch-edge={pos.edge}
+            data-notch-align={pos.align}
+            data-notch-open={activeNotch === entry.id ? "true" : "false"}
+            data-repositioning={
+              dragState?.notch === entry.id ? "true" : undefined
+            }
+            aria-hidden="true"
+          />
+        );
+      })}
     </div>
   );
 
