@@ -7,7 +7,12 @@ import React, {
 } from "react";
 import { createPortal } from "react-dom";
 import { TopFrameViewport, useTopFrame } from "@/app/TopFramePanels";
-import { DOCK_NOTCH_REGISTRY, type NotchName } from "@/app/dynamicNotch";
+import {
+  DOCK_NOTCH_REGISTRY,
+  getNotchPanelStyleVars,
+  getNotchSurfaceEdge,
+  type NotchName,
+} from "@/app/dynamicNotch";
 import { useNotchContext } from "@/app/notchContextValue";
 import { NavbarToastViewport } from "@/app/providerContexts";
 import { MovieRecommendationComposer } from "@/components/movies/MovieRecommendationComposer";
@@ -68,7 +73,7 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
     forwardedRef,
   ) => {
     const { modalOpen } = useTopFrame();
-    const { activeNotch, panelOrigin, collapseAll, getNotchPosition } =
+    const { activeNotch, panelOrigin, collapseAll, getNotchGroupMeta } =
       useNotchContext();
     const motionState = useNotchMotion(selectedMovieId);
 
@@ -158,7 +163,10 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
         : activePanelOrigin === "filters"
           ? "settings"
           : "activities";
-    const panelPos = getNotchPosition(panelOwnerNotch);
+    const panelGroupMeta = getNotchGroupMeta(panelOwnerNotch);
+    const panelPos = panelGroupMeta.position;
+    const panelSurface = getNotchSurfaceEdge(panelPos);
+    const panelStyle = getNotchPanelStyleVars(panelGroupMeta);
 
     const renderDockSlot = (id: NotchName): React.ReactNode => {
       switch (id) {
@@ -215,9 +223,14 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
       <div
         className="workspace-search__stage curved-library-search y2k-command-dock"
         data-panel-origin={activePanelOrigin}
+        data-panel-owner={panelOwnerNotch}
         data-panel-edge={panelPos.edge}
         data-panel-align={panelPos.align}
+        data-panel-surface={panelSurface}
+        data-panel-free={panelPos.free ? "true" : undefined}
+        data-panel-merged={panelGroupMeta.isMerged ? "true" : undefined}
         data-active-notch={activeNotch ?? undefined}
+        style={panelStyle as React.CSSProperties | undefined}
         role="navigation"
         aria-label="Movie controls"
       >

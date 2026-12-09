@@ -18,12 +18,20 @@ import {
   announceNotchTabChange,
   areNotchPositionsCustom,
   collapseAllNotches,
+  getNotchGroupMeta as resolveNotchGroupMeta,
+  loadStoredNotchGroups,
   loadStoredNotchPositions,
+  mergeNotchesInGroups,
+  resolveNotchIslandCollisions,
+  saveStoredNotchGroups,
   saveStoredNotchPositions,
   toNotchAnchorId,
+  unmergeNotchFromGroups,
   type NotchAnchorId,
+  type NotchGroupsList,
   type NotchName,
   type NotchPanelOrigin,
+  type NotchPosition,
   type NotchPositionsMap,
   type NotchTabChangeDetail,
 } from "./dynamicNotch";
@@ -35,6 +43,10 @@ import {
   type NotchSlotHandlers,
   type TabSwitchPulse,
 } from "./notchContextValue";
+import {
+  playNotchMergeSuccess,
+  playNotchUnmergeRelease,
+} from "@/services/notchTactileAudio";
 import { playXmbCue, playXmbOpen, playXmbSelect } from "@/services/xmbAudio";
 
 /**
@@ -45,13 +57,24 @@ import { playXmbCue, playXmbOpen, playXmbSelect } from "@/services/xmbAudio";
  */
 export function NotchProvider({ children }: { children: ReactNode }) {
   const shouldReduceMotion = useReducedMotion();
-  const [positions, setPositions] = useState<NotchPositionsMap>(() =>
-    loadStoredNotchPositions(),
+  const [groups, setGroups] = useState<NotchGroupsList>(() =>
+    loadStoredNotchGroups(),
   );
+  const [positions, setPositions] = useState<NotchPositionsMap>(() => {
+    const loadedPositions = loadStoredNotchPositions();
+    const loadedGroups = loadStoredNotchGroups();
+    const resolved = resolveNotchIslandCollisions(loadedPositions, loadedGroups);
+    if (resolved !== loadedPositions) {
+      saveStoredNotchPositions(resolved);
+    }
+    return resolved;
+  });
   const [dragState, setDragState] = useState<NotchRepositionDragState | null>(
     null,
   );
   const [activeNotch, setActiveNotch] = useState<NotchName | null>(null);
+  const [expandedMultiNotchLeader, setExpandedMultiNotchLeader] =
+    useState<NotchName | null>(null);
   const [panelOrigin, setPanelOrigin] = useState<NotchPanelOrigin>("filters");
   const [movieSelectPulse, setMovieSelectPulse] = useState(0);
   const [tabSwitchPulse, setTabSwitchPulse] = useState<TabSwitchPulse>({
@@ -60,33 +83,73 @@ export function NotchProvider({ children }: { children: ReactNode }) {
     direction: 1,
   });
 
+  const groupsRef = useRef<NotchGroupsList>(groups);
+  groupsRef.current = groups;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleResize = () => {
+      setPositions((prev) => {
+        const resolved = resolveNotchIslandCollisions(prev, groupsRef.current);
+        if (resolved === prev) return prev;
+        saveStoredNotchPositions(resolved);
+        return resolved;
+      });
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
   const hasCustomPositions = useMemo(
-    () => areNotchPositionsCustom(positions),
-    [positions],
+    () => areNotchPositionsCustom(positions) || groups.length > 0,
+    [groups.length, positions],
+  );
+
+  const getNotchGroupMeta = useCallback(
+    (name: NotchName) => resolveNotchGroupMeta(groups, positions, name),
+    [groups, positions],
   );
 
   const getNotchPosition = useCallback(
-    (name: NotchName) => positions[name] ?? DEFAULT_NOTCH_POSITIONS[name],
-    [positions],
+    (name: NotchName) => resolveNotchGroupMeta(groups, positions, name).position,
+    [groups, positions],
   );
 
   const moveNotch = useCallback(
     (name: NotchName, targetAnchor: NotchAnchorId) => {
+      const { groups: nextGroups, promoted } = unmergeNotchFromGroups(
+        groupsRef.current,
+        name,
+      );
+      if (nextGroups !== groupsRef.current) {
+        setGroups(nextGroups);
+        saveStoredNotchGroups(nextGroups);
+      }
+
       setPositions((prev) => {
         const currentPos = prev[name];
         const currentAnchor = toNotchAnchorId(currentPos);
-        if (currentAnchor === targetAnchor) return prev;
+        if (!currentPos.free && currentAnchor === targetAnchor && !promoted) {
+          return prev;
+        }
 
         const targetPos = NOTCH_ANCHORS[targetAnchor];
         const occupant = DYNAMIC_NOTCH_NAMES.find(
-          (id) => id !== name && toNotchAnchorId(prev[id]) === targetAnchor,
+          (id) =>
+            id !== name &&
+            !prev[id].free &&
+            toNotchAnchorId(prev[id]) === targetAnchor,
         );
 
-        const next: NotchPositionsMap = {
+        const draft: NotchPositionsMap = {
           ...prev,
+          ...(promoted ? { [promoted.newLeader]: prev[promoted.oldLeader] } : {}),
           [name]: targetPos,
-          ...(occupant ? { [occupant]: currentPos } : {}),
+          ...(occupant && !currentPos.free && !promoted
+            ? { [occupant]: currentPos }
+            : {}),
         };
+        const next = resolveNotchIslandCollisions(draft, nextGroups, name);
         saveStoredNotchPositions(next);
         return next;
       });
@@ -95,10 +158,155 @@ export function NotchProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const moveNotchToPosition = useCallback(
+    (name: NotchName, position: NotchPosition) => {
+      const { groups: nextGroups, promoted } = unmergeNotchFromGroups(
+        groupsRef.current,
+        name,
+      );
+      if (nextGroups !== groupsRef.current) {
+        setGroups(nextGroups);
+        saveStoredNotchGroups(nextGroups);
+        playNotchUnmergeRelease();
+      }
+
+      setPositions((prev) => {
+        const draft: NotchPositionsMap = {
+          ...prev,
+          ...(promoted ? { [promoted.newLeader]: prev[promoted.oldLeader] } : {}),
+          [name]: position,
+        };
+        const next = resolveNotchIslandCollisions(draft, nextGroups, name);
+        saveStoredNotchPositions(next);
+        return next;
+      });
+      setExpandedMultiNotchLeader((prev) => {
+        if (!prev) return null;
+        if (promoted && prev === promoted.oldLeader) {
+          const remaining = nextGroups.find((group) => group[0] === promoted.newLeader);
+          return remaining && remaining.length >= 2 ? promoted.newLeader : null;
+        }
+        const stillMerged = nextGroups.some((group) => group[0] === prev && group.length >= 2);
+        return stillMerged ? prev : null;
+      });
+      playXmbSelect();
+    },
+    [],
+  );
+
+  const mergeNotches = useCallback((dragged: NotchName, target: NotchName) => {
+    const { groups: nextGroups, promoted } = mergeNotchesInGroups(
+      groupsRef.current,
+      dragged,
+      target,
+    );
+    if (nextGroups === groupsRef.current) return;
+    setGroups(nextGroups);
+    saveStoredNotchGroups(nextGroups);
+    const mergedGroup = nextGroups.find(
+      (group) => group.includes(target) && group.includes(dragged),
+    );
+    const priorityLeader = mergedGroup?.[0];
+    setPositions((prev) => {
+      const draft: NotchPositionsMap = promoted
+        ? {
+            ...prev,
+            [promoted.newLeader]: prev[promoted.oldLeader],
+          }
+        : prev;
+      const next = resolveNotchIslandCollisions(
+        draft,
+        nextGroups,
+        priorityLeader,
+      );
+      if (next === prev) return prev;
+      saveStoredNotchPositions(next);
+      return next;
+    });
+    if (mergedGroup && mergedGroup.length >= 2) {
+      setExpandedMultiNotchLeader(mergedGroup[0]);
+    }
+    playNotchMergeSuccess();
+    playXmbOpen();
+  }, []);
+
+  const unmergeNotch = useCallback((name: NotchName) => {
+    const { groups: nextGroups, promoted } = unmergeNotchFromGroups(
+      groupsRef.current,
+      name,
+    );
+    if (nextGroups === groupsRef.current) return;
+    setGroups(nextGroups);
+    saveStoredNotchGroups(nextGroups);
+    setPositions((prev) => {
+      const draft: NotchPositionsMap = promoted
+        ? {
+            ...prev,
+            [promoted.newLeader]: prev[promoted.oldLeader],
+          }
+        : prev;
+      const next = resolveNotchIslandCollisions(
+        draft,
+        nextGroups,
+        promoted?.newLeader,
+      );
+      if (next === prev) return prev;
+      saveStoredNotchPositions(next);
+      return next;
+    });
+    setExpandedMultiNotchLeader((prev) => {
+      if (!prev) return null;
+      if (promoted && prev === promoted.oldLeader) {
+        const remaining = nextGroups.find((group) => group[0] === promoted.newLeader);
+        return remaining && remaining.length >= 2 ? promoted.newLeader : null;
+      }
+      const stillMerged = nextGroups.some((group) => group[0] === prev && group.length >= 2);
+      return stillMerged ? prev : null;
+    });
+    playNotchUnmergeRelease();
+    playXmbCue("cancel");
+  }, []);
+
+  const ungroupNotches = useCallback((leader: NotchName) => {
+    const targetGroup = groupsRef.current.find((group) => group[0] === leader);
+    if (!targetGroup) return;
+    const nextGroups = groupsRef.current.filter((group) => group[0] !== leader);
+    setGroups(nextGroups);
+    saveStoredNotchGroups(nextGroups);
+    setPositions((prev) => {
+      const next = resolveNotchIslandCollisions(prev, nextGroups, leader);
+      if (next === prev) return prev;
+      saveStoredNotchPositions(next);
+      return next;
+    });
+    setExpandedMultiNotchLeader((prev) => (prev === leader ? null : prev));
+    playNotchUnmergeRelease();
+    playXmbCue("cancel");
+  }, []);
+
+  const openMultiNotchContainer = useCallback((leader: NotchName) => {
+    const targetGroup = groupsRef.current.find(
+      (group) => group[0] === leader && group.length >= 2,
+    );
+    if (!targetGroup) return;
+    setExpandedMultiNotchLeader(leader);
+    playXmbOpen();
+  }, []);
+
+  const closeMultiNotchContainer = useCallback(() => {
+    setExpandedMultiNotchLeader((prev) => {
+      if (prev) playXmbCue("cancel");
+      return null;
+    });
+  }, []);
+
   const resetNotchPositions = useCallback(() => {
     const defaults: NotchPositionsMap = { ...DEFAULT_NOTCH_POSITIONS };
     setPositions(defaults);
+    setGroups([]);
+    setExpandedMultiNotchLeader(null);
     saveStoredNotchPositions(defaults);
+    saveStoredNotchGroups([]);
     playXmbCue("cancel");
   }, []);
 
@@ -154,12 +362,18 @@ export function NotchProvider({ children }: { children: ReactNode }) {
           collapseOthers(name);
           setActiveNotch(name);
         }
+        const group = groupsRef.current.find((entry) => entry.includes(name));
+        setExpandedMultiNotchLeader((prev) => {
+          if (group && group.length >= 2) return group[0];
+          return prev ? null : prev;
+        });
         const resolvedOrigin = origin ?? NOTCH_CONFIG[name].defaultPanelOrigin;
         if (resolvedOrigin) {
           setPanelOrigin(resolvedOrigin);
         }
       } else if (activeNotchRef.current === name) {
         setActiveNotch(null);
+        setExpandedMultiNotchLeader(null);
       }
     },
     [collapseOthers],
@@ -168,6 +382,8 @@ export function NotchProvider({ children }: { children: ReactNode }) {
   const openNotch = useCallback(
     (name: NotchName, origin?: NotchPanelOrigin) => {
       collapseOthers(name);
+      const group = groupsRef.current.find((entry) => entry.includes(name));
+      setExpandedMultiNotchLeader(group && group.length >= 2 ? group[0] : null);
       const resolvedOrigin = origin ?? NOTCH_CONFIG[name].defaultPanelOrigin;
       if (resolvedOrigin) {
         setPanelOrigin(resolvedOrigin);
@@ -218,6 +434,7 @@ export function NotchProvider({ children }: { children: ReactNode }) {
   const collapseAll = useCallback(() => {
     collapseOthers(null);
     setActiveNotch(null);
+    setExpandedMultiNotchLeader(null);
     collapseAllNotches();
   }, [collapseOthers]);
 
@@ -247,22 +464,31 @@ export function NotchProvider({ children }: { children: ReactNode }) {
     [triggerTabSwitchPulse],
   );
 
-  // Mirror active notch & scrim state onto :root for clean attribute-driven CSS rules
+  // Mirror active notch, expanded multi-notch container, and scrim state onto :root
   useEffect(() => {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
     if (activeNotch) {
       root.setAttribute("data-active-notch", activeNotch);
-      root.setAttribute("data-notch-scrim", "true");
     } else {
       root.removeAttribute("data-active-notch");
+    }
+    if (expandedMultiNotchLeader) {
+      root.setAttribute("data-multi-notch-expanded", expandedMultiNotchLeader);
+    } else {
+      root.removeAttribute("data-multi-notch-expanded");
+    }
+    if (activeNotch || expandedMultiNotchLeader) {
+      root.setAttribute("data-notch-scrim", "true");
+    } else {
       root.removeAttribute("data-notch-scrim");
     }
     return () => {
       root.removeAttribute("data-active-notch");
+      root.removeAttribute("data-multi-notch-expanded");
       root.removeAttribute("data-notch-scrim");
     };
-  }, [activeNotch]);
+  }, [activeNotch, expandedMultiNotchLeader]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -291,6 +517,7 @@ export function NotchProvider({ children }: { children: ReactNode }) {
 
     const handleCollapseAll = () => {
       setActiveNotch(null);
+      setExpandedMultiNotchLeader(null);
     };
 
     const handleMovieSelected = () => {
@@ -399,10 +626,19 @@ export function NotchProvider({ children }: { children: ReactNode }) {
     () => ({
       registry: NOTCH_REGISTRY,
       positions,
+      groups,
       hasCustomPositions,
       dragState,
       getNotchPosition,
+      getNotchGroupMeta,
       moveNotch,
+      moveNotchToPosition,
+      mergeNotches,
+      unmergeNotch,
+      ungroupNotches,
+      expandedMultiNotchLeader,
+      openMultiNotchContainer,
+      closeMultiNotchContainer,
       resetNotchPositions,
       setDragState,
       activeNotch,
@@ -419,14 +655,21 @@ export function NotchProvider({ children }: { children: ReactNode }) {
     }),
     [
       activeNotch,
+      closeMultiNotchContainer,
       closeNotch,
       collapseAll,
       dragState,
+      expandedMultiNotchLeader,
+      getNotchGroupMeta,
       getNotchPosition,
+      groups,
       hasCustomPositions,
+      mergeNotches,
       motion,
       moveNotch,
+      moveNotchToPosition,
       notifyTabChange,
+      openMultiNotchContainer,
       openNotch,
       panelOrigin,
       positions,
@@ -434,6 +677,8 @@ export function NotchProvider({ children }: { children: ReactNode }) {
       resetNotchPositions,
       syncNotchOpen,
       toggleNotch,
+      ungroupNotches,
+      unmergeNotch,
     ],
   );
 

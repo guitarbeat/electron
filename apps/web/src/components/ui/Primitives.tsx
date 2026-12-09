@@ -26,7 +26,13 @@ import {
 } from "@/utils/browser";
 import { cn, getCatPosterUrl } from "@/utils";
 import { fetchWikipediaPosterOrSummary } from "@/services/metadata";
-import { NOTCH_REGISTRY } from "@/app/dynamicNotch";
+import {
+  NOTCH_REGISTRY,
+  getNotchFilletAlign,
+  getNotchMemberStyleVars,
+  getNotchSlotRestWidthExpr,
+  getNotchSurfaceEdge,
+} from "@/app/dynamicNotch";
 import { useNotchContext } from "@/app/notchContextValue";
 
 // ─── Shared UI Config Types ───────────────────────────────────────────────────
@@ -1309,7 +1315,12 @@ export const FrameEffect: React.FC<FrameEffectProps> = ({
   zIndex,
   className = "",
 }) => {
-  const { activeNotch, positions, dragState } = useNotchContext();
+  const {
+    activeNotch,
+    dragState,
+    expandedMultiNotchLeader,
+    getNotchGroupMeta,
+  } = useNotchContext();
   const customStyles: Record<string, string | number> = {};
   if (borderWidth) customStyles["--frame-border-width"] = borderWidth;
   if (color) customStyles["--frame-color"] = color;
@@ -1332,7 +1343,48 @@ export const FrameEffect: React.FC<FrameEffectProps> = ({
         </span>
       ))}
       {NOTCH_REGISTRY.map((entry) => {
-        const pos = positions[entry.id] ?? entry;
+        const groupMeta = getNotchGroupMeta(entry.id);
+        const pos = groupMeta.position;
+        const surfaceEdge = getNotchSurfaceEdge(pos);
+        const filletAlign = getNotchFilletAlign(pos);
+        const memberStyle = getNotchMemberStyleVars(groupMeta, entry.id);
+        const groupActiveMember =
+          groupMeta.isMerged &&
+          groupMeta.isLeader &&
+          activeNotch &&
+          groupMeta.members?.includes(activeNotch)
+            ? activeNotch
+            : null;
+        const isMultiExpanded =
+          groupMeta.isMerged &&
+          groupMeta.isLeader &&
+          expandedMultiNotchLeader === entry.id;
+        const isOpen =
+          activeNotch === entry.id ||
+          groupActiveMember !== null ||
+          isMultiExpanded;
+        const isMergedFollower = groupMeta.isMerged && !groupMeta.isLeader;
+        const mergeApproach = dragState?.mergeApproach ?? null;
+        const isMorphTarget = Boolean(
+          mergeApproach &&
+            groupMeta.isLeader &&
+            (mergeApproach.target === entry.id ||
+              groupMeta.members?.includes(mergeApproach.target)),
+        );
+        const isMergeTarget = Boolean(
+          dragState?.mergeTarget &&
+            groupMeta.isLeader &&
+            (dragState.mergeTarget === entry.id ||
+              groupMeta.members?.includes(dragState.mergeTarget)),
+        );
+        const frameStyle: Record<string, string> | undefined = isMorphTarget &&
+          dragState && mergeApproach
+          ? {
+              ...(memberStyle ?? {}),
+              "--notch-morph-progress": String(mergeApproach.closeness),
+              "--notch-incoming-w": getNotchSlotRestWidthExpr(dragState.notch),
+            }
+          : memberStyle;
         return (
           <span
             key={entry.id}
@@ -1341,10 +1393,33 @@ export const FrameEffect: React.FC<FrameEffectProps> = ({
             data-notch-slot={entry.id}
             data-notch-edge={pos.edge}
             data-notch-align={pos.align}
-            data-notch-open={activeNotch === entry.id ? "true" : "false"}
+            data-notch-surface={surfaceEdge}
+            data-notch-fillet-align={filletAlign}
+            data-notch-free={pos.free ? "true" : undefined}
+            data-notch-merged={groupMeta.isMerged ? "true" : undefined}
+            data-notch-merged-leader={
+              groupMeta.isMerged && groupMeta.isLeader ? "true" : undefined
+            }
+            data-notch-merged-hidden={isMergedFollower ? "true" : undefined}
+            data-group-active={groupActiveMember ?? undefined}
+            data-multi-notch-expanded={isMultiExpanded ? "true" : undefined}
+            data-group-has-profiles={
+              groupMeta.isMerged &&
+              groupMeta.isLeader &&
+              groupMeta.members?.includes("profiles")
+                ? "true"
+                : undefined
+            }
+            data-merge-morphing={isMorphTarget ? "true" : undefined}
+            data-merge-side={
+              isMorphTarget && mergeApproach ? mergeApproach.side : undefined
+            }
+            data-merge-target={isMergeTarget ? "true" : undefined}
+            data-notch-open={isOpen ? "true" : "false"}
             data-repositioning={
               dragState?.notch === entry.id ? "true" : undefined
             }
+            style={frameStyle as React.CSSProperties | undefined}
             aria-hidden="true"
           />
         );

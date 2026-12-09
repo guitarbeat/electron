@@ -2,6 +2,8 @@
 import { describe, it, expect } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import fs from "node:fs";
+import path from "node:path";
 import { FrameEffect, ViewportFrame } from "./index";
 
 describe("FrameEffect & ViewportFrame", () => {
@@ -60,5 +62,22 @@ describe("FrameEffect & ViewportFrame", () => {
     expect(html).toContain('data-notch-edge="bottom"');
     expect(html).toContain('data-notch-align="center"');
     expect(html).toContain('data-notch-open="false"');
+  });
+
+  it("keeps .viewport-frame::after rounded inner corners active when notches are present", () => {
+    const dynamicCss = fs.readFileSync(
+      path.resolve(__dirname, "../../app/styles/dynamic-notches.css"),
+      "utf8",
+    );
+    const chromeCss = fs.readFileSync(
+      path.resolve(__dirname, "../../app/styles/chrome-and-notches.css"),
+      "utf8",
+    );
+    expect(chromeCss).toMatch(
+      /\.viewport-frame::after\s*\{[^}]*border-radius:\s*var\(--frame-border-radius,\s*20px\)\s*!important;/,
+    );
+    expect(dynamicCss).not.toMatch(
+      /\.viewport-frame(?::not\(\.viewport-frame--compact\))?::after\s*\{\s*display:\s*none;/,
+    );
   });
 });

@@ -6,7 +6,11 @@ import {
   announceNotchExpand,
   announceNotchTabChange,
   collapseAllNotches,
+  getNotchGroupMeta as resolveNotchGroupMeta,
   type NotchAnchorId,
+  type NotchGroupMeta,
+  type NotchGroupsList,
+  type NotchMergeProximity,
   type NotchMetadata,
   type NotchName,
   type NotchPanelOrigin,
@@ -17,6 +21,8 @@ import {
 export interface NotchRepositionDragState {
   notch: NotchName;
   hoverAnchor: NotchAnchorId;
+  mergeTarget: NotchName | null;
+  mergeApproach: NotchMergeProximity | null;
 }
 
 export interface TabSwitchPulse {
@@ -43,17 +49,35 @@ export interface NotchMotionState {
 export interface NotchContextValue {
   /** Ordered declarative notch registry. */
   registry: readonly NotchMetadata[];
-  /** Live perimeter anchor positions (`edge` + `align`) for each notch. */
+  /** Live viewport positions (`edge` + `align` + optional free coords) for each notch. */
   positions: Readonly<NotchPositionsMap>;
-  /** Whether any notch has been moved away from its default anchor position. */
+  /** Ordered list of merged notch groups (each >= 2 members). */
+  groups: NotchGroupsList;
+  /** Whether any notch has been moved or merged away from its default layout. */
   hasCustomPositions: boolean;
   /** Active drag-to-reposition preview state, or null when idle. */
   dragState: NotchRepositionDragState | null;
-  /** Looks up the live anchor position for a given notch ID. */
+  /** Looks up the live effective position (respecting merged group leader) for a notch ID. */
   getNotchPosition: (name: NotchName) => NotchPosition;
+  /** Looks up full merged-group metadata (members, leader, index, effective position) for a notch ID. */
+  getNotchGroupMeta: (name: NotchName) => NotchGroupMeta;
   /** Moves a notch to a perimeter anchor slot (swapping if occupied) and persists the layout. */
   moveNotch: (name: NotchName, targetAnchor: NotchAnchorId) => void;
-  /** Resets all notches back to their default perimeter positions. */
+  /** Places a notch freely anywhere inside the viewport (unmerging if pulled out of a group) and persists. */
+  moveNotchToPosition: (name: NotchName, position: NotchPosition) => void;
+  /** Merges `dragged` into `target`'s unified notch group and persists the layout. */
+  mergeNotches: (dragged: NotchName, target: NotchName) => void;
+  /** Splits `name` out of its merged group (preserving the remaining group's anchor position). */
+  unmergeNotch: (name: NotchName) => void;
+  /** Dissolves an entire merged group back into independent notches. */
+  ungroupNotches: (leader: NotchName) => void;
+  /** Leader notch ID of the currently expanded multi-notch container view, or null. */
+  expandedMultiNotchLeader: NotchName | null;
+  /** Opens the expanded multi-notch container view for a merged group leader. */
+  openMultiNotchContainer: (leader: NotchName) => void;
+  /** Closes the expanded multi-notch container view back into its compact merged bar. */
+  closeMultiNotchContainer: () => void;
+  /** Resets all notches back to their default perimeter positions and clears all merges. */
   resetNotchPositions: () => void;
   /** Updates the live drag-to-reposition preview state. */
   setDragState: (state: NotchRepositionDragState | null) => void;
@@ -115,10 +139,20 @@ const DEFAULT_MOTION_STATE: NotchMotionState = {
 export const DEFAULT_NOTCH_CONTEXT: NotchContextValue = {
   registry: NOTCH_REGISTRY,
   positions: DEFAULT_NOTCH_POSITIONS,
+  groups: [],
   hasCustomPositions: false,
   dragState: null,
   getNotchPosition: (name) => DEFAULT_NOTCH_POSITIONS[name],
+  getNotchGroupMeta: (name) =>
+    resolveNotchGroupMeta([], DEFAULT_NOTCH_POSITIONS, name),
   moveNotch: () => {},
+  moveNotchToPosition: () => {},
+  mergeNotches: () => {},
+  unmergeNotch: () => {},
+  ungroupNotches: () => {},
+  expandedMultiNotchLeader: null,
+  openMultiNotchContainer: () => {},
+  closeMultiNotchContainer: () => {},
   resetNotchPositions: () => {},
   setDragState: () => {},
   activeNotch: null,

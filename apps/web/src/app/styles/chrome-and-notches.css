@@ -6045,6 +6045,8 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 }
 
 .viewport-frame.viewport-frame--compact::after {
+  border-top-width: var(--frame-border-width, 7px);
+  margin-top: calc(-1 * var(--frame-border-width, 7px));
   border-radius: var(--loader-badge-radius) !important;
 }
 

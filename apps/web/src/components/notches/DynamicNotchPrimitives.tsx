@@ -1,11 +1,9 @@
 import React, { type RefObject } from "react";
-import { createPortal } from "react-dom";
 import { motion } from "motion/react";
 import {
-  DYNAMIC_NOTCH_NAMES,
-  NOTCH_ANCHORS,
-  NOTCH_ANCHOR_IDS,
   NOTCH_CONFIG,
+  getNotchMemberStyleVars,
+  getNotchSurfaceEdge,
   toNotchAnchorId,
   useNotchMagneticPhysics,
   useNotchRepositionDrag,
@@ -25,7 +23,7 @@ export interface DynamicNotchBackdropProps {
 
 /**
  * Shared interactive notch backdrop twin. Automatically registers
- * magnetic hover physics and drag-to-reposition across all 6 perimeter anchor slots.
+ * magnetic hover physics, free drag-to-reposition, and drag-to-merge across all notches.
  */
 export const DynamicNotchBackdrop: React.FC<DynamicNotchBackdropProps> = ({
   name,
@@ -36,8 +34,11 @@ export const DynamicNotchBackdrop: React.FC<DynamicNotchBackdropProps> = ({
   const notchContext = useNotchContext();
   const motionConfig = motionState ?? notchContext.motion;
   const { pulseOnMovieSelect } = NOTCH_CONFIG[name];
-  const position = notchContext.getNotchPosition(name);
+  const groupMeta = notchContext.getNotchGroupMeta(name);
+  const { position } = groupMeta;
   const { edge, align } = position;
+  const surfaceEdge = getNotchSurfaceEdge(position);
+  const memberStyle = getNotchMemberStyleVars(groupMeta, name);
   const currentAnchor = toNotchAnchorId(position);
 
   useNotchMagneticPhysics(hostRef);
@@ -45,9 +46,12 @@ export const DynamicNotchBackdrop: React.FC<DynamicNotchBackdropProps> = ({
     name,
     isOpen,
     currentAnchor,
+    groupMembers: groupMeta.members,
     hostRef,
     onDragStateChange: notchContext.setDragState,
-    onCommitAnchor: (targetAnchor) => notchContext.moveNotch(name, targetAnchor),
+    onMergeInto: (targetNotch) => notchContext.mergeNotches(name, targetNotch),
+    onCommitPosition: (nextPosition) =>
+      notchContext.moveNotchToPosition(name, nextPosition),
   });
 
   const motionKey = pulseOnMovieSelect
@@ -62,7 +66,11 @@ export const DynamicNotchBackdrop: React.FC<DynamicNotchBackdropProps> = ({
       data-notch-slot={name}
       data-notch-edge={edge}
       data-notch-align={align}
+      data-notch-surface={surfaceEdge}
+      data-notch-free={position.free ? "true" : undefined}
+      data-notch-merged={groupMeta.isMerged ? "true" : undefined}
       data-notch-open={isOpen ? "true" : "false"}
+      style={memberStyle as React.CSSProperties | undefined}
       aria-hidden="true"
       {...motionConfig.getNotchMotionProps(name)}
     />
@@ -70,52 +78,10 @@ export const DynamicNotchBackdrop: React.FC<DynamicNotchBackdropProps> = ({
 };
 
 /**
- * Perimeter magnetic landing zones shown only while dragging a notch to a new anchor slot.
- * Portalled directly into document.body below `.viewport-frame` so the real difference-blended
- * notch body and its icon always glide together above the drop targets.
+ * Legacy export kept for layout compatibility; notches can now be dropped freely
+ * anywhere inside the viewport rather than only into 6 fixed perimeter boxes.
  */
-export const NotchDropZones: React.FC = () => {
-  const { dragState, positions } = useNotchContext();
-  if (!dragState) return null;
-
-  const draggedAnchor = toNotchAnchorId(positions[dragState.notch]);
-
-  const content = (
-    <div className="dyn-notch-drop-zones" aria-hidden="true">
-      {NOTCH_ANCHOR_IDS.map((anchorId) => {
-        const { edge, align } = NOTCH_ANCHORS[anchorId];
-        const isOrigin = anchorId === draggedAnchor;
-        const isActive = dragState.hoverAnchor === anchorId;
-        const isOccupied = DYNAMIC_NOTCH_NAMES.some(
-          (id) =>
-            id !== dragState.notch &&
-            toNotchAnchorId(positions[id]) === anchorId,
-        );
-
-        return (
-          <div
-            key={anchorId}
-            className="dyn-notch-drop-zone"
-            data-drop-anchor={anchorId}
-            data-notch-edge={edge}
-            data-notch-align={align}
-            data-drop-active={isActive ? "true" : "false"}
-            data-drop-origin={isOrigin ? "true" : "false"}
-          >
-            <span>
-              {isOrigin ? "Current" : isOccupied ? "Swap" : "Move here"}
-            </span>
-          </div>
-        );
-      })}
-    </div>
-  );
-
-  if (typeof document !== "undefined" && document.body) {
-    return createPortal(content, document.body);
-  }
-  return content;
-};
+export const NotchDropZones: React.FC = () => null;
 
 export interface NotchHintBarProps {
   shouldReduceMotion?: boolean | null;

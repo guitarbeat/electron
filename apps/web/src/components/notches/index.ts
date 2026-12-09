@@ -27,3 +27,5 @@ export {
 } from "./useActivitiesNotch";
 export { SettingsNotch, type SettingsNotchProps } from "./SettingsNotch";
 export { ProfilesNotch, type ProfilesNotchProps } from "./ProfilesNotch";
+export { MultiNotchContainerView } from "./MultiNotchContainerView";
+export { NotchSnapGuides } from "./NotchSnapGuides";

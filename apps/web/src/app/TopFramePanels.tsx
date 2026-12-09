@@ -9,10 +9,16 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { leaveNotchGhost, observeElementHeight } from "./dynamicNotch";
+import {
+  getNotchMemberStyleVars,
+  getNotchSurfaceEdge,
+  leaveNotchGhost,
+  observeElementHeight,
+} from "./dynamicNotch";
 import { NotchProvider } from "./NotchContext";
 import { useNotchContext } from "./notchContextValue";
 import { NotchDropZones } from "@/components/notches/DynamicNotchPrimitives";
+import { MultiNotchContainerView } from "@/components/notches/MultiNotchContainerView";
 
 interface TopFrameContextValue {
   target: HTMLDivElement | null;
@@ -91,6 +97,7 @@ export function TopFrameViewport() {
       >
         <div ref={setTarget} className="top-frame-panels__content" />
       </div>
+      <MultiNotchContainerView />
       <NotchDropZones />
     </>
   );
@@ -129,8 +136,9 @@ export function TopFramePanel({
 
 export function AccountPinViewport() {
   const { accountTarget, setAccountTarget } = useTopFrame();
-  const { getNotchPosition } = useNotchContext();
-  const profilesPos = getNotchPosition("profiles");
+  const { getNotchGroupMeta } = useNotchContext();
+  const profilesGroupMeta = getNotchGroupMeta("profiles");
+  const profilesPos = profilesGroupMeta.position;
   const [height, setHeight] = useState(0);
 
   useLayoutEffect(() => {
@@ -156,6 +164,9 @@ export function AccountPinViewport() {
     };
   }, [accountTarget]);
 
+  const profilesSurface = getNotchSurfaceEdge(profilesPos);
+  const profilesStyle = getNotchMemberStyleVars(profilesGroupMeta, "profiles");
+
   return (
     <div
       ref={setAccountTarget}
@@ -163,6 +174,10 @@ export function AccountPinViewport() {
       data-expanded={height > 0}
       data-notch-edge={profilesPos.edge}
       data-notch-align={profilesPos.align}
+      data-notch-surface={profilesSurface}
+      data-notch-free={profilesPos.free ? "true" : undefined}
+      data-notch-merged={profilesGroupMeta.isMerged ? "true" : undefined}
+      style={profilesStyle as React.CSSProperties | undefined}
     />
   );
 }
