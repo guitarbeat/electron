@@ -658,13 +658,7 @@ export const WorkspaceFeatureSection: FC<WorkspaceFeatureSectionProps> = ({
   </section>
 );
 
-const REEL_APERTURES: ReadonlyArray<readonly [number, number]> = [
-  [32, 14],
-  [49.1, 26.4],
-  [42.6, 46.6],
-  [21.4, 46.6],
-  [14.9, 26.4],
-];
+const LOADER_POSTER_SLOTS = Array.from({ length: 40 }, (_, i) => i);
 
 export interface OrbitLoaderProps {
   fullViewport?: boolean;
@@ -674,18 +668,15 @@ export interface OrbitLoaderProps {
 
 export function OrbitLoader({
   fullViewport = false,
-  kicker = "Feature Presentation",
   label = "Loading movie night",
 }: OrbitLoaderProps) {
   const phaseStyle = useMemo(() => {
     const now = Date.now();
     return {
-      "--loader-orbit-delay": `${-(now % 5000)}ms`,
-      "--loader-reel-delay": `${-(now % 8000)}ms`,
-      "--loader-ring-delay": `${-(now % 14000)}ms`,
-      "--loader-film-delay": `${-(now % 2400)}ms`,
-      "--loader-sweep-delay": `${-(now % 1850)}ms`,
-      "--loader-dots-delay": `${-(now % 1500)}ms`,
+      "--loader-shimmer-delay": `${-(now % 2400)}ms`,
+      "--loader-bob-delay": `${-(now % 2600)}ms`,
+      "--loader-sweep-delay": `${-(now % 1650)}ms`,
+      "--loader-dots-delay": `${-(now % 1400)}ms`,
     } as CSSProperties;
   }, []);
 
@@ -696,144 +687,75 @@ export function OrbitLoader({
       role="status"
       aria-live="polite"
     >
-      <div className="orbit-loader__scanlines" aria-hidden="true" />
+      <div className="orbit-loader__wall" aria-hidden="true">
+        {LOADER_POSTER_SLOTS.map((index) => (
+          <div
+            key={index}
+            className="orbit-loader__poster"
+            style={{ "--poster-idx": index % 10 } as CSSProperties}
+          />
+        ))}
+      </div>
+
+      <div className="orbit-loader__scrim" aria-hidden="true" />
+
       {fullViewport ? (
-        <div className="orbit-loader__rails" aria-hidden="true">
-          <div className="orbit-loader__rail orbit-loader__rail--left" />
-          <div className="orbit-loader__rail orbit-loader__rail--right" />
-        </div>
+        <>
+          <div className="orbit-loader__viewport-frame" aria-hidden="true" />
+          <div className="orbit-loader__top-notch" aria-hidden="true">
+            <svg
+              className="orbit-loader__notch-ear orbit-loader__notch-ear--left"
+              viewBox="0 0 20 18"
+              width="20"
+              height="18"
+            >
+              <path d="M20 0H0C9.94 0 18 8.06 18 18H20V0Z" fill="#d8d4ca" />
+            </svg>
+            <img
+              className="orbit-loader__notch-icon"
+              src="/icons/pixel-clapper.png"
+              alt=""
+              width="30"
+              height="30"
+            />
+            <svg
+              className="orbit-loader__notch-ear orbit-loader__notch-ear--right"
+              viewBox="0 0 20 18"
+              width="20"
+              height="18"
+            >
+              <path d="M0 0H20C10.06 0 2 8.06 2 18H0V0Z" fill="#d8d4ca" />
+            </svg>
+          </div>
+        </>
       ) : null}
 
-      <div className="orbit-loader__frame">
-        <span
-          className="orbit-loader__corner orbit-loader__corner--tl"
-          aria-hidden="true"
-        />
-        <span
-          className="orbit-loader__corner orbit-loader__corner--tr"
-          aria-hidden="true"
-        />
-        <span
-          className="orbit-loader__corner orbit-loader__corner--bl"
-          aria-hidden="true"
-        />
-        <span
-          className="orbit-loader__corner orbit-loader__corner--br"
-          aria-hidden="true"
-        />
-
-        <div className="orbit-loader__scene" aria-hidden="true">
+      <div className="orbit-loader__stage">
+        <div className="orbit-loader__hero" aria-hidden="true">
           <div className="orbit-loader__glow" />
-          <svg className="orbit-loader__dial" viewBox="0 0 240 240" fill="none">
-            <circle
-              cx="120"
-              cy="120"
-              r="112"
-              stroke="currentColor"
-              strokeWidth="1"
-              strokeDasharray="2 10"
-            />
-            <path
-              d="M120 8 A112 112 0 0 1 217 64"
-              stroke="#e7bc65"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-            <path
-              d="M120 232 A112 112 0 0 1 23 176"
-              stroke="#7dd3fc"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              opacity="0.7"
-            />
-            <line
-              x1="120"
-              y1="2"
-              x2="120"
-              y2="14"
-              stroke="#e7bc65"
-              strokeWidth="1.5"
-            />
-            <line
-              x1="238"
-              y1="120"
-              x2="226"
-              y2="120"
-              stroke="#e7bc65"
-              strokeWidth="1.5"
-            />
-            <line
-              x1="120"
-              y1="238"
-              x2="120"
-              y2="226"
-              stroke="#e7bc65"
-              strokeWidth="1.5"
-            />
-            <line
-              x1="2"
-              y1="120"
-              x2="14"
-              y2="120"
-              stroke="#e7bc65"
-              strokeWidth="1.5"
-            />
-          </svg>
-          <div className="orbit-loader__track" />
-          <div className="orbit-loader__trail" />
-          <svg className="orbit-loader__reel" viewBox="0 0 64 64" fill="none">
-            <circle
-              cx="32"
-              cy="32"
-              r="29"
-              stroke="currentColor"
-              strokeWidth="2.5"
-            />
-            <circle
-              cx="32"
-              cy="32"
-              r="23"
-              stroke="currentColor"
-              strokeWidth="1"
-              opacity="0.4"
-            />
-            <circle cx="32" cy="32" r="5.5" fill="currentColor" />
-            <circle cx="32" cy="32" r="2.2" fill="#070912" />
-            {REEL_APERTURES.map(([cx, cy]) => (
-              <circle
-                key={`${cx}-${cy}`}
-                cx={cx}
-                cy={cy}
-                r="6.2"
-                stroke="currentColor"
-                strokeWidth="2.4"
-              />
-            ))}
-          </svg>
-          <div className="orbit-loader__orbit">
-            <div className="orbit-loader__face orbit-loader__face--aaron">
-              <img src={USER_PHOTOS.Aaron} alt="" width="56" height="56" />
-            </div>
-            <div className="orbit-loader__face orbit-loader__face--electra">
-              <img src={USER_PHOTOS.Electra} alt="" width="56" height="56" />
-            </div>
-          </div>
+          <img
+            className="orbit-loader__duo"
+            src="/boot/watching-popcorn.webp"
+            alt=""
+            width="560"
+            height="281"
+            referrerPolicy="no-referrer"
+          />
         </div>
 
-        <p className="orbit-loader__kicker" aria-hidden="true">
-          {kicker}
-        </p>
-        <p className="orbit-loader__names" aria-hidden="true">
-          Aaron &amp; Electra
-        </p>
-        <p className="orbit-loader__label">
-          {label}
-          <span aria-hidden="true" className="orbit-loader__dots">
-            ...
-          </span>
-        </p>
-        <div className="orbit-loader__bar" aria-hidden="true">
-          <div className="orbit-loader__bar-fill" />
+        <div className="orbit-loader__copy">
+          <p className="orbit-loader__names" aria-hidden="true">
+            Aaron &amp; Electra
+          </p>
+          <p className="orbit-loader__label">
+            {label}
+            <span aria-hidden="true" className="orbit-loader__dots">
+              ...
+            </span>
+          </p>
+          <div className="orbit-loader__bar" aria-hidden="true">
+            <div className="orbit-loader__bar-fill" />
+          </div>
         </div>
       </div>
     </div>

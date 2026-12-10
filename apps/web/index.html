@@ -20,156 +20,173 @@
     <meta name="twitter:description" content="An immersive cinema, places, quiz, and multimedia workspace applet." />
     <meta name="twitter:image" content="/opengraph.jpg" />
     <title>Immersive Workspace Applet</title>
+    <link rel="preload" as="image" href="/boot/watching-popcorn.webp" />
+    <link rel="preload" as="image" href="/icons/pixel-clapper.png" />
     <style>
-      body{background:#07091a;margin:0;overflow:hidden;}
-      /* Boot screen: 35mm cinema projector & aperture loader matching OrbitLoader.
-         Phased from wall clock for seamless hand-off to React and Fire TV. Transform/opacity only. */
+      body{background:#070912;margin:0;overflow:hidden;}
+      /* Boot screen: rounded stone-beige perimeter frame + sculpted top clapperboard notch +
+         true 2:3 poster-wall skeleton + frameless dark-stage popcorn duo, phased from wall clock. */
       #boot-splash{
         position:fixed;inset:0;z-index:2147483000;
-        display:flex;flex-direction:column;align-items:center;justify-content:center;
+        display:flex;align-items:center;justify-content:center;
         overflow:hidden;
-        background:
-          radial-gradient(circle at 50% 42%,rgba(218,168,78,0.16) 0%,rgba(56,189,248,0.06) 34%,rgba(9,12,20,0.96) 68%,#05070e 100%),
-          #070912;
-        color:#f7f3e8;
+        background:#070912;
+        color:#f4f0e6;
         font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Roboto",sans-serif;
         pointer-events:none;
         will-change:opacity,transform;
         transition:opacity 360ms cubic-bezier(0.22,1,0.36,1),transform 360ms cubic-bezier(0.22,1,0.36,1);
       }
-      #boot-splash.is-leaving{opacity:0;transform:scale(1.03);}
-      .boot-splash__scanlines{
-        position:absolute;inset:0;pointer-events:none;opacity:0.24;
-        background-image:repeating-linear-gradient(to bottom,rgba(255,255,255,0.04) 0px,rgba(255,255,255,0.04) 1px,transparent 1px,transparent 4px);
+      #boot-splash.is-leaving{opacity:0;transform:scale(1.02);}
+      .boot-splash__wall{
+        position:absolute;
+        top:calc(5px + 3.65rem);
+        left:calc(5px + 15px);
+        right:calc(5px + 15px);
+        display:grid;
+        grid-template-columns:repeat(auto-fill,minmax(136px,1fr));
+        grid-auto-rows:auto;
+        gap:16px;
+        pointer-events:none;
+        opacity:0.92;
       }
-      .boot-splash__rails{
-        position:absolute;inset:0;pointer-events:none;overflow:hidden;
+      .boot-splash__poster{
+        position:relative;aspect-ratio:2 / 3;border-radius:13px;overflow:hidden;
+        background:linear-gradient(168deg,#13192b 0%,#0b0f1c 100%);
+        border:1px solid rgba(216,212,202,0.09);
       }
-      .boot-splash__rail{
-        position:absolute;top:-64px;bottom:-64px;width:22px;opacity:0.22;
-        border-inline:1px solid rgba(231,188,101,0.22);
-        background-image:repeating-linear-gradient(to bottom,transparent 0 10px,rgba(247,243,232,0.7) 10px 22px,transparent 22px 32px);
-        background-size:10px 32px;
-        background-position:center top;
-        background-repeat:repeat-y;
-        animation:bootFilmRoll 2.4s linear infinite;
-        animation-delay:var(--boot-film-delay,0ms);
+      .boot-splash__poster:nth-child(3n+1){
+        border-color:rgba(52,211,153,0.24);
+        box-shadow:inset 0 0 22px rgba(52,211,153,0.055);
       }
-      .boot-splash__rail--left{left:max(12px,env(safe-area-inset-left,12px));}
-      .boot-splash__rail--right{right:max(12px,env(safe-area-inset-right,12px));animation-direction:reverse;}
-      .boot-splash__frame{
-        position:relative;z-index:1;
-        display:flex;flex-direction:column;align-items:center;justify-content:center;
-        padding:clamp(1.75rem,4vw,2.75rem) clamp(2rem,6vw,3.5rem);
+      .boot-splash__poster:nth-child(5n+2){
+        border-color:rgba(245,158,11,0.26);
+        box-shadow:inset 0 0 22px rgba(245,158,11,0.065);
       }
-      .boot-splash__corner{
-        position:absolute;width:18px;height:18px;pointer-events:none;
-        border-color:rgba(231,188,101,0.48);border-style:solid;border-width:0;
+      .boot-splash__poster::before{
+        content:"";position:absolute;right:8px;bottom:8px;width:34px;height:18px;border-radius:999px;
+        border:1px solid rgba(255,255,255,0.08);
+        background:
+          radial-gradient(circle 4.5px at 11px 50%,rgba(216,212,202,0.22) 98%,transparent 100%),
+          radial-gradient(circle 4.5px at 23px 50%,rgba(216,212,202,0.16) 98%,transparent 100%),
+          rgba(7,9,18,0.62);
       }
-      .boot-splash__corner--tl{top:0;left:0;border-top-width:1.5px;border-left-width:1.5px;}
-      .boot-splash__corner--tr{top:0;right:0;border-top-width:1.5px;border-right-width:1.5px;}
-      .boot-splash__corner--bl{bottom:0;left:0;border-bottom-width:1.5px;border-left-width:1.5px;}
-      .boot-splash__corner--br{bottom:0;right:0;border-bottom-width:1.5px;border-right-width:1.5px;}
-      .boot-splash__scene{
-        position:relative;width:min(16.5rem,66vw);aspect-ratio:1;margin-bottom:1.5rem;
+      .boot-splash__poster::after{
+        content:"";position:absolute;inset:0;
+        background:linear-gradient(118deg,transparent 20%,rgba(244,240,230,0.065) 50%,transparent 80%);
+        transform:translateX(-110%);
+        animation:bootPosterShimmer 2.4s cubic-bezier(0.4,0,0.2,1) infinite;
+        animation-delay:calc(var(--boot-shimmer-delay,0ms) + var(--poster-idx,0) * 95ms);
+      }
+      .boot-splash__scrim{
+        position:absolute;inset:0;pointer-events:none;
+        background:radial-gradient(ellipse 70% 58% at 50% 50%,rgba(7,9,18,0.94) 0%,rgba(7,9,18,0.8) 44%,rgba(7,9,18,0.34) 80%,rgba(7,9,18,0.56) 100%);
+      }
+      .boot-splash__viewport-frame{
+        position:fixed;inset:0;z-index:3;pointer-events:none;
+        border:5px solid #d8d4ca;box-sizing:border-box;
+      }
+      .boot-splash__viewport-frame::after{
+        content:"";position:absolute;inset:0;border-radius:20px;
+        box-shadow:0 0 0 999px #d8d4ca;pointer-events:none;
+      }
+      .boot-splash__top-notch{
+        position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:4;
+        display:flex;align-items:center;justify-content:center;
+        width:4.45rem;height:3.3rem;padding-top:3px;
+        border-radius:0 0 18px 18px;background:#d8d4ca;pointer-events:none;
+      }
+      .boot-splash__notch-ear{
+        position:absolute;top:4px;width:20px;height:18px;display:block;pointer-events:none;
+      }
+      .boot-splash__notch-ear--left{right:calc(100% - 2px);}
+      .boot-splash__notch-ear--right{left:calc(100% - 2px);}
+      .boot-splash__notch-icon{
+        width:1.9rem;height:1.9rem;object-fit:contain;image-rendering:pixelated;
+        filter:drop-shadow(0 2px 3px rgba(0,0,0,0.16));user-select:none;
+      }
+      .boot-splash__stage{
+        position:relative;z-index:2;
+        display:flex;flex-direction:column;align-items:center;gap:0.9rem;
+        padding:1.25rem 1.75rem;max-width:calc(100vw - 3rem);
+      }
+      .boot-splash__hero{
+        position:relative;display:flex;align-items:center;justify-content:center;
       }
       .boot-splash__glow{
-        position:absolute;inset:12%;border-radius:50%;
-        background:radial-gradient(circle,rgba(231,188,101,0.28) 0%,rgba(231,188,101,0.08) 46%,transparent 72%);
-        animation:bootGlow 4s ease-in-out infinite;
+        position:absolute;inset:-26% -22%;border-radius:50%;
+        background:radial-gradient(ellipse at 50% 54%,rgba(245,185,83,0.22) 0%,rgba(216,212,202,0.08) 44%,transparent 74%);
+        filter:blur(18px);pointer-events:none;
+        animation:bootGlowPulse 2.6s ease-in-out infinite;
+        animation-delay:var(--boot-bob-delay,0ms);
       }
-      .boot-splash__dial{
-        position:absolute;inset:-6%;width:112%;height:112%;
-        color:rgba(231,188,101,0.42);
-        animation:bootRing 14s linear infinite;
-        animation-delay:var(--boot-ring-delay,0ms);
+      .boot-splash__duo{
+        position:relative;display:block;width:clamp(11.5rem,42vw,15.25rem);height:auto;
+        object-fit:contain;image-rendering:pixelated;
+        filter:drop-shadow(0 12px 24px rgba(0,0,0,0.72));user-select:none;
+        animation:bootDuoFloat 2.6s ease-in-out infinite;
+        animation-delay:var(--boot-bob-delay,0ms);
       }
-      .boot-splash__track{
-        position:absolute;inset:1.95rem;border:1px dashed rgba(247,243,232,0.24);border-radius:50%;
-      }
-      .boot-splash__trail{
-        position:absolute;inset:1.85rem;border-radius:50%;
-        background:conic-gradient(from 0deg,rgba(231,188,101,0.42) 0deg,transparent 72deg,transparent 180deg,rgba(56,189,248,0.34) 180deg,transparent 252deg,transparent 360deg);
-        -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));
-        mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));
-        animation:bootOrbit 5s linear infinite;
-        animation-delay:var(--boot-orbit-delay,0ms);
-      }
-      .boot-splash__reel{
-        position:absolute;inset:0;width:4.4rem;height:4.4rem;margin:auto;
-        color:#e7bc65;
-        filter:drop-shadow(0 0 14px rgba(231,188,101,0.3));
-        animation:bootReel 8s linear infinite;
-        animation-delay:var(--boot-reel-delay,0ms);
-      }
-      .boot-splash__orbit{
-        position:absolute;inset:0;
-        animation:bootOrbit 5s linear infinite;
-        animation-delay:var(--boot-orbit-delay,0ms);
-      }
-      .boot-splash__face{
-        position:absolute;top:calc(50% - 1.95rem);width:3.9rem;height:3.9rem;padding:0.25rem;
-        border-radius:50%;box-sizing:border-box;
-        background:radial-gradient(circle at 30% 30%,#1b2234,#0d111d);
-        border:1.5px solid rgba(231,188,101,0.72);
-        box-shadow:0 6px 18px rgba(0,0,0,0.55),0 0 0 3px rgba(231,188,101,0.12);
-        animation:bootUpright 5s linear infinite;
-        animation-delay:var(--boot-orbit-delay,0ms);
-      }
-      .boot-splash__face--aaron{left:0;}
-      .boot-splash__face--electra{right:0;border-color:rgba(125,211,252,0.72);box-shadow:0 6px 18px rgba(0,0,0,0.55),0 0 0 3px rgba(56,189,248,0.12);}
-      .boot-splash__face img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;}
-      .boot-splash__kicker{
-        margin:0 0 0.4rem;font-size:0.68rem;font-weight:600;line-height:1;
-        letter-spacing:0.24em;text-transform:uppercase;color:#e7bc65;
+      .boot-splash__copy{
+        display:flex;flex-direction:column;align-items:center;text-align:center;
       }
       .boot-splash__names{
-        margin:0;font-family:"Syne","Plus Jakarta Sans",system-ui,sans-serif;
-        font-size:clamp(1.25rem,3.6vw,1.65rem);font-weight:700;line-height:1.1;
-        letter-spacing:0.03em;color:#f7f3e8;
-        text-shadow:0 2px 18px rgba(231,188,101,0.2);
+        margin:0;font-size:clamp(1.3rem,3.8vw,1.6rem);font-weight:750;line-height:1.15;
+        letter-spacing:-0.025em;color:#f4f0e6;text-shadow:0 2px 14px rgba(0,0,0,0.7);
       }
       .boot-splash__label{
-        margin:0.65rem 0 0;font-size:0.84rem;line-height:1.2;color:#c8bfa9;letter-spacing:0.02em;
+        margin:0.3rem 0 0;font-size:0.88rem;font-weight:500;line-height:1.3;
+        color:rgba(216,212,202,0.74);
       }
       .boot-splash__dots{
         display:inline-block;clip-path:inset(0 100% 0 0);
-        animation:bootDots 1.5s steps(4,end) infinite;
+        animation:bootDots 1.4s steps(4,end) infinite;
         animation-delay:var(--boot-dots-delay,0ms);
       }
       .boot-splash__bar{
-        position:relative;width:min(13rem,56vw);height:3px;margin-top:1.15rem;
+        position:relative;width:min(11.5rem,54vw);height:3px;margin-top:0.9rem;
         border-radius:999px;overflow:hidden;
-        background:rgba(247,243,232,0.12);
+        background:rgba(216,212,202,0.16);
       }
       .boot-splash__bar-fill{
         position:absolute;inset:0;width:44%;border-radius:999px;
-        background:linear-gradient(90deg,transparent,#e7bc65 45%,#7dd3fc 85%,transparent);
-        animation:bootSweep 1.85s cubic-bezier(0.45,0.05,0.55,0.95) infinite;
+        background:linear-gradient(90deg,rgba(216,212,202,0.25),#f5b953 55%,#f4f0e6 100%);
+        animation:bootSweep 1.65s cubic-bezier(0.45,0.05,0.55,0.95) infinite;
         animation-delay:var(--boot-sweep-delay,0ms);
       }
-      @keyframes bootOrbit{to{transform:rotate(360deg)}}
-      @keyframes bootUpright{to{transform:rotate(-360deg)}}
-      @keyframes bootReel{to{transform:rotate(-360deg)}}
-      @keyframes bootRing{to{transform:rotate(360deg)}}
-      @keyframes bootFilmRoll{from{transform:translateY(0)}to{transform:translateY(32px)}}
-      @keyframes bootGlow{0%,100%{opacity:0.72;transform:scale(0.95)}50%{opacity:1;transform:scale(1.06)}}
+      @keyframes bootPosterShimmer{0%{transform:translateX(-110%)}100%{transform:translateX(110%)}}
+      @keyframes bootDuoFloat{0%,100%{transform:translateY(1px)}50%{transform:translateY(-4px)}}
+      @keyframes bootGlowPulse{0%,100%{opacity:0.78;transform:scale(0.98)}50%{opacity:1;transform:scale(1.04)}}
       @keyframes bootSweep{0%{transform:translateX(-115%)}100%{transform:translateX(255%)}}
       @keyframes bootDots{to{clip-path:inset(0 0 0 0)}}
-      @media (max-height:540px){
-        .boot-splash__frame{padding:1rem 2rem;}
-        .boot-splash__scene{width:min(10.5rem,44vh);margin-bottom:0.85rem;}
-        .boot-splash__reel{width:3rem;height:3rem;}
-        .boot-splash__face{top:calc(50% - 1.35rem);width:2.7rem;height:2.7rem;padding:0.18rem;}
-        .boot-splash__track{inset:1.3rem;}
-        .boot-splash__trail{inset:1.25rem;}
-        .boot-splash__bar{margin-top:0.75rem;}
+      @media (max-width:1024px){
+        .boot-splash__wall{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:14px;}
+      }
+      @media (max-width:640px){
+        .boot-splash__wall{top:calc(4px + 3.25rem);left:calc(4px + 12px);right:calc(4px + 12px);grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+        .boot-splash__viewport-frame{border-width:4px;}
+        .boot-splash__viewport-frame::after{border-radius:16px;}
+        .boot-splash__top-notch{width:3.95rem;height:2.95rem;border-radius:0 0 15px 15px;}
+        .boot-splash__notch-ear{top:3px;}
+        .boot-splash__notch-icon{width:1.65rem;height:1.65rem;}
+      }
+      @media (orientation:landscape) and (max-height:500px) and (max-width:1024px){
+        .boot-splash__wall{top:calc(4px + 3.05rem);left:calc(4px + 12px);right:calc(4px + 12px);grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;}
+        .boot-splash__viewport-frame{border-width:4px;}
+        .boot-splash__viewport-frame::after{border-radius:16px;}
+        .boot-splash__top-notch{width:3.85rem;height:2.75rem;border-radius:0 0 14px 14px;}
+        .boot-splash__notch-ear{top:3px;}
+        .boot-splash__notch-icon{width:1.55rem;height:1.55rem;}
+        .boot-splash__stage{flex-direction:row;gap:1.4rem;padding:0.75rem 1.5rem;}
+        .boot-splash__duo{width:10.5rem;}
+        .boot-splash__copy{align-items:flex-start;text-align:left;}
+        .boot-splash__bar{width:11rem;margin-top:0.65rem;}
       }
       @media (prefers-reduced-motion: reduce){
-        .boot-splash__reel,.boot-splash__orbit,.boot-splash__face,.boot-splash__dots,
-        .boot-splash__dial,.boot-splash__trail,.boot-splash__glow,.boot-splash__rail,.boot-splash__bar-fill{animation:none;}
+        .boot-splash__poster::after,.boot-splash__duo,.boot-splash__glow,.boot-splash__bar-fill,.boot-splash__dots{animation:none;}
+        .boot-splash__poster::after{display:none;}
         .boot-splash__dots{clip-path:none;}
-        .boot-splash__bar-fill{width:100%;opacity:0.55;transform:none;}
+        .boot-splash__bar-fill{width:100%;opacity:0.5;transform:none;}
         #boot-splash{transition:none;}
       }
     </style>
@@ -193,64 +210,82 @@
   <body class="font-body" data-theme="movies">
     <noscript><style>#boot-splash{display:none}</style></noscript>
     <div id="boot-splash" role="status" aria-label="Loading movie night">
-      <div class="boot-splash__scanlines" aria-hidden="true"></div>
-      <div class="boot-splash__rails" aria-hidden="true">
-        <div class="boot-splash__rail boot-splash__rail--left"></div>
-        <div class="boot-splash__rail boot-splash__rail--right"></div>
+      <div class="boot-splash__wall" aria-hidden="true">
+        <div class="boot-splash__poster" style="--poster-idx:0"></div>
+        <div class="boot-splash__poster" style="--poster-idx:1"></div>
+        <div class="boot-splash__poster" style="--poster-idx:2"></div>
+        <div class="boot-splash__poster" style="--poster-idx:3"></div>
+        <div class="boot-splash__poster" style="--poster-idx:4"></div>
+        <div class="boot-splash__poster" style="--poster-idx:5"></div>
+        <div class="boot-splash__poster" style="--poster-idx:6"></div>
+        <div class="boot-splash__poster" style="--poster-idx:7"></div>
+        <div class="boot-splash__poster" style="--poster-idx:8"></div>
+        <div class="boot-splash__poster" style="--poster-idx:9"></div>
+        <div class="boot-splash__poster" style="--poster-idx:0"></div>
+        <div class="boot-splash__poster" style="--poster-idx:1"></div>
+        <div class="boot-splash__poster" style="--poster-idx:2"></div>
+        <div class="boot-splash__poster" style="--poster-idx:3"></div>
+        <div class="boot-splash__poster" style="--poster-idx:4"></div>
+        <div class="boot-splash__poster" style="--poster-idx:5"></div>
+        <div class="boot-splash__poster" style="--poster-idx:6"></div>
+        <div class="boot-splash__poster" style="--poster-idx:7"></div>
+        <div class="boot-splash__poster" style="--poster-idx:8"></div>
+        <div class="boot-splash__poster" style="--poster-idx:9"></div>
+        <div class="boot-splash__poster" style="--poster-idx:0"></div>
+        <div class="boot-splash__poster" style="--poster-idx:1"></div>
+        <div class="boot-splash__poster" style="--poster-idx:2"></div>
+        <div class="boot-splash__poster" style="--poster-idx:3"></div>
+        <div class="boot-splash__poster" style="--poster-idx:4"></div>
+        <div class="boot-splash__poster" style="--poster-idx:5"></div>
+        <div class="boot-splash__poster" style="--poster-idx:6"></div>
+        <div class="boot-splash__poster" style="--poster-idx:7"></div>
+        <div class="boot-splash__poster" style="--poster-idx:8"></div>
+        <div class="boot-splash__poster" style="--poster-idx:9"></div>
+        <div class="boot-splash__poster" style="--poster-idx:0"></div>
+        <div class="boot-splash__poster" style="--poster-idx:1"></div>
+        <div class="boot-splash__poster" style="--poster-idx:2"></div>
+        <div class="boot-splash__poster" style="--poster-idx:3"></div>
+        <div class="boot-splash__poster" style="--poster-idx:4"></div>
+        <div class="boot-splash__poster" style="--poster-idx:5"></div>
+        <div class="boot-splash__poster" style="--poster-idx:6"></div>
+        <div class="boot-splash__poster" style="--poster-idx:7"></div>
+        <div class="boot-splash__poster" style="--poster-idx:8"></div>
+        <div class="boot-splash__poster" style="--poster-idx:9"></div>
       </div>
-      <div class="boot-splash__frame">
-        <span class="boot-splash__corner boot-splash__corner--tl" aria-hidden="true"></span>
-        <span class="boot-splash__corner boot-splash__corner--tr" aria-hidden="true"></span>
-        <span class="boot-splash__corner boot-splash__corner--bl" aria-hidden="true"></span>
-        <span class="boot-splash__corner boot-splash__corner--br" aria-hidden="true"></span>
-        <div class="boot-splash__scene" aria-hidden="true">
+      <div class="boot-splash__scrim" aria-hidden="true"></div>
+      <div class="boot-splash__viewport-frame" aria-hidden="true"></div>
+      <div class="boot-splash__top-notch" aria-hidden="true">
+        <svg class="boot-splash__notch-ear boot-splash__notch-ear--left" viewBox="0 0 20 18" width="20" height="18">
+          <path d="M20 0H0C9.94 0 18 8.06 18 18H20V0Z" fill="#d8d4ca" />
+        </svg>
+        <img class="boot-splash__notch-icon" src="/icons/pixel-clapper.png" alt="" width="30" height="30" />
+        <svg class="boot-splash__notch-ear boot-splash__notch-ear--right" viewBox="0 0 20 18" width="20" height="18">
+          <path d="M0 0H20C10.06 0 2 8.06 2 18H0V0Z" fill="#d8d4ca" />
+        </svg>
+      </div>
+      <div class="boot-splash__stage">
+        <div class="boot-splash__hero" aria-hidden="true">
           <div class="boot-splash__glow"></div>
-          <svg class="boot-splash__dial" viewBox="0 0 240 240" fill="none">
-            <circle cx="120" cy="120" r="112" stroke="currentColor" stroke-width="1" stroke-dasharray="2 10" />
-            <path d="M120 8 A112 112 0 0 1 217 64" stroke="#e7bc65" stroke-width="2" stroke-linecap="round" />
-            <path d="M120 232 A112 112 0 0 1 23 176" stroke="#7dd3fc" stroke-width="1.5" stroke-linecap="round" opacity="0.7" />
-            <line x1="120" y1="2" x2="120" y2="14" stroke="#e7bc65" stroke-width="1.5" />
-            <line x1="238" y1="120" x2="226" y2="120" stroke="#e7bc65" stroke-width="1.5" />
-            <line x1="120" y1="238" x2="120" y2="226" stroke="#e7bc65" stroke-width="1.5" />
-            <line x1="2" y1="120" x2="14" y2="120" stroke="#e7bc65" stroke-width="1.5" />
-          </svg>
-          <div class="boot-splash__track"></div>
-          <div class="boot-splash__trail"></div>
-          <svg class="boot-splash__reel" viewBox="0 0 64 64" fill="none">
-            <circle cx="32" cy="32" r="29" stroke="currentColor" stroke-width="2.5" />
-            <circle cx="32" cy="32" r="23" stroke="currentColor" stroke-width="1" opacity="0.4" />
-            <circle cx="32" cy="32" r="5.5" fill="currentColor" />
-            <circle cx="32" cy="32" r="2.2" fill="#070912" />
-            <circle cx="32" cy="14" r="6.2" stroke="currentColor" stroke-width="2.4" />
-            <circle cx="49.1" cy="26.4" r="6.2" stroke="currentColor" stroke-width="2.4" />
-            <circle cx="42.6" cy="46.6" r="6.2" stroke="currentColor" stroke-width="2.4" />
-            <circle cx="21.4" cy="46.6" r="6.2" stroke="currentColor" stroke-width="2.4" />
-            <circle cx="14.9" cy="26.4" r="6.2" stroke="currentColor" stroke-width="2.4" />
-          </svg>
-          <div class="boot-splash__orbit">
-            <div class="boot-splash__face boot-splash__face--aaron"><img src="/boot/aaron.png" alt="" width="56" height="56" /></div>
-            <div class="boot-splash__face boot-splash__face--electra"><img src="/boot/electra.png" alt="" width="56" height="56" /></div>
-          </div>
+          <img class="boot-splash__duo" src="/boot/watching-popcorn.webp" alt="" width="560" height="281" referrerpolicy="no-referrer" />
         </div>
-        <p class="boot-splash__kicker" aria-hidden="true">Feature Presentation</p>
-        <p class="boot-splash__names" aria-hidden="true">Aaron &amp; Electra</p>
-        <p class="boot-splash__label" aria-hidden="true">Loading movie night<span class="boot-splash__dots">...</span></p>
-        <div class="boot-splash__bar" aria-hidden="true">
-          <div class="boot-splash__bar-fill"></div>
+        <div class="boot-splash__copy">
+          <p class="boot-splash__names" aria-hidden="true">Aaron &amp; Electra</p>
+          <p class="boot-splash__label" aria-hidden="true">Loading movie night<span class="boot-splash__dots">...</span></p>
+          <div class="boot-splash__bar" aria-hidden="true">
+            <div class="boot-splash__bar-fill"></div>
+          </div>
         </div>
       </div>
     </div>
     <script>
-      // Phase every loop from the wall clock, like the native Fire TV loader and OrbitLoader,
-      // so every hand-off lands on the exact same animation frame.
+      // Phase every loop from the wall clock, matching OrbitLoader,
+      // so the hand-off from HTML boot to React lands on the exact same animation frame.
       (function () {
         var now = Date.now(), s = document.getElementById('boot-splash').style;
-        s.setProperty('--boot-orbit-delay', -(now % 5000) + 'ms');
-        s.setProperty('--boot-reel-delay', -(now % 8000) + 'ms');
-        s.setProperty('--boot-ring-delay', -(now % 14000) + 'ms');
-        s.setProperty('--boot-film-delay', -(now % 2400) + 'ms');
-        s.setProperty('--boot-sweep-delay', -(now % 1850) + 'ms');
-        s.setProperty('--boot-dots-delay', -(now % 1500) + 'ms');
+        s.setProperty('--boot-shimmer-delay', -(now % 2400) + 'ms');
+        s.setProperty('--boot-bob-delay', -(now % 2600) + 'ms');
+        s.setProperty('--boot-sweep-delay', -(now % 1650) + 'ms');
+        s.setProperty('--boot-dots-delay', -(now % 1400) + 'ms');
       })();
     </script>
     <div id="root"></div>

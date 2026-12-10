@@ -635,9 +635,8 @@ export const MessageList: React.FC<MessageListProps> = ({
         <div
           style={{
             position: "absolute",
-            bottom: spacing.md,
-            left: "50%",
-            transform: "translateX(-50%)",
+            bottom: spacing.sm,
+            right: spacing.md,
             zIndex: 10,
             pointerEvents: "auto",
           }}

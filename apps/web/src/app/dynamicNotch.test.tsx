@@ -1231,6 +1231,183 @@ it("scopes panel-dock CSS custom properties and syncs data-group-active onto mer
   expect(addShell).toHaveAttribute("data-group-active", "settings");
 });
 
+it("applies compact mobile notch collision spacing on phone landscape dimensions just like portrait phones", () => {
+  window.localStorage.clear();
+
+  const collidingGroups: NotchGroupsList = [
+    ["settings", "add", "search"],
+    ["activities", "profiles"],
+  ];
+
+  // Adjacent placement where compact mobile islands fit without overlap, while wider desktop islands collide
+  const borderlinePositions: NotchPositionsMap = {
+    ...DEFAULT_NOTCH_POSITIONS,
+    settings: buildFreeNotchPosition(0.5, 0, "top"),
+    activities: { edge: "top", align: "left", free: { x: 0.23, y: 0, surfaceEdge: "top" } },
+  };
+
+  // Phone landscape (844x390): uses compact mobile notch widths, so both islands clear without shifting
+  expect(
+    resolveNotchIslandCollisions(
+      borderlinePositions,
+      collidingGroups,
+      "settings",
+      { vw: 844, vh: 390, remPx: 16 },
+    ),
+  ).toBe(borderlinePositions);
+
+  // Same 844px width at taller desktop height (844x768): wider desktop notch widths collide and get separated
+  const desktopSeparated = resolveNotchIslandCollisions(
+    borderlinePositions,
+    collidingGroups,
+    "settings",
+    { vw: 844, vh: 768, remPx: 16 },
+  );
+  expect(desktopSeparated).not.toBe(borderlinePositions);
+  expect(desktopSeparated.activities).not.toEqual(borderlinePositions.activities);
+
+  // Overlapping groups in phone landscape still separate cleanly and are idempotent on re-run
+  const overlappingLandscape: NotchPositionsMap = {
+    ...DEFAULT_NOTCH_POSITIONS,
+    settings: buildFreeNotchPosition(0.5, 0, "top"),
+    activities: { edge: "top", align: "center" },
+  };
+  const resolvedLandscape = resolveNotchIslandCollisions(
+    overlappingLandscape,
+    collidingGroups,
+    "settings",
+    { vw: 844, vh: 390, remPx: 16 },
+  );
+  expect(resolvedLandscape).not.toBe(overlappingLandscape);
+  expect(resolvedLandscape.settings).toEqual(overlappingLandscape.settings);
+  expect(resolvedLandscape.activities).not.toEqual(overlappingLandscape.activities);
+  expect(
+    resolveNotchIslandCollisions(resolvedLandscape, collidingGroups, "settings", {
+      vw: 844,
+      vh: 390,
+      remPx: 16,
+    }),
+  ).toBe(resolvedLandscape);
+});
+
+it("uses coarser touch proximity and drag activation slop for finger drags while keeping mouse precision", () => {
+  window.localStorage.clear();
+
+  function mockRect(el: HTMLElement, left: number, top: number, width: number, height: number) {
+    return vi.spyOn(el, "getBoundingClientRect").mockReturnValue({
+      left,
+      top,
+      width,
+      height,
+      right: left + width,
+      bottom: top + height,
+      x: left,
+      y: top,
+      toJSON: () => ({}),
+    });
+  }
+
+  function TouchCoarseDemo() {
+    return (
+      <>
+        <FrameEffect />
+        <TopFrameViewport />
+        <NotchShell
+          name="search"
+          isOpen={false}
+          onOpen={() => {}}
+          onClose={() => {}}
+          data-testid="coarse-search-shell"
+        >
+          <button type="button">Search</button>
+        </NotchShell>
+        <NotchShell
+          name="activities"
+          isOpen={false}
+          onOpen={() => {}}
+          onClose={() => {}}
+          data-testid="coarse-activities-shell"
+        >
+          <button type="button">Activities</button>
+        </NotchShell>
+      </>
+    );
+  }
+
+  render(
+    <TopFrameProvider>
+      <TouchCoarseDemo />
+    </TopFrameProvider>,
+  );
+
+  const searchShell = screen.getByTestId("coarse-search-shell");
+  const activitiesShell = screen.getByTestId("coarse-activities-shell");
+
+  // Search starts at [10..88], Activities sits at [470..554]
+  mockRect(searchShell, 10, 4, 78, 56);
+  mockRect(activitiesShell, 470, 4, 84, 56);
+
+  // Small 7px touch nudge does not activate drag yet (touch slop is 9px vs mouse 6px)
+  fireEvent.pointerDown(searchShell, { pointerId: 70, clientX: 49, clientY: 32, button: 0, pointerType: "touch" });
+  fireEvent.pointerMove(window, { pointerId: 70, clientX: 56, clientY: 32 });
+  expect(searchShell).not.toHaveAttribute("data-repositioning");
+  fireEvent.pointerUp(window, { pointerId: 70, clientX: 56, clientY: 32 });
+
+  // At a 42px edge gap (clientX move +340 => search right at 428, 42px left of 470):
+  // Mouse stays unlocked (mouse lock radius = 34px), while Touch locks smoothly (touch lock radius = 48px)
+  fireEvent.pointerDown(searchShell, { pointerId: 71, clientX: 49, clientY: 32, button: 0, pointerType: "mouse" });
+  fireEvent.pointerMove(window, { pointerId: 71, clientX: 389, clientY: 32 });
+  expect(searchShell).not.toHaveAttribute("data-merge-ready");
+  fireEvent.pointerUp(window, { pointerId: 71, clientX: 389, clientY: 32 });
+
+  fireEvent.pointerDown(searchShell, { pointerId: 72, clientX: 49, clientY: 32, button: 0, pointerType: "touch" });
+  fireEvent.pointerMove(window, { pointerId: 72, clientX: 389, clientY: 32 });
+  expect(searchShell).toHaveAttribute("data-merge-ready", "true");
+  expect(activitiesShell).toHaveAttribute("data-merge-target", "true");
+  fireEvent.pointerUp(window, { pointerId: 72, clientX: 389, clientY: 32 });
+});
+
+it("dismisses an expanded multi-notch container when clicking collapse/scrim outside", async () => {
+  window.localStorage.clear();
+  saveStoredNotchGroups([["activities", "search"]]);
+
+  function ScrimMultiProbe() {
+    const { openMultiNotchContainer, collapseAll, expandedMultiNotchLeader } = useNotchContext();
+    return (
+      <>
+        <button
+          type="button"
+          className="dyn-notch-scrim"
+          data-testid="test-scrim"
+          data-notch-scrim={expandedMultiNotchLeader ? "true" : "false"}
+          onClick={collapseAll}
+          aria-label="Close scrim"
+        />
+        <TopFrameViewport />
+        <button type="button" onClick={() => openMultiNotchContainer("activities")}>
+          Open Multi
+        </button>
+      </>
+    );
+  }
+
+  render(
+    <TopFrameProvider>
+      <ScrimMultiProbe />
+    </TopFrameProvider>,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Open Multi" }));
+  expect(screen.getByTestId("multi-notch-container")).toBeInTheDocument();
+  expect(screen.getByTestId("test-scrim")).toHaveAttribute("data-notch-scrim", "true");
+
+  fireEvent.click(screen.getByTestId("test-scrim"));
+  expect(screen.getByTestId("test-scrim")).toHaveAttribute("data-notch-scrim", "false");
+  await waitFor(() => {
+    expect(screen.queryByTestId("multi-notch-container")).not.toBeInTheDocument();
+  });
+});
+
 
 
 

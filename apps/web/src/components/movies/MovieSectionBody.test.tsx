@@ -145,7 +145,7 @@ describe("MovieSectionBody watchlist card entrance animations", () => {
   it("hides mobile corner chrome while scrolling down the grid and reveals it on scroll up", () => {
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-      matches: query.includes("(max-width: 600px)"),
+      matches: query.includes("(max-width: 640px)"),
       media: query,
       onchange: null,
       addListener: vi.fn(),
@@ -166,6 +166,38 @@ describe("MovieSectionBody watchlist card entrance animations", () => {
       expect(document.documentElement.getAttribute("data-mobile-chrome-hidden")).toBe("true");
 
       grid.scrollTop = 90;
+      fireEvent.scroll(grid);
+      expect(document.documentElement.getAttribute("data-mobile-chrome-hidden")).toBeNull();
+    } finally {
+      document.documentElement.removeAttribute("data-mobile-chrome-hidden");
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it("hides corner chrome on scroll down in phone landscape viewports as well as portrait phones", () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes("(max-height: 500px)"),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    try {
+      const { container } = render(<MovieSectionBody {...baseProps} isMobile />);
+      const grid = container.querySelector<HTMLElement>(".movie-library-grid")!;
+      Object.defineProperty(grid, "scrollHeight", { value: 1400, configurable: true });
+      Object.defineProperty(grid, "clientHeight", { value: 390, configurable: true });
+
+      grid.scrollTop = 110;
+      fireEvent.scroll(grid);
+      expect(document.documentElement.getAttribute("data-mobile-chrome-hidden")).toBe("true");
+
+      grid.scrollTop = 70;
       fireEvent.scroll(grid);
       expect(document.documentElement.getAttribute("data-mobile-chrome-hidden")).toBeNull();
     } finally {
@@ -200,66 +232,24 @@ describe("MovieSectionBody watchlist card entrance animations", () => {
     expect(onCardClick).toHaveBeenCalledTimes(1);
   });
 
-  it("enables a wide multi-column mobile pan canvas when 3+ movies are visible and stays compact for <= 2", () => {
-    const { container, rerender } = render(<MovieSectionBody {...baseProps} isMobile />);
+  it("renders a unified vertical-only responsive poster grid on mobile without horizontal pan overrides", () => {
+    const { container, getByTestId } = render(<MovieSectionBody {...baseProps} isMobile />);
+    const grid = container.querySelector<HTMLElement>(".movie-library-grid")!;
     const canvas = container.querySelector<HTMLElement>(".movie-library-grid__canvas")!;
-    expect(canvas.getAttribute("data-mobile-pan")).toBe("true");
-    expect(canvas.style.getPropertyValue("--mobile-grid-cols")).toBe("3");
+    const firstCard = getByTestId("movie-card-m1");
 
-    rerender(
-      <MovieSectionBody
-        {...baseProps}
-        isMobile
-        sections={{ queue: movies.slice(0, 2), completed: [], suggestions: [] }}
-      />,
-    );
-    expect(canvas.getAttribute("data-mobile-pan")).toBe("false");
-    expect(canvas.style.getPropertyValue("--mobile-grid-cols")).toBe("2");
-  });
+    expect(canvas.getAttribute("data-mobile-pan")).toBeNull();
+    expect(canvas.style.getPropertyValue("--mobile-grid-cols")).toBe("");
 
-  it("pans both horizontally and vertically on drag and gently snaps horizontally to the nearest column", () => {
-    const rafCallbacks: FrameRequestCallback[] = [];
-    const origRaf = window.requestAnimationFrame;
-    const origCancelRaf = window.cancelAnimationFrame;
-    window.requestAnimationFrame = vi.fn((cb: FrameRequestCallback) => {
-      rafCallbacks.push(cb);
-      return rafCallbacks.length;
-    });
-    window.cancelAnimationFrame = vi.fn();
+    grid.scrollLeft = 0;
+    grid.scrollTop = 80;
 
-    try {
-      const { container, getByTestId } = render(<MovieSectionBody {...baseProps} isMobile />);
-      const grid = container.querySelector<HTMLElement>(".movie-library-grid")!;
-      const firstItem = container.querySelector<HTMLElement>(".movie-library-grid__item")!;
-      const firstCard = getByTestId("movie-card-m1");
+    // Horizontal pointer movement should never pan scrollLeft; only vertical scrollTop moves
+    fireEvent.pointerDown(firstCard, { pointerId: 2, button: 0, pointerType: "mouse", clientX: 250, clientY: 300 });
+    fireEvent.pointerMove(window, { pointerId: 2, pointerType: "mouse", clientX: 140, clientY: 230 });
+    expect(grid.scrollLeft).toBe(0);
+    expect(grid.scrollTop).toBe(150);
 
-      Object.defineProperty(grid, "scrollWidth", { value: 900, configurable: true });
-      Object.defineProperty(grid, "clientWidth", { value: 390, configurable: true });
-      Object.defineProperty(firstItem, "offsetWidth", { value: 160, configurable: true });
-
-      grid.scrollLeft = 40;
-      grid.scrollTop = 100;
-
-      // Drag diagonally left-and-up (moving content right and down)
-      fireEvent.pointerDown(firstCard, { pointerId: 2, button: 0, pointerType: "mouse", clientX: 250, clientY: 300 });
-      fireEvent.pointerMove(window, { pointerId: 2, pointerType: "mouse", clientX: 160, clientY: 230 });
-
-      expect(grid.scrollLeft).toBe(130);
-      expect(grid.scrollTop).toBe(170);
-
-      // Pause briefly before release so momentum does not kick in, triggering immediate gentle snap
-      const nowSpy = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 200);
-      fireEvent.pointerUp(window, { pointerId: 2, pointerType: "mouse", clientX: 160, clientY: 230 });
-
-      // Advance the gentle snap animation past its 220ms duration; column pitch = 160 + 12 = 172px
-      const snapCb = rafCallbacks[rafCallbacks.length - 1];
-      expect(snapCb).toBeDefined();
-      snapCb(performance.now() + 400);
-      expect(grid.scrollLeft).toBe(172);
-      nowSpy.mockRestore();
-    } finally {
-      window.requestAnimationFrame = origRaf;
-      window.cancelAnimationFrame = origCancelRaf;
-    }
+    fireEvent.pointerUp(window, { pointerId: 2, pointerType: "mouse", clientX: 140, clientY: 230 });
   });
 });

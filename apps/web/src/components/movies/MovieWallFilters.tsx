@@ -551,7 +551,7 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
           aria-labelledby="settings-menu-title"
           data-notch-panel="settings"
         >
-          <header className="settings-menu__header">
+          <header className="settings-menu__header" data-swipe-handle="">
             <h2 id="settings-menu-title" className="settings-menu__title">Settings</h2>
             <span className="settings-menu__result" aria-live="polite">
               {resultCount} {resultCount === 1 ? "title" : "titles"}

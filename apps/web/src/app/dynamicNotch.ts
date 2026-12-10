@@ -13,6 +13,7 @@ import {
   playNotchMagneticSnap,
 } from "@/services/notchTactileAudio";
 import { playXmbCue, playXmbOpen, playXmbSelect } from "@/services/xmbAudio";
+import { isMobileViewportDimensions } from "@/hooks/ui/useMediaQuery";
 import { prefersReducedMotion } from "@/utils/browser";
 
 /* ==========================================================================
@@ -457,7 +458,7 @@ function measureIslandRestRect(
   viewport: Required<NotchCollisionViewport>,
 ): IslandRect {
   const { vw, vh, remPx } = viewport;
-  const isMobile = vw <= 600;
+  const isMobile = isMobileViewportDimensions(vw, vh);
   const frameLeft = isMobile ? 4 : 5;
   const frameRight = isMobile ? 4 : 5;
   const frameTop = isMobile ? 4 : 2;
@@ -558,7 +559,7 @@ export function resolveNotchIslandCollisions(
     remPx: viewportOverride?.remPx ?? defaults.remPx,
   };
 
-  const isMobile = viewport.vw <= 600;
+  const isMobile = isMobileViewportDimensions(viewport.vw, viewport.vh);
   const frameLeft = isMobile ? 4 : 5;
   const frameRight = isMobile ? 4 : 5;
   const frameTop = isMobile ? 4 : 2;
@@ -1774,10 +1775,15 @@ export interface NotchRepositionOptions {
 }
 
 const REPOSITION_ACTIVATION_PX = 6;
+const REPOSITION_ACTIVATION_TOUCH_PX = 9;
 const REPOSITION_EDGE_TOUCH_PX = 10;
+const REPOSITION_EDGE_TOUCH_COARSE_PX = 14;
 const MERGE_PROXIMITY_PX = 34;
+const MERGE_PROXIMITY_TOUCH_PX = 48;
 const MERGE_APPROACH_PX = 128;
+const MERGE_APPROACH_TOUCH_PX = 144;
 const SNAP_ALIGN_Y_PX = 10;
+const SNAP_ALIGN_Y_TOUCH_PX = 16;
 
 function measureCandidateIslandRect(
   candidate: HTMLElement,
@@ -1823,8 +1829,16 @@ function findMergeProximity(
   draggedName: NotchName,
   liveRect: { left: number; top: number; right: number; bottom: number },
   ignoredMembers?: readonly NotchName[] | null,
+  isCoarsePointer = false,
 ): NotchMergeProximity | null {
   if (typeof document === "undefined") return null;
+  const mergeProximityPx = isCoarsePointer
+    ? MERGE_PROXIMITY_TOUCH_PX
+    : MERGE_PROXIMITY_PX;
+  const mergeApproachPx = isCoarsePointer
+    ? MERGE_APPROACH_TOUCH_PX
+    : MERGE_APPROACH_PX;
+  const alignYPx = isCoarsePointer ? SNAP_ALIGN_Y_TOUCH_PX : SNAP_ALIGN_Y_PX;
   const hosts = document.querySelectorAll<HTMLElement>(
     "[data-notch-slot]:not(.dyn-notch)",
   );
@@ -1858,7 +1872,7 @@ function findMergeProximity(
     const gapY = Math.max(0, liveRect.top - targetBottom, targetRect.top - liveRect.bottom);
     const edgeDist = Math.hypot(gapX, gapY);
 
-    if (edgeDist > MERGE_APPROACH_PX) return;
+    if (edgeDist > mergeApproachPx) return;
 
     const candCx = targetRect.left + targetRect.width / 2;
     const candCy = targetRect.top + targetRect.height / 2;
@@ -1867,14 +1881,14 @@ function findMergeProximity(
 
     if (score < bestScore) {
       bestScore = score;
-      const locked = edgeDist <= MERGE_PROXIMITY_PX;
+      const locked = edgeDist <= mergeProximityPx;
       const closeness = locked
         ? 1
         : Math.max(
             0.08,
             Math.min(
               0.96,
-              1 - (edgeDist - MERGE_PROXIMITY_PX) / Math.max(1, MERGE_APPROACH_PX - MERGE_PROXIMITY_PX),
+              1 - (edgeDist - mergeProximityPx) / Math.max(1, mergeApproachPx - mergeProximityPx),
             ),
           );
       const side: "before" | "after" = liveCx < candCx ? "before" : "after";
@@ -1890,7 +1904,7 @@ function findMergeProximity(
         closeness: Math.round(closeness * 100) / 100,
         locked,
         side,
-        alignedY: Math.abs(liveCy - candCy) <= SNAP_ALIGN_Y_PX,
+        alignedY: Math.abs(liveCy - candCy) <= alignYPx,
         edgeDistance: Math.round(edgeDist),
         seamX,
         targetRect,
@@ -2004,6 +2018,7 @@ export function useNotchRepositionDrag({
 
     let active: {
       pointerId: number;
+      isCoarse: boolean;
       startX: number;
       startY: number;
       originRect: DOMRect | null;
@@ -2074,7 +2089,10 @@ export function useNotchRepositionDrag({
       const rawDx = event.clientX - active.startX;
       const rawDy = event.clientY - active.startY;
 
-      if (!active.dragging && Math.hypot(rawDx, rawDy) > REPOSITION_ACTIVATION_PX) {
+      const activationPx = active.isCoarse
+        ? REPOSITION_ACTIVATION_TOUCH_PX
+        : REPOSITION_ACTIVATION_PX;
+      if (!active.dragging && Math.hypot(rawDx, rawDy) > activationPx) {
         active.dragging = true;
         const rect = el.getBoundingClientRect();
         active.originRect = rect.width > 0 && rect.height > 0 ? rect : null;
@@ -2130,28 +2148,32 @@ export function useNotchRepositionDrag({
         const distLeft = clampedLeft - minLeft;
         const distRight = maxLeft - clampedLeft;
 
+        const edgeTouchPx = active.isCoarse
+          ? REPOSITION_EDGE_TOUCH_COARSE_PX
+          : REPOSITION_EDGE_TOUCH_PX;
+
         // Always move 1:1 with the pointer off any edge — never freeze or trap on an edge.
         // Only reflect live edge contact when physically touching one of the 4 frame borders.
-        if (distTop <= REPOSITION_EDGE_TOUCH_PX) {
+        if (distTop <= edgeTouchPx) {
           visualEdge = "top";
           visualAlign =
-            distLeft <= REPOSITION_EDGE_TOUCH_PX
+            distLeft <= edgeTouchPx
               ? "left"
-              : distRight <= REPOSITION_EDGE_TOUCH_PX
+              : distRight <= edgeTouchPx
                 ? "right"
                 : "center";
-        } else if (distBottom <= REPOSITION_EDGE_TOUCH_PX) {
+        } else if (distBottom <= edgeTouchPx) {
           visualEdge = "bottom";
           visualAlign =
-            distLeft <= REPOSITION_EDGE_TOUCH_PX
+            distLeft <= edgeTouchPx
               ? "left"
-              : distRight <= REPOSITION_EDGE_TOUCH_PX
+              : distRight <= edgeTouchPx
                 ? "right"
                 : "center";
-        } else if (distLeft <= REPOSITION_EDGE_TOUCH_PX) {
+        } else if (distLeft <= edgeTouchPx) {
           visualEdge = "left";
           visualAlign = "center";
-        } else if (distRight <= REPOSITION_EDGE_TOUCH_PX) {
+        } else if (distRight <= edgeTouchPx) {
           visualEdge = "right";
           visualAlign = "center";
         } else {
@@ -2162,15 +2184,15 @@ export function useNotchRepositionDrag({
         const spanX = Math.max(1, maxLeft - minLeft);
         const spanY = Math.max(1, maxTop - minTop);
         const normX =
-          distLeft <= REPOSITION_EDGE_TOUCH_PX
+          distLeft <= edgeTouchPx
             ? 0
-            : distRight <= REPOSITION_EDGE_TOUCH_PX
+            : distRight <= edgeTouchPx
               ? 1
               : (clampedLeft - minLeft) / spanX;
         const normY =
-          distTop <= REPOSITION_EDGE_TOUCH_PX
+          distTop <= edgeTouchPx
             ? 0
-            : distBottom <= REPOSITION_EDGE_TOUCH_PX
+            : distBottom <= edgeTouchPx
               ? 1
               : (clampedTop - minTop) / spanY;
 
@@ -2212,6 +2234,7 @@ export function useNotchRepositionDrag({
         name,
         liveRect,
         callbacksRef.current.groupMembers,
+        active.isCoarse,
       );
       const nextMergeTarget = nextApproach?.locked ? nextApproach.target : null;
       const isNewMergeTarget = nextMergeTarget !== null;
@@ -2345,6 +2368,7 @@ export function useNotchRepositionDrag({
       }
       active = {
         pointerId: event.pointerId,
+        isCoarse: event.pointerType === "touch",
         startX: event.clientX,
         startY: event.clientY,
         originRect: null,

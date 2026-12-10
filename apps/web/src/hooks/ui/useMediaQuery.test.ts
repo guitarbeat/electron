@@ -10,8 +10,9 @@ describe("mediaBreakpoints mobile portrait & landscape parity", () => {
   it("includes phone landscape query in mobile and mobileChrome breakpoints", () => {
     assert.ok(mediaBreakpoints.mobile.includes("(max-width: 640px)"));
     assert.ok(mediaBreakpoints.mobile.includes(PHONE_LANDSCAPE_QUERY));
-    assert.ok(mediaBreakpoints.mobileChrome.includes("(max-width: 600px)"));
+    assert.ok(mediaBreakpoints.mobileChrome.includes("(max-width: 640px)"));
     assert.ok(mediaBreakpoints.mobileChrome.includes(PHONE_LANDSCAPE_QUERY));
+    assert.equal(mediaBreakpoints.mobileChrome, mediaBreakpoints.mobile);
   });
 
   it("treats phone portrait and phone landscape viewports as mobile", () => {

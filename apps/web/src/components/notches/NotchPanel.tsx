@@ -52,7 +52,7 @@ export const NotchPanel: React.FC<NotchPanelProps> = ({
       role="dialog"
       aria-label={dialogLabel}
     >
-      <div className="frame-panel-heading">
+      <div className="frame-panel-heading" data-swipe-handle="">
         <h2>{title}</h2>
         <div className="frame-panel-heading__actions">
           {headerAction}

@@ -73,8 +73,13 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
     forwardedRef,
   ) => {
     const { modalOpen } = useTopFrame();
-    const { activeNotch, panelOrigin, collapseAll, getNotchGroupMeta } =
-      useNotchContext();
+    const {
+      activeNotch,
+      expandedMultiNotchLeader,
+      panelOrigin,
+      collapseAll,
+      getNotchGroupMeta,
+    } = useNotchContext();
     const motionState = useNotchMotion(selectedMovieId);
 
     const [isSearchExpanded, setIsSearchExpanded] = useState(false);
@@ -318,7 +323,9 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
               <>
                 <div
                   className="dyn-notch-scrim"
-                  data-notch-scrim={activeNotch ? "true" : "false"}
+                  data-notch-scrim={
+                    activeNotch || expandedMultiNotchLeader ? "true" : "false"
+                  }
                   aria-hidden="true"
                   onClick={collapseAll}
                 />

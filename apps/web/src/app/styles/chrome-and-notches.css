@@ -240,7 +240,7 @@
   bottom: calc(var(--frame-border-width, 7px) + 0.55rem);
 }
 
-@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
   .chat-fab-anchor {
     right: max(0.75rem, env(safe-area-inset-right));
     bottom: calc(var(--frame-border-width, 7px) + 6.4rem);
@@ -1058,7 +1058,7 @@
   }
 }
 
-@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
   .y2k-command-dock {
     top: 0.65rem;
     width: calc(100vw - 1.25rem);
@@ -1094,7 +1094,7 @@
   }
 }
 
-@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
   .y2k-command-dock .y2k-library-search,
   .y2k-command-dock .y2k-add-form {
     padding-inline: 0.25rem;
@@ -2736,7 +2736,7 @@ body:has(.movie-details-modal) .frame-corner-profiles {
 
 
 
-@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
 
   .tilted-poster-wall {
     border-radius: 0;
@@ -3379,8 +3379,8 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 
 .spin-wheel-container {
   position: relative;
-  width: 320px;
-  height: 320px;
+  width: clamp(220px, min(72vw, 48dvh), 320px);
+  height: clamp(220px, min(72vw, 48dvh), 320px);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -3390,20 +3390,13 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   user-select: none;
 }
 
-@media (max-width: 480px) {
-  .spin-wheel-container {
-    width: 270px;
-    height: 270px;
-  }
-}
-
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
   .spin-wheel-wrapper {
-    padding: 0.75rem 0;
+    padding: 0.55rem 0;
   }
   .spin-wheel-container {
-    width: 220px;
-    height: 220px;
+    width: clamp(192px, min(42vw, 48dvh), 236px);
+    height: clamp(192px, min(42vw, 48dvh), 236px);
   }
 }
 
@@ -3917,32 +3910,33 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   transform-origin: bottom right;
 }
 
-/* Profile Chooser and PIN entry grow from the account corner, sharing its outline cutout. */
-:root:has(.account-pin-viewport:not(:empty)) {
-  --frame-account-width: min(22.5rem, calc(100vw - 2 * var(--frame-left-edge, var(--frame-border-width))));
-  --frame-account-height: min(38rem, calc(100dvh - var(--frame-top-edge) - var(--frame-bottom-edge, var(--frame-border-width)) - 1rem));
+/* Profile Chooser and PIN entry grow from the account corner, sharing its expanded notch surface
+   while keeping the corner avatar triggers docked cleanly at resting corner height. */
+:root {
+  --dyn-pin-w: min(22.5rem, calc(100vw - var(--frame-left-edge, var(--frame-border-width)) - var(--frame-right-edge, var(--frame-border-width))));
+  --dyn-pin-max-h: calc(100dvh - var(--frame-top-edge, 2px) - 2 * var(--frame-corner-height, 3.55rem) - var(--frame-bottom-edge, var(--frame-border-width, 5px)) - 1rem);
 }
 
 .frame-corner-profiles {
-  height: var(--frame-account-height, 3.55rem);
+  height: var(--frame-corner-height, 3.55rem);
   transition: width 220ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .account-pin-viewport {
   position: fixed;
-  right: var(--frame-right-edge, var(--frame-border-width, 7px));
-  bottom: calc(var(--frame-bottom-edge, var(--frame-border-width, 7px)) + 4.5rem);
-  width: var(--frame-account-width, 9rem);
-  max-height: calc(var(--frame-account-height, 4.5rem) - 4.5rem);
+  right: var(--frame-right-edge, var(--frame-border-width, 5px));
+  bottom: calc(var(--frame-bottom-edge, var(--frame-border-width, 5px)) + var(--frame-corner-height, 3.55rem));
+  width: var(--dyn-pin-w);
+  max-height: var(--dyn-pin-max-h);
   z-index: 1101;
 }
 .account-pin-viewport:empty { display: none; }
 .account-corner-pin-sheet {
   width: 100%;
-  max-height: calc(var(--frame-account-height) - 4.5rem);
+  max-height: var(--dyn-pin-max-h);
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 0.75rem 0.85rem 0.5rem;
+  padding: 0.75rem 0.85rem 0.55rem;
   animation: accountPinReveal 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .account-corner-pin-sheet > section {
@@ -3958,7 +3952,7 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: rgba(0, 0, 0, 0.12);
+  background: transparent;
   cursor: pointer;
 }
 @keyframes accountPinReveal {
@@ -3970,30 +3964,30 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   .account-corner-pin-sheet { animation: none; }
 }
 
-/* Frame surfaces stay visible through sign-in, profile chooser, and the movie picker. */
+/* Frame surfaces stay crisp and high-contrast through sign-in, profile chooser, and the movie picker. */
 .account-corner-pin-sheet > section {
   background: transparent;
   border: 0;
   border-radius: 0;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  color: #171717;
+  color: #15140f;
 }
 .account-corner-pin-sheet #pin-dialog-title,
-.account-corner-pin-sheet #profile-chooser-title { color: #171717; }
+.account-corner-pin-sheet #profile-chooser-title { color: #15140f; }
 .account-corner-pin-sheet #pin-dialog-desc,
-.account-corner-pin-sheet #profile-chooser-desc { color: #35332e; }
+.account-corner-pin-sheet #profile-chooser-desc { color: #2d2a24; }
 .account-corner-pin-sheet button {
-  background: transparent;
-  color: #171717;
-  border-color: rgba(23, 23, 23, 0.25);
+  background: rgba(255, 252, 245, 0.52);
+  color: #15140f;
+  border-color: rgba(21, 20, 15, 0.24);
   box-shadow: none;
   border-radius: 0.55rem;
 }
 .account-corner-pin-sheet button:hover:not(:disabled) {
-  background: rgba(23, 23, 23, 0.08);
+  background: rgba(255, 252, 245, 0.86);
   border-color: #5e4b22;
-  color: #171717;
+  color: #15140f;
 }
 .account-corner-pin-sheet button:focus-visible {
   outline: 2px solid #5e4b22;
@@ -4002,24 +3996,24 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 }
 .account-corner-pin-sheet .profile-chooser-card {
   border-radius: 0.85rem;
-  border: 1.5px solid rgba(23, 23, 23, 0.22);
-  background: rgba(255, 250, 236, 0.26);
+  border: 1.5px solid rgba(21, 20, 15, 0.22);
+  background: rgba(255, 252, 245, 0.62);
   padding: 0.75rem 0.5rem;
 }
 .account-corner-pin-sheet .profile-chooser-card:hover:not(:disabled) {
-  background: rgba(255, 250, 236, 0.48);
+  background: rgba(255, 252, 245, 0.9);
   border-color: #5e4b22;
   transform: translateY(-2px);
 }
 .account-corner-pin-sheet .profile-chooser-card__avatar {
-  background: rgba(23, 23, 23, 0.08);
-  border-color: rgba(23, 23, 23, 0.2);
+  background: rgba(21, 20, 15, 0.08);
+  border-color: rgba(21, 20, 15, 0.2);
 }
 .account-corner-pin-sheet .profile-chooser-card__name {
-  color: #171717 !important;
+  color: #15140f !important;
 }
 .account-corner-pin-sheet .profile-chooser-card__meta {
-  color: #35332e !important;
+  color: #2d2a24 !important;
 }
 .profile-chooser-card__kbd {
   position: absolute;
@@ -4039,9 +4033,9 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   justify-content: center;
 }
 .account-corner-pin-sheet .profile-chooser-card__kbd {
-  border-color: rgba(23, 23, 23, 0.22);
-  background: rgba(255, 255, 255, 0.35);
-  color: #35332e;
+  border-color: rgba(21, 20, 15, 0.22);
+  background: rgba(255, 255, 255, 0.55);
+  color: #2d2a24;
 }
 .account-corner-pin-sheet .pin-dialog-switch-user {
   border-radius: 999px;
@@ -4049,21 +4043,24 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   height: 1.85rem;
   font-size: 0.72rem;
   font-weight: 750;
-  background: rgba(23, 23, 23, 0.08);
-  border: 1px solid rgba(23, 23, 23, 0.24);
-  color: #171717;
+  background: rgba(255, 252, 245, 0.65);
+  border: 1px solid rgba(21, 20, 15, 0.24);
+  color: #15140f;
 }
 .account-corner-pin-sheet [aria-label="Keypad"] button span { color: inherit; }
-.account-corner-pin-sheet [aria-label="Keypad"] button span + span { opacity: 0.7; }
+.account-corner-pin-sheet [aria-label="Keypad"] button span + span { opacity: 0.74; }
 .account-corner-pin-sheet .pin-digit-slot {
-  border-color: rgba(23, 23, 23, 0.35);
-  background: transparent;
+  border-color: rgba(21, 20, 15, 0.34);
+  background: rgba(255, 252, 245, 0.48);
   box-shadow: none;
 }
 .account-corner-pin-sheet .pin-digit-slot[data-active="true"],
-.account-corner-pin-sheet .pin-digit-slot[data-filled="true"] { border-color: #5e4b22; }
+.account-corner-pin-sheet .pin-digit-slot[data-filled="true"] {
+  border-color: #5e4b22;
+  background: rgba(255, 252, 245, 0.78);
+}
 .account-corner-pin-sheet .pin-digit-slot > span {
-  background: #26221a;
+  background: #15140f;
   box-shadow: none;
 }
 .account-corner-pin-sheet .pin-digit-slot[data-error="true"] { border-color: #8a2323; }
@@ -4188,25 +4185,131 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 }
 .frame-movie-picker .spin-wheel-panel { min-width: 0; }
 .frame-movie-picker .spin-wheel-preview-strip { max-width: 100%; overflow: hidden; }
-@media (max-width: 850px) {
+@media (max-width: 640px) {
   .frame-movie-picker .spin-wheel-stage { grid-template-columns: minmax(0, 1fr); }
 }
-.account-pin-shield { background: rgba(0, 0, 0, 0.1); }
+.account-pin-shield { background: transparent; }
 
-/* Short screens (Fire TV, 1024x640 laptops): the 320px wheel plus the summary no longer fit in
-   the sheet, so the wheel was cut off. Tighten the summary into one line and scale the wheel
-   (zoom keeps its labels and pointer laid out exactly as at full size). */
+/* Compact height screens: tighten wheel wrapper spacing smoothly without CSS zoom distortion. */
 @media (max-height: 700px) {
-  .frame-movie-picker .spin-wheel-shell { gap: 0.6rem; }
+  .frame-movie-picker .spin-wheel-shell { gap: 0.55rem; }
   .frame-movie-picker .spin-wheel-summary { padding-block: 0.25rem; gap: 0.5rem; }
   .frame-movie-picker .spin-wheel-summary__item { flex-direction: row; align-items: baseline; gap: 0.4rem; }
-  .frame-movie-picker .spin-wheel-wrapper { padding-block: 0.75rem 0.25rem; }
-  .frame-movie-picker .spin-wheel-container { zoom: 0.72; }
-  .frame-movie-picker .spin-wheel-stage { gap: 1rem; }
+  .frame-movie-picker .spin-wheel-wrapper { padding-block: 0.5rem 0.2rem; }
+  .frame-movie-picker .spin-wheel-container {
+    width: clamp(204px, min(68vw, 42dvh), 256px);
+    height: clamp(204px, min(68vw, 42dvh), 256px);
+  }
+  .frame-movie-picker .spin-wheel-stage { gap: 0.9rem; }
 }
 @media (max-height: 560px) {
-  .frame-movie-picker .spin-wheel-container { zoom: 0.6; }
-  .frame-movie-picker .spin-wheel-wrapper { padding-block: 0.6rem 0; }
+  .frame-movie-picker .spin-wheel-container {
+    width: clamp(168px, min(46vw, 44dvh), 210px);
+    height: clamp(168px, min(46vw, 44dvh), 210px);
+  }
+  .frame-movie-picker .spin-wheel-wrapper { padding-block: 0.3rem 0; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+  :root:has(.account-corner-pin-sheet [aria-label="Keypad"]) {
+    --dyn-pin-w: min(35rem, calc(100vw - var(--frame-left-edge, var(--frame-border-width)) - var(--frame-right-edge, var(--frame-border-width))));
+  }
+  .frame-movie-picker .spin-wheel-shell {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    gap: 0.35rem 0.85rem;
+  }
+  .frame-movie-picker .spin-wheel-stage {
+    display: contents;
+  }
+  .frame-movie-picker .spin-wheel-wrapper {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    align-self: start;
+    padding-block: 0.15rem 0;
+  }
+  .frame-movie-picker .spin-wheel-summary {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 0.25rem 0.55rem;
+    gap: 0.25rem 0.65rem;
+  }
+  .frame-movie-picker .spin-wheel-summary__item {
+    white-space: nowrap;
+  }
+  .frame-movie-picker .spin-wheel-mode-bar {
+    grid-column: 2;
+    grid-row: 2;
+    padding-block: 0.1rem;
+  }
+  .frame-movie-picker .spin-wheel-panel {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .frame-movie-picker .spin-wheel-container {
+    width: 118px;
+    height: 118px;
+  }
+  .account-corner-pin-sheet {
+    padding: 0.5rem 0.75rem 0.45rem;
+  }
+  .account-corner-pin-sheet > section {
+    max-width: none !important;
+  }
+  .account-corner-pin-sheet form:has([aria-label="Keypad"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 16.5rem);
+    grid-template-rows: auto auto auto;
+    column-gap: 0.85rem;
+    row-gap: 0.45rem;
+    align-items: center;
+  }
+  .account-corner-pin-sheet form:has([aria-label="Keypad"]) > :nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .account-corner-pin-sheet form:has([aria-label="Keypad"]) > :nth-child(2) {
+    grid-column: 1;
+    grid-row: 2;
+    margin-block: 0;
+  }
+  .account-corner-pin-sheet form:has([aria-label="Keypad"]) > :nth-child(3) {
+    grid-column: 1;
+    grid-row: 3;
+    height: auto;
+    min-height: 0.4rem;
+  }
+  .account-corner-pin-sheet form:has([aria-label="Keypad"]) > [aria-label="Keypad"] {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    gap: 0.3rem;
+  }
+  .account-corner-pin-sheet .pin-digit-slot {
+    width: 2.35rem;
+    height: 2.5rem;
+  }
+  .account-corner-pin-sheet [aria-label="Keypad"] button {
+    height: 2.75rem;
+    min-height: 2.75rem;
+    padding-block: 0.15rem;
+  }
+  .top-frame-panel,
+  .frame-movie-picker,
+  .frame-messages-panel {
+    padding: 0.3rem 0.7rem 0.4rem;
+  }
+  .frame-panel-heading {
+    margin-bottom: 0.15rem;
+  }
+  .frame-activities-tabs {
+    margin-bottom: 0.25rem;
+    padding: 0.14rem;
+  }
+  .frame-activities-tabs__tab {
+    min-height: 1.9rem;
+    padding-block: 0.15rem;
+  }
 }
 
 /* === simple-library.css === */
@@ -4214,8 +4317,9 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 .movie-library-grid {
   width: 100%;
   height: 100%;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   cursor: grab;
   touch-action: pan-y;
   scrollbar-width: none;
@@ -4241,7 +4345,7 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 .movie-library-grid__canvas {
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
   align-content: start;
   justify-content: center;
   justify-items: stretch;
@@ -4276,6 +4380,7 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   grid-row: span 1;
   aspect-ratio: auto;
   min-height: 0;
+  max-width: 100%;
   z-index: 8;
 }
 /* While folding shut, release Column 2 immediately so neighbors slide back alongside the closing cover */
@@ -4287,36 +4392,32 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   overflow: visible;
   z-index: 12;
 }
-@media (max-width: 959px) {
+@media (max-width: 1024px) {
+  .movie-library-grid__canvas {
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: 14px;
+  }
   .movie-library-grid__item--booklet-open {
     grid-column: span 2;
     grid-row: span 1;
     aspect-ratio: auto;
     min-height: 0;
+    max-width: 100%;
   }
 }
-@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
   .movie-library-grid {
-    touch-action: pan-x pan-y;
-    overscroll-behavior: contain;
+    overflow-x: hidden;
+    overflow-y: auto;
+    touch-action: pan-y;
+    overscroll-behavior-y: contain;
   }
   .movie-library-grid__canvas {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(clamp(124px, 28vw, 152px), 1fr));
     gap: 12px;
     padding-top: calc(var(--frame-top-edge, 4px) + var(--frame-corner-height, 3.15rem) + 0.2rem);
-    padding-right: calc(var(--frame-right-edge, var(--frame-border-width, 4px)) + 10px);
-    padding-bottom: calc(var(--frame-bottom-edge, 4px) + max(var(--frame-account-height, 3.15rem), var(--frame-corner-height, 3.15rem)) + 0.45rem);
-    padding-left: calc(var(--frame-left-edge, var(--frame-border-width, 4px)) + 10px);
-  }
-  .movie-library-grid__canvas[data-mobile-pan="true"] {
-    --mobile-poster-w: clamp(136px, 41vmin, 172px);
-    --mobile-poster-gap: 12px;
-    width: max-content;
-    min-width: 100%;
-    grid-template-columns: repeat(var(--mobile-grid-cols, 4), var(--mobile-poster-w));
-    justify-content: start;
-    gap: var(--mobile-poster-gap);
     padding-right: calc(var(--frame-right-edge, var(--frame-border-width, 4px)) + 12px);
+    padding-bottom: calc(var(--frame-bottom-edge, 4px) + max(var(--frame-account-height, 3.15rem), var(--frame-corner-height, 3.15rem)) + 0.55rem);
     padding-left: calc(var(--frame-left-edge, var(--frame-border-width, 4px)) + 12px);
   }
   .movie-library-grid[data-centered-navigation="true"] .movie-library-grid__canvas { width: calc(100% - 24px); }
@@ -4325,16 +4426,7 @@ body:has(.frame-corner-profiles) .movies-wall-container {
     grid-row: span 1;
     aspect-ratio: auto;
     min-height: 0;
-    max-width: calc(100vw - 24px);
-  }
-}
-@media (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
-  .movie-library-grid__canvas[data-mobile-pan="false"] {
-    grid-template-columns: repeat(auto-fill, minmax(136px, clamp(136px, 41vmin, 172px)));
-    justify-content: center;
-  }
-  .movie-library-grid__item--booklet-open {
-    max-width: min(calc(100vw - 24px), calc(clamp(136px, 41vmin, 172px) * 2 + 12px));
+    max-width: 100%;
   }
 }
 
@@ -4583,7 +4675,9 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   gap: 0.4rem;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 0.25rem 0.1rem 0.55rem;
+  padding: 0.25rem 1rem 0.55rem 0.1rem;
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 1.5rem), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 1.5rem), transparent 100%);
   pointer-events: auto;
 }
 .dyn-notch-quick-picks::-webkit-scrollbar {
@@ -4849,7 +4943,7 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
   .y2k-command-dock .y2k-command-dock__activities {
     gap: 0;
     padding: 0.06rem 0.15rem;
@@ -4974,7 +5068,7 @@ body:has(.frame-corner-profiles) .movies-wall-container {
     box-shadow: 0 1px 0 #8a6519, 0 4px 10px rgba(164, 123, 34, 0.3);
   }
 }
-@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
   .top-frame-panels .movie-wall-filters__panel.settings-menu { gap: 0.3rem; }
   .top-frame-panels .settings-menu .settings-menu__status-art { width: 1.9rem; margin-left: -0.3rem; }
   .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__seg--status .settings-menu__opt { padding-inline: 0.45rem; gap: 0.2rem; }
@@ -5144,7 +5238,7 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__seg--status .settings-menu__count { font-size: 0.95rem; }
 .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__seg--status .settings-menu__status-art { width: 3.6rem; height: 2rem; margin: -0.25rem -0.1rem -0.25rem -0.3rem; }
 /* Phones: one row of three tiles, art above the label, so bigger never means wrapping. */
-@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
   .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__seg--status { width: 100%; }
   .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__seg--status > .settings-menu__opt {
     flex: 1 1 0;
@@ -6017,6 +6111,18 @@ body:has(.frame-corner-profiles) .movies-wall-container {
     border-radius 720ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Switch the frame + expanded notches to an opaque high-contrast surface while any sub-menu is open
+   so blurred movie posters never invert or bleed behind dark panel typography. */
+:root:is(
+  [data-active-notch],
+  [data-multi-notch-expanded],
+  :has(.account-pin-viewport[data-expanded="true"]),
+  :has(.top-frame-panels[data-expanded="true"])
+) .viewport-frame {
+  mix-blend-mode: normal;
+  --frame-color: #d8d4ca;
+}
+
 .viewport-frame::after {
   content: "";
   position: absolute;
@@ -6755,7 +6861,7 @@ body:has(.frame-corner-profiles) .viewport-frame:not(.viewport-frame--compact) .
 
 /* --- Mobile & TV Overrides --- */
 
-@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
   :root {
     --frame-border-width: 4px;
     --frame-border-radius: 16px;

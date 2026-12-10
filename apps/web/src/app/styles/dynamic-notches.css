@@ -532,9 +532,9 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
 }
 
 :root:has(.account-pin-viewport[data-expanded="true"]) .dyn-notch--frame[data-notch-merged-leader="true"][data-group-has-profiles="true"] {
-  --notch-cur-w: max(var(--notch-group-w), var(--frame-account-width));
-  --dyn-w: min(max(var(--notch-group-w), var(--frame-account-width)), var(--notch-inner-w));
-  --dyn-h: calc(4.5rem + var(--dyn-pin-h, 16rem));
+  --notch-cur-w: max(var(--notch-group-w), var(--dyn-pin-w));
+  --dyn-w: min(max(var(--notch-group-w), var(--dyn-pin-w)), var(--notch-inner-w));
+  --dyn-h: calc(var(--frame-corner-height) + var(--dyn-pin-h, 0px));
 }
 
 /* Expanded Multi-Notch Container overview: unified frame smoothly morphs around the combined module deck */
@@ -873,6 +873,12 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
 /* --- Expanded Multi-Notch Container View (Anchored inside the Unified .dyn-notch--frame) --- */
 
 .multi-notch-container-anchor {
+  --notch-fl: var(--frame-left-edge, var(--frame-border-width, 5px));
+  --notch-fr: var(--frame-right-edge, var(--frame-border-width, 5px));
+  --notch-ft: var(--frame-top-edge, 2px);
+  --notch-fb: var(--frame-bottom-edge, var(--frame-border-width, 5px));
+  --notch-inner-w: calc(100vw - var(--notch-fl) - var(--notch-fr));
+  --notch-inner-h: calc(100dvh - var(--notch-ft) - var(--notch-fb));
   --multi-w: min(max(var(--notch-group-w, 12rem), min(34rem, var(--notch-inner-w))), var(--notch-inner-w));
   position: fixed;
   z-index: 1003;
@@ -1186,13 +1192,13 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
 }
 
 .multi-notch-switcher[data-notch-edge="top"] {
-  bottom: calc(var(--frame-bottom-edge, var(--frame-border-width)) + 0.85rem);
+  bottom: calc(var(--frame-bottom-edge, var(--frame-border-width)) + var(--frame-corner-height, 3.55rem) + 0.55rem);
   left: 50%;
   translate: -50% 0;
 }
 
 .multi-notch-switcher[data-notch-edge="bottom"] {
-  top: calc(var(--frame-top-edge) + 0.85rem);
+  top: calc(var(--frame-top-edge) + var(--frame-corner-height, 3.55rem) + 0.55rem);
   left: 50%;
   translate: -50% 0;
 }
@@ -1235,7 +1241,7 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
   flex-shrink: 0;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .multi-notch-container__grid {
     grid-template-columns: 1fr;
   }
@@ -1249,6 +1255,17 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
   .multi-notch-container__slot:nth-last-child(2):nth-child(odd) {
     border-bottom: 1px solid rgb(21 20 15 / 0.1);
     padding-bottom: 0.8rem;
+  }
+}
+
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+  .multi-notch-container__close {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .multi-notch-container__action,
+  .multi-notch-container__open {
+    min-height: 2.75rem;
   }
 }
 
@@ -1710,8 +1727,8 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
 }
 
 :root:has(.account-pin-viewport[data-expanded="true"]) .dyn-notch[data-notch-slot="profiles"]:not([data-notch-merged-leader="true"]) {
-  --dyn-w: var(--frame-account-width);
-  --dyn-h: calc(4.5rem + var(--dyn-pin-h, 16rem));
+  --dyn-w: var(--dyn-pin-w);
+  --dyn-h: calc(var(--frame-corner-height) + var(--dyn-pin-h, 0px));
 }
 
 .dyn-notch[data-notch-open="true"],
@@ -1808,20 +1825,20 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
 }
 
 .account-pin-viewport[data-notch-edge="top"] {
-  top: calc(var(--frame-top-edge) + var(--frame-corner-height) + 0.5rem);
+  top: calc(var(--frame-top-edge) + var(--frame-corner-height));
   bottom: auto;
 }
 .account-pin-viewport[data-notch-edge="bottom"] {
-  bottom: calc(var(--frame-bottom-edge, var(--frame-border-width, 7px)) + 4.5rem);
+  bottom: calc(var(--frame-bottom-edge, var(--frame-border-width, 5px)) + var(--frame-corner-height, 3.55rem));
   top: auto;
 }
 .account-pin-viewport[data-notch-align="left"] {
-  left: var(--frame-left-edge, var(--frame-border-width, 7px));
+  left: var(--frame-left-edge, var(--frame-border-width, 5px));
   right: auto;
   translate: 0 0;
 }
 .account-pin-viewport[data-notch-align="right"] {
-  right: var(--frame-right-edge, var(--frame-border-width, 7px));
+  right: var(--frame-right-edge, var(--frame-border-width, 5px));
   left: auto;
   translate: 0 0;
 }
@@ -1832,15 +1849,15 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
 }
 
 .account-pin-viewport[data-notch-free="true"] {
-  --notch-fl: var(--frame-left-edge, var(--frame-border-width, 7px));
-  --notch-fr: var(--frame-right-edge, var(--frame-border-width, 7px));
-  --notch-ft: var(--frame-top-edge, 7px);
-  --notch-fb: var(--frame-bottom-edge, var(--frame-border-width, 7px));
+  --notch-fl: var(--frame-left-edge, var(--frame-border-width, 5px));
+  --notch-fr: var(--frame-right-edge, var(--frame-border-width, 5px));
+  --notch-ft: var(--frame-top-edge, 2px);
+  --notch-fb: var(--frame-bottom-edge, var(--frame-border-width, 5px));
   --notch-inner-w: calc(100vw - var(--notch-fl) - var(--notch-fr));
   --notch-inner-h: calc(100dvh - var(--notch-ft) - var(--notch-fb));
   --notch-rest-w: var(--frame-account-width, 6.35rem);
-  --notch-rest-h: max(var(--frame-account-height, 3.55rem), var(--frame-corner-height, 3.55rem));
-  --notch-cur-w: var(--frame-account-width, 6.35rem);
+  --notch-rest-h: var(--frame-corner-height, 3.55rem);
+  --notch-cur-w: var(--dyn-pin-w);
 }
 .account-pin-viewport[data-notch-free="true"][data-notch-edge="top"] {
   top: calc(var(--notch-ft) + var(--notch-y, 0) * max(0px, var(--notch-inner-h) - var(--notch-rest-h)) + var(--notch-rest-h) + 0.35rem);
@@ -2499,7 +2516,7 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
 
 [data-notch-slot][data-notch-open="true"] .y2k-symbol-control__trigger {
   position: relative;
-  z-index: 2;
+  z-index: 3;
   flex: 0 0 var(--island-icon-w);
   width: var(--island-icon-w);
   min-width: 0;
@@ -2632,14 +2649,17 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
   position: fixed;
   inset: 0;
   z-index: 79;
-  background: transparent;
+  background: rgba(6, 9, 16, 0);
   pointer-events: none;
   cursor: pointer;
+  transition: background-color 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .dyn-notch-scrim[data-notch-scrim="true"],
 :root[data-notch-scrim="true"] .dyn-notch-scrim,
+:root[data-multi-notch-expanded] .dyn-notch-scrim,
 :root:has(.account-pin-viewport[data-expanded="true"]) .dyn-notch-scrim {
+  background: rgba(6, 9, 16, 0.36);
   pointer-events: auto;
 }
 
@@ -2746,7 +2766,7 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
   font-size: 0.88rem;
 }
 
-/* --- Mobile Responsiveness (Touch screens <= 600px & phone landscape) --- */
+/* --- Mobile Responsiveness (Compact screens <= 640px & phone landscape) --- */
 
 @media (hover: none), (pointer: coarse) {
   .y2k-command-dock .y2k-symbol-control .y2k-search-capsule__kbd {
@@ -2754,7 +2774,7 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
   }
 }
 
-@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
   :root {
     --notch-radius: 1.1rem;
     --notch-fillet: 12px;
@@ -2792,6 +2812,38 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
   .dyn-notch--frame[data-notch-edge="bottom"][data-notch-align="center"]::after {
     bottom: -1px;
   }
+  .dyn-notch:not([data-notch-free="true"])[data-notch-slot="search"][data-notch-open="true"][data-notch-edge="top"],
+  .dyn-notch:not([data-notch-free="true"])[data-notch-merged-leader="true"][data-group-active="search"][data-notch-edge="top"] {
+    --dyn-h: calc(var(--frame-top-edge) - var(--frame-border-top-width) + var(--frame-corner-height) + var(--notch-hint-h) + var(--dyn-search-picks-h, 0px));
+  }
+  .dyn-notch:not([data-notch-free="true"])[data-notch-slot="search"][data-notch-open="true"][data-notch-edge="bottom"],
+  .dyn-notch:not([data-notch-free="true"])[data-notch-merged-leader="true"][data-group-active="search"][data-notch-edge="bottom"] {
+    --dyn-h: calc(var(--frame-bottom-edge) - var(--frame-border-width) + var(--frame-corner-height) + var(--notch-hint-h) + var(--dyn-search-picks-h, 0px));
+  }
+  .dyn-notch:not([data-notch-free="true"])[data-notch-slot="add"][data-notch-open="true"][data-notch-edge="top"],
+  .dyn-notch:not([data-notch-free="true"])[data-notch-merged-leader="true"][data-group-active="add"][data-notch-edge="top"] {
+    --dyn-h: calc(var(--frame-top-edge) - var(--frame-border-top-width) + var(--frame-corner-height) + var(--notch-hint-h) + var(--dyn-sub-h, 0px));
+  }
+  .dyn-notch:not([data-notch-free="true"])[data-notch-slot="add"][data-notch-open="true"][data-notch-edge="bottom"],
+  .dyn-notch:not([data-notch-free="true"])[data-notch-merged-leader="true"][data-group-active="add"][data-notch-edge="bottom"] {
+    --dyn-h: calc(var(--frame-bottom-edge) - var(--frame-border-width) + var(--frame-corner-height) + var(--notch-hint-h) + var(--dyn-sub-h, 0px));
+  }
+  :root:has(.y2k-command-dock[data-panel-origin="add"] .top-frame-panels[data-expanded="true"]) .dyn-notch:not([data-notch-free="true"])[data-notch-slot="add"][data-notch-open="true"][data-notch-edge="top"],
+  :root:has(.y2k-command-dock[data-panel-origin="add"] .top-frame-panels[data-expanded="true"]) .dyn-notch:not([data-notch-free="true"])[data-notch-merged-leader="true"][data-group-active="add"][data-notch-edge="top"] {
+    --dyn-h: calc(var(--frame-top-edge) - var(--frame-border-top-width) + var(--frame-corner-height) + var(--dyn-panel-h) + var(--dyn-sub-h, 0px));
+  }
+  :root:has(.y2k-command-dock[data-panel-origin="add"] .top-frame-panels[data-expanded="true"]) .dyn-notch:not([data-notch-free="true"])[data-notch-slot="add"][data-notch-open="true"][data-notch-edge="bottom"],
+  :root:has(.y2k-command-dock[data-panel-origin="add"] .top-frame-panels[data-expanded="true"]) .dyn-notch:not([data-notch-free="true"])[data-notch-merged-leader="true"][data-group-active="add"][data-notch-edge="bottom"] {
+    --dyn-h: calc(var(--frame-bottom-edge) - var(--frame-border-width) + var(--frame-corner-height) + var(--dyn-panel-h) + var(--dyn-sub-h, 0px));
+  }
+  :root:has(.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"]) .dyn-notch:not([data-notch-free="true"])[data-notch-slot="activities"][data-notch-edge="top"],
+  :root:has(.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"]) .dyn-notch:not([data-notch-free="true"])[data-notch-merged-leader="true"][data-group-active="activities"][data-notch-edge="top"] {
+    --dyn-h: calc(var(--frame-top-edge) - var(--frame-border-top-width) + var(--frame-corner-height) + var(--dyn-panel-h));
+  }
+  :root:has(.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"]) .dyn-notch:not([data-notch-free="true"])[data-notch-slot="activities"][data-notch-edge="bottom"],
+  :root:has(.y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels[data-expanded="true"]) .dyn-notch:not([data-notch-free="true"])[data-notch-merged-leader="true"][data-group-active="activities"][data-notch-edge="bottom"] {
+    --dyn-h: calc(var(--frame-bottom-edge) - var(--frame-border-width) + var(--frame-corner-height) + var(--dyn-panel-h));
+  }
   :root:has(.y2k-command-dock[data-panel-origin="filters"] .top-frame-panels[data-expanded="true"]) .dyn-notch:not([data-notch-free="true"])[data-notch-slot="settings"][data-notch-edge="bottom"],
   :root:has(.y2k-command-dock[data-panel-origin="filters"] .top-frame-panels[data-expanded="true"]) .dyn-notch:not([data-notch-free="true"])[data-notch-merged-leader="true"][data-group-active="settings"][data-notch-edge="bottom"] {
     --dyn-h: calc(var(--frame-bottom-edge) - var(--frame-border-width) + var(--frame-corner-height) + var(--dyn-panel-h));
@@ -2808,15 +2860,28 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
   :root[data-active-notch="profiles"] .dyn-notch:not([data-notch-free="true"])[data-notch-merged-leader="true"][data-group-active="profiles"][data-notch-edge="top"] {
     --dyn-h: calc(var(--frame-top-edge) - var(--frame-border-top-width) + var(--frame-corner-height) + var(--dyn-profile-h));
   }
+  :root:has(.account-pin-viewport[data-expanded="true"]) .dyn-notch:not([data-notch-free="true"])[data-notch-slot="profiles"][data-notch-edge="bottom"],
+  :root:has(.account-pin-viewport[data-expanded="true"]) .dyn-notch:not([data-notch-free="true"])[data-notch-merged-leader="true"][data-group-has-profiles="true"][data-notch-edge="bottom"] {
+    --dyn-w: var(--dyn-pin-w);
+    --dyn-h: calc(var(--frame-bottom-edge) - var(--frame-border-width) + var(--frame-corner-height) + var(--dyn-pin-h, 0px));
+  }
+  :root:has(.account-pin-viewport[data-expanded="true"]) .dyn-notch:not([data-notch-free="true"])[data-notch-slot="profiles"][data-notch-edge="top"],
+  :root:has(.account-pin-viewport[data-expanded="true"]) .dyn-notch:not([data-notch-free="true"])[data-notch-merged-leader="true"][data-group-has-profiles="true"][data-notch-edge="top"] {
+    --dyn-w: var(--dyn-pin-w);
+    --dyn-h: calc(var(--frame-top-edge) - var(--frame-border-top-width) + var(--frame-corner-height) + var(--dyn-pin-h, 0px));
+  }
   .dyn-notch:not([data-notch-free="true"])[data-notch-merged-leader="true"][data-multi-notch-expanded="true"]:not([data-group-active])[data-notch-edge="top"] {
     --dyn-h: calc(var(--frame-top-edge) - var(--frame-border-top-width) + var(--frame-corner-height) + var(--dyn-multi-h, 0px));
   }
   .dyn-notch:not([data-notch-free="true"])[data-notch-merged-leader="true"][data-multi-notch-expanded="true"]:not([data-group-active])[data-notch-edge="bottom"] {
     --dyn-h: calc(var(--frame-bottom-edge) - var(--frame-border-width) + var(--frame-corner-height) + var(--dyn-multi-h, 0px));
   }
-  :root[data-active-notch="search"] .viewport-frame .dyn-notch--frame[data-notch-edge="top"]:not([data-notch-slot="search"]):not([data-group-active="search"]),
-  :root[data-active-notch="add"] .viewport-frame .dyn-notch--frame[data-notch-edge="top"]:not([data-notch-slot="add"]):not([data-group-active="add"]) {
-    visibility: hidden;
+  :root[data-active-notch="search"] :is(.dyn-notch--frame, [data-notch-slot]:not(.dyn-notch))[data-notch-edge="top"]:not([data-notch-slot="search"]):not([data-group-active="search"]),
+  :root[data-active-notch="add"] :is(.dyn-notch--frame, [data-notch-slot]:not(.dyn-notch))[data-notch-edge="top"]:not([data-notch-slot="add"]):not([data-group-active="add"]),
+  :root[data-active-notch="activities"] :is(.dyn-notch--frame, [data-notch-slot]:not(.dyn-notch))[data-notch-edge="top"]:not([data-notch-slot="activities"]):not([data-group-active="activities"]) {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
   }
   [data-notch-slot]:not([data-notch-free="true"])[data-notch-edge="bottom"] {
     bottom: var(--frame-bottom-edge) !important;
@@ -2825,7 +2890,10 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
     top: var(--frame-top-edge) !important;
   }
   .account-pin-viewport:not([data-notch-free="true"])[data-notch-edge="bottom"] {
-    bottom: calc(var(--frame-bottom-edge) + 4.5rem);
+    bottom: calc(var(--frame-bottom-edge) + var(--frame-corner-height));
+  }
+  .account-pin-viewport:not([data-notch-free="true"])[data-notch-edge="top"] {
+    top: calc(var(--frame-top-edge) + var(--frame-corner-height));
   }
   .y2k-command-dock:not([data-panel-free="true"])[data-panel-edge="bottom"] .top-frame-panels {
     bottom: calc(var(--frame-bottom-edge) + var(--frame-corner-height));
@@ -2838,6 +2906,11 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
   }
   .y2k-command-dock .top-frame-panels .top-frame-panels__content {
     max-height: calc(100dvh - var(--frame-top-edge) - 2 * var(--frame-corner-height) - var(--frame-bottom-edge) - var(--dyn-sub-h, 0px) - 1.5rem);
+  }
+  @media (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+    .y2k-command-dock:is([data-panel-origin="games"], [data-panel-origin="picker"], [data-panel-origin="messages"]) .top-frame-panels .top-frame-panels__content {
+      max-height: calc(100dvh - var(--frame-top-edge) - 2 * var(--frame-corner-height) - var(--frame-bottom-edge) - 0.5rem);
+    }
   }
   .y2k-command-dock .y2k-symbol-control__trigger.y2k-symbol-control__trigger--artwork {
     flex: 0 0 100%;
@@ -2933,6 +3006,29 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
   }
   :root:has(.y2k-command-dock__subbar) {
     --dyn-sub-h: 3.5rem;
+  }
+}
+
+/* Narrow phones (<= 640px): bottom-edge Settings and Profiles PIN/Chooser span almost the full width,
+   so hide inactive bottom-edge siblings while open to avoid icons overlapping expanded sub-menus. */
+@media (max-width: 640px) {
+  :root[data-active-notch="settings"] :is(.dyn-notch--frame, [data-notch-slot]:not(.dyn-notch))[data-notch-edge="bottom"]:not([data-notch-slot="settings"]):not([data-group-active="settings"]),
+  :root:has(.account-pin-viewport[data-expanded="true"]) :is(.dyn-notch--frame, [data-notch-slot]:not(.dyn-notch))[data-notch-edge="bottom"]:not([data-notch-slot="profiles"]):not([data-group-has-profiles="true"]) {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+}
+
+/* Tablet & mid viewports (<= 1120px): expanded top-edge Search, Add, and Activities panels widen past
+   sibling slots, so hide inactive top-edge siblings while open to eliminate icon collisions. */
+@media (max-width: 1120px) {
+  :root[data-active-notch="search"] :is(.dyn-notch--frame, [data-notch-slot]:not(.dyn-notch))[data-notch-edge="top"]:not([data-notch-slot="search"]):not([data-group-active="search"]),
+  :root[data-active-notch="add"] :is(.dyn-notch--frame, [data-notch-slot]:not(.dyn-notch))[data-notch-edge="top"]:not([data-notch-slot="add"]):not([data-group-active="add"]),
+  :root[data-active-notch="activities"] :is(.dyn-notch--frame, [data-notch-slot]:not(.dyn-notch))[data-notch-edge="top"]:not([data-notch-slot="activities"]):not([data-group-active="activities"]) {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
   }
 }
 
@@ -3046,7 +3142,7 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
 }
 
 /* Mobile scroll-to-hide chrome (compositor-only transforms, paused when any notch/panel is open) */
-@media (max-width: 600px) and (prefers-reduced-motion: no-preference), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) and (prefers-reduced-motion: no-preference) {
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) and (prefers-reduced-motion: no-preference) {
   [data-notch-slot] > :not(.dyn-notch),
   .movie-wall-filters__tags {
     transition:
@@ -3065,6 +3161,7 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
 
   :root[data-mobile-chrome-hidden="true"]:not(
     [data-active-notch],
+    [data-multi-notch-expanded],
     :has(.account-pin-viewport[data-expanded="true"]),
     :has(.movie-details-modal)
   ) :is(
@@ -3078,6 +3175,7 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
 
   :root[data-mobile-chrome-hidden="true"]:not(
     [data-active-notch],
+    [data-multi-notch-expanded],
     :has(.account-pin-viewport[data-expanded="true"]),
     :has(.movie-details-modal)
   ) :is(

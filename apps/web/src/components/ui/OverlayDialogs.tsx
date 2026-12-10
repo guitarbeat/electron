@@ -14,6 +14,7 @@ import {
 import { useAudio } from "@/hooks/ui/useAudio";
 import { mediaBreakpoints, useMediaQuery } from "@/hooks/ui/useMediaQuery";
 import { useModalBehavior } from "@/hooks/ui/useModalBehavior";
+import { useSwipeToDismiss } from "@/hooks/ui/useSwipeToDismiss";
 import {
   colors,
   shadows,
@@ -155,6 +156,13 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
     initialFocusRef: closeButtonRef,
   });
 
+  useSwipeToDismiss({
+    ref: dialogRef,
+    isOpen,
+    disabled: closeDisabled,
+    onDismiss: handleClose,
+  });
+
   const backdropVariants = useMemo(
     () => createMinigameBackdropVariants(shouldReduceMotion),
     [shouldReduceMotion],
@@ -214,8 +222,8 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
       };
 
   const closeButtonStyle: CSSProperties = {
-    width: 40,
-    height: 40,
+    width: isMobileShell ? 44 : 40,
+    height: isMobileShell ? 44 : 40,
     padding: 0,
     borderRadius: radius.full,
     background:
@@ -385,6 +393,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
 
             {title ? (
               <div
+                data-swipe-handle=""
                 style={{
                   flex: "0 0 auto",
                   display: "flex",
@@ -504,6 +513,15 @@ export const Modal: FC<ModalProps> = ({
 }) => {
   const modalRef = React.useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = React.useRef<HTMLElement | null>(null);
+  const isMobileShell = useMediaQuery(mediaBreakpoints.mobile);
+  const isPhoneLandscape = useMediaQuery(mediaBreakpoints.phoneLandscape);
+
+  useSwipeToDismiss({
+    ref: modalRef,
+    isOpen,
+    disabled: closeDisabled,
+    onDismiss: onClose,
+  });
 
   React.useEffect(() => {
     if (isOpen) {
@@ -541,12 +559,23 @@ export const Modal: FC<ModalProps> = ({
 
   if (!isOpen) return null;
 
+  const mobileViewportMaxHeight = `calc(${isPhoneLandscape ? "95dvh" : "92dvh"} - env(safe-area-inset-bottom, 0px))`;
+  const resolvedMaxHeight = isMobileShell
+    ? typeof maxHeight === "number"
+      ? `min(${maxHeight}px, ${mobileViewportMaxHeight})`
+      : maxHeight ?? mobileViewportMaxHeight
+    : typeof maxHeight === "number"
+      ? `${maxHeight}px`
+      : maxHeight;
+
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label={ariaLabel || (typeof title === "string" ? title : "Dialog")}
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in"
+      className={`fixed inset-0 z-[9999] flex justify-center bg-black/70 backdrop-blur-sm animate-fade-in ${
+        isMobileShell ? "items-end p-0" : "items-center p-4"
+      }`}
     >
       <button
         type="button"
@@ -561,15 +590,24 @@ export const Modal: FC<ModalProps> = ({
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="relative z-10 w-full bg-[#0b101b] border border-white/10 rounded-2xl shadow-2xl overflow-hidden p-6 overscroll-contain"
+        className={`relative z-10 w-full bg-[#0b101b] border border-white/10 shadow-2xl overscroll-contain ${
+          isMobileShell
+            ? "rounded-t-2xl rounded-b-none border-b-0 overflow-y-auto p-5"
+            : "rounded-2xl overflow-hidden p-6"
+        }`}
         style={{
           maxWidth: typeof maxWidth === "number" ? `${maxWidth}px` : maxWidth,
-          maxHeight:
-            typeof maxHeight === "number" ? `${maxHeight}px` : maxHeight,
+          maxHeight: resolvedMaxHeight,
+          paddingBottom: isMobileShell
+            ? "calc(1.25rem + env(safe-area-inset-bottom, 0px))"
+            : undefined,
         }}
       >
         {(title || dialogEyebrow) && (
-          <div className="flex items-center justify-between pb-4 border-b border-white/10 mb-4">
+          <div
+            data-swipe-handle=""
+            className="flex items-center justify-between pb-4 border-b border-white/10 mb-4"
+          >
             <div className="flex flex-col gap-0.5">
               {dialogEyebrow && (
                 <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">
@@ -586,7 +624,7 @@ export const Modal: FC<ModalProps> = ({
               type="button"
               onClick={closeDisabled ? undefined : onClose}
               disabled={closeDisabled}
-              className="text-white/60 hover:text-white transition p-1 disabled:opacity-40"
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full text-white/60 hover:text-white transition p-1 disabled:opacity-40"
               aria-label={closeDisabled ? closeDisabledLabel : "Close dialog"}
             >
               ✕

@@ -18,6 +18,7 @@ import {
   type NotchName,
 } from "@/app/dynamicNotch";
 import { useNotchContext } from "@/app/notchContextValue";
+import { useSwipeToDismiss } from "@/hooks/ui/useSwipeToDismiss";
 import { NotchSnapGuides } from "./NotchSnapGuides";
 
 interface MultiNotchSlotMeta {
@@ -114,6 +115,12 @@ export const MultiNotchContainerView: React.FC = () => {
       activeNotch &&
       activeGroupMeta.members?.includes(activeNotch),
   );
+
+  useSwipeToDismiss({
+    ref: overviewPanelRef,
+    isOpen: showOverview,
+    onDismiss: closeMultiNotchContainer,
+  });
 
   // Publish exact overview panel height so the unified .dyn-notch--frame morphs smoothly around it
   useLayoutEffect(() => {
@@ -381,7 +388,7 @@ export const MultiNotchContainerView: React.FC = () => {
               role="dialog"
               aria-label="Combined notches container"
             >
-              <header className="multi-notch-container__header">
+              <header className="multi-notch-container__header" data-swipe-handle="">
                 <div className="multi-notch-container__heading">
                   <h2 className="multi-notch-container__title">Combined Notches</h2>
                   <p className="multi-notch-container__trail">

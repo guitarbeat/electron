@@ -19,6 +19,7 @@ import { NotchProvider } from "./NotchContext";
 import { useNotchContext } from "./notchContextValue";
 import { NotchDropZones } from "@/components/notches/DynamicNotchPrimitives";
 import { MultiNotchContainerView } from "@/components/notches/MultiNotchContainerView";
+import { useSwipeToDismiss } from "@/hooks/ui/useSwipeToDismiss";
 
 interface TopFrameContextValue {
   target: HTMLDivElement | null;
@@ -71,7 +72,15 @@ export function TopFrameProvider({ children }: { children: ReactNode }) {
  */
 export function TopFrameViewport() {
   const { target, setTarget, modalOpen } = useTopFrame();
+  const { collapseAll } = useNotchContext();
   const [height, setHeight] = useState(0);
+  const panelViewportRef = useRef<HTMLDivElement | null>(null);
+
+  useSwipeToDismiss({
+    ref: panelViewportRef,
+    isOpen: height > 0 && !modalOpen,
+    onDismiss: collapseAll,
+  });
 
   useLayoutEffect(() => {
     if (!target) return;
@@ -91,6 +100,7 @@ export function TopFrameViewport() {
   return (
     <>
       <div
+        ref={panelViewportRef}
         className="top-frame-panels"
         data-modal-open={modalOpen}
         data-expanded={height > 0}
