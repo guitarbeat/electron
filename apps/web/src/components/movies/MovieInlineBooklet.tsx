@@ -267,7 +267,7 @@ export const MovieInlineBooklet: React.FC<MovieInlineBookletProps> = ({
                   Watch status
                 </span>
                 <div
-                  className="book-actions-stack"
+                  className="book-actions-grid"
                   role="group"
                   aria-label="Mark watch status for Aaron and Electra"
                   data-book-row="people"
@@ -315,30 +315,28 @@ export const MovieInlineBooklet: React.FC<MovieInlineBookletProps> = ({
                       <button
                         key={user}
                         type="button"
-                        className={`flipbook-avatar-btn flipbook-avatar-btn--stacked flipbook-avatar-btn--${user.toLowerCase()} ${stateClass}`}
+                        className={`book-person-card book-person-card--${user.toLowerCase()} ${stateClass}`}
                         onClick={handleAvatarToggle}
                         disabled={isUpdatingWatchStatus}
                         aria-pressed={isWatched || isWatching}
                         aria-label={`${user}: ${status}. Tap to mark as ${nextStatus}.`}
                         title={`${user}: ${status} (Tap to cycle to ${nextStatus})`}
                       >
-                        <span className="flipbook-avatar-btn__face">
+                        {isWatched || isWatching ? (
+                          <span className="book-person-card__badge" aria-hidden="true">
+                            {isWatched ? <CheckIcon size={9} /> : <PlayIcon size={8} />}
+                          </span>
+                        ) : null}
+                        <span className="book-person-card__art">
                           <WatchStatusArtwork
                             user={user}
                             status={isWatched ? "seen" : isWatching ? "watching" : "queue"}
                             className="watch-expression-art"
                           />
                         </span>
-                        <span className="flipbook-avatar-btn__row">
-                          <span className="flipbook-avatar-btn__name">{user}</span>
-                          <span className="flipbook-avatar-btn__status">{displayStatus}</span>
-                        </span>
-                        <span className="flipbook-avatar-btn__check" aria-hidden="true">
-                          {isWatched ? (
-                            <CheckIcon size={10} />
-                          ) : isWatching ? (
-                            <PlayIcon size={9} />
-                          ) : null}
+                        <span className="book-person-card__copy">
+                          <span className="book-person-card__name">{user}</span>
+                          <span className="book-person-card__status">{displayStatus}</span>
                         </span>
                       </button>
                     );
@@ -346,7 +344,7 @@ export const MovieInlineBooklet: React.FC<MovieInlineBookletProps> = ({
 
                   <button
                     type="button"
-                    className={`flipbook-avatar-btn flipbook-avatar-btn--stacked flipbook-avatar-btn--both ${isBothWatched ? "is-watched" : "is-unwatched"}`}
+                    className={`book-both-btn ${isBothWatched ? "is-watched" : "is-unwatched"}`}
                     onClick={() => {
                       if (onToggleUserWatched) {
                         void onToggleUserWatched("Both");
@@ -367,20 +365,11 @@ export const MovieInlineBooklet: React.FC<MovieInlineBookletProps> = ({
                         : "Mark watched for both Aaron & Electra"
                     }
                   >
-                    <span className="flipbook-avatar-btn__face flipbook-avatar-btn__face--both">
-                      <WatchStatusArtwork
-                        status={isBothWatched ? "seen" : "watching"}
-                        className="user-avatar-img watch-expression-art watch-expression-art--both"
-                      />
+                    <span className="book-both-btn__icon" aria-hidden="true">
+                      <CheckIcon size={9} />
                     </span>
-                    <span className="flipbook-avatar-btn__row">
-                      <span className="flipbook-avatar-btn__name">Both</span>
-                      <span className="flipbook-avatar-btn__status">
-                        {isBothWatched ? "Watched" : "Mark both"}
-                      </span>
-                    </span>
-                    <span className="flipbook-avatar-btn__check" aria-hidden="true">
-                      {isBothWatched ? <CheckIcon size={10} /> : null}
+                    <span className="book-both-btn__label">
+                      {isBothWatched ? "Both watched" : "Mark both"}
                     </span>
                   </button>
                 </div>

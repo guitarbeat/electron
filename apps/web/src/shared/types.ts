@@ -1,8 +1,8 @@
 export type User = "Aaron" | "Electra";
 
 export const USER_PHOTOS: Record<User, string> = {
-  Aaron: "/avatars/aaron-pixel-avatar.png?v=hd",
-  Electra: "/avatars/electra-pixel-avatar.png?v=hd",
+  Aaron: "/avatars/aaron-pixel-avatar.png?v=nb3",
+  Electra: "/avatars/electra-pixel-avatar.png?v=nb3",
 };
 
 export const MAIN_TABS = ["movies", "places", "messages"] as const;

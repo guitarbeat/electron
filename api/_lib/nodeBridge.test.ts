@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { Readable } from "node:stream";
 import test from "node:test";
-import { toWebRequest } from "./nodeBridge.js";
+import { toWebRequest, type NodeLikeRequest } from "./nodeBridge.js";
 
 test("toWebRequest preserves an unencrypted local request protocol", async () => {
   const request = await toWebRequest({
@@ -60,4 +61,25 @@ test("toWebRequest resolves undefined body on ended POST stream without hanging"
 
   assert.equal(await request.text(), "");
 });
+
+test("toWebRequest reads JSON body from a prototype-based Readable stream and applies extraHeaders", async () => {
+  const stream = Readable.from([
+    Buffer.from(JSON.stringify({ user: "Aaron", pin: "1234" })),
+  ]) as unknown as NodeLikeRequest;
+  stream.method = "POST";
+  stream.url = "/api/session/profile";
+  stream.headers = {
+    host: "127.0.0.1:3000",
+    "content-type": "application/json",
+  };
+  stream.socket = { encrypted: false };
+
+  const request = await toWebRequest(stream, {
+    "x-request-id": "req_stream_test",
+  });
+
+  assert.equal(request.headers.get("x-request-id"), "req_stream_test");
+  assert.deepEqual(await request.json(), { user: "Aaron", pin: "1234" });
+});
+
 

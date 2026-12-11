@@ -182,6 +182,10 @@ async function handler(req: Request): Promise<Response> {
       return badRequestResponse("Invalid JSON payload.");
     }
 
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      return badRequestResponse("Invalid JSON payload.");
+    }
+
     const user = (payload as { user?: unknown }).user;
     const pin =
       typeof (payload as { pin?: unknown }).pin === "string"

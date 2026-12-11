@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
+import { Readable } from "node:stream";
 import { withWebHandler } from "./webHandler.js";
 import type { NodeLikeRequest, NodeLikeResponse } from "./nodeBridge.js";
 
@@ -386,5 +387,44 @@ describe("withWebHandler", () => {
 
     assert.ok(capturedRequestId, "Request ID should be captured in logger context");
     assert.match(capturedRequestId, /^req_[a-z0-9]+_[a-f0-9]{12}$/);
+  });
+
+  it("should preserve prototype-based Node Readable POST body and x-request-id", async () => {
+    const postHandler = withWebHandler(async (req) => {
+      const payload = (await req.json()) as { user: string; pin: string };
+      return new Response(
+        JSON.stringify({
+          user: payload.user,
+          pin: payload.pin,
+          requestId: req.headers.get("x-request-id"),
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    });
+
+    const streamReq = Readable.from([
+      Buffer.from(JSON.stringify({ user: "Electra", pin: "4321" })),
+    ]) as unknown as NodeLikeRequest;
+    streamReq.method = "POST";
+    streamReq.url = "/api/session/profile";
+    streamReq.headers = {
+      host: "127.0.0.1:3000",
+      "content-type": "application/json",
+    };
+    streamReq.socket = { encrypted: false };
+
+    const response = await postHandler(streamReq);
+    assert.strictEqual(response.status, 200);
+    const body = (await response.json()) as {
+      user: string;
+      pin: string;
+      requestId: string | null;
+    };
+    assert.strictEqual(body.user, "Electra");
+    assert.strictEqual(body.pin, "4321");
+    assert.ok(body.requestId && body.requestId.startsWith("req_"));
   });
 });

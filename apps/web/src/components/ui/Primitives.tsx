@@ -735,10 +735,10 @@ export function OrbitLoader({
           <div className="orbit-loader__glow" />
           <img
             className="orbit-loader__duo"
-            src="/boot/watching-popcorn.webp"
+            src="/boot/watching-popcorn.webp?v=nb3"
             alt=""
             width="560"
-            height="281"
+            height="267"
             referrerPolicy="no-referrer"
           />
         </div>

@@ -10,7 +10,6 @@ import type {
 import {
   MediaPoster,
   MediaCardPosterWrap,
-  MediaCardWatcherStack,
   CardTiltShell,
   CardTiltSheen,
   Card,
@@ -153,7 +152,8 @@ export const MovieCard: React.FC<MovieCardProps> = ({
     }
   };
 
-  const watchingCount = movie.watchingBy?.length ?? 0;
+  const watchingList = movie.watchingBy ?? [];
+  const watchingCount = watchingList.length;
   const watchedCount = movie.watchedBy.length;
   const isWatching = watchingCount > 0;
   const isWatched = !isWatching && watchedCount > 0;
@@ -167,15 +167,38 @@ export const MovieCard: React.FC<MovieCardProps> = ({
           : "watched"
         : "unwatched";
 
+  const getViewerState = (viewer: User): "unwatched" | "watching" | "watched" => {
+    if (watchingList.includes(viewer)) return "watching";
+    if (movie.watchedBy.includes(viewer)) return "watched";
+    return "unwatched";
+  };
+
+  const aaronState = getViewerState("Aaron");
+  const electraState = getViewerState("Electra");
+  const hasSplitOutline = aaronState !== "unwatched" || electraState !== "unwatched";
+
+  const statusParts: string[] = [];
+  if (movie.watchedBy.length > 0) {
+    statusParts.push(`Watched by ${movie.watchedBy.join(" & ")}`);
+  }
+  if (watchingList.length > 0) {
+    statusParts.push(`Watching: ${watchingList.join(" & ")}`);
+  }
+  const accessibleTitle = `${movie.title}${movie.year ? ` (${movie.year})` : ""}${
+    statusParts.length > 0 ? ` — ${statusParts.join(", ")}` : ""
+  }`;
+
   return (
     <>
       <div
         className={`movie-item-container movie-item-container--${watchState} ${isHighlighted ? "movie-item-container--highlighted" : ""} ${isTitleVisible ? "movie-item-container--title-visible" : ""} ${isDetailsOpen ? "movie-item-container--details-open" : ""}`}
         data-movie-id={movie.id}
         data-watch-state={watchState}
+        data-aaron-state={aaronState}
+        data-electra-state={electraState}
         data-show-badges={showBadges}
         data-dim-watched={dimWatched}
-        aria-label={`${movie.title}${movie.year ? ` (${movie.year})` : ""}`}
+        aria-label={accessibleTitle}
       >
         <CardTiltShell disabled={isCompact}>
           <Card
@@ -184,6 +207,8 @@ export const MovieCard: React.FC<MovieCardProps> = ({
             className={`movie-item-card movie-item-card--${watchState} chroma-card`}
             data-added-by={movie.addedBy}
             data-watch-state={watchState}
+            data-aaron-state={aaronState}
+            data-electra-state={electraState}
             data-show-badges={showBadges}
             data-dim-watched={dimWatched}
             style={{
@@ -203,14 +228,6 @@ export const MovieCard: React.FC<MovieCardProps> = ({
                 id={movie.id}
                 priority={priorityPoster}
               />
-
-              {showBadges && watchState !== "unwatched" && (
-                <MediaCardWatcherStack
-                  watchers={movie.watchedBy}
-                  watching={movie.watchingBy}
-                  className="movie-item-watchers"
-                />
-              )}
 
               <div className="movie-item-caption" aria-hidden="true">
                 <span className="movie-item-caption__title">{movie.title}</span>
@@ -236,6 +253,26 @@ export const MovieCard: React.FC<MovieCardProps> = ({
               />
             </MediaCardPosterWrap>
           </Card>
+
+          {showBadges && hasSplitOutline && (
+            <div
+              className="movie-item-split-outline"
+              data-aaron-state={aaronState}
+              data-electra-state={electraState}
+              aria-hidden="true"
+            >
+              {aaronState !== "unwatched" && (
+                <span
+                  className={`movie-item-split-outline__half movie-item-split-outline__half--aaron movie-item-split-outline__half--${aaronState}`}
+                />
+              )}
+              {electraState !== "unwatched" && (
+                <span
+                  className={`movie-item-split-outline__half movie-item-split-outline__half--electra movie-item-split-outline__half--${electraState}`}
+                />
+              )}
+            </div>
+          )}
         </CardTiltShell>
       </div>
 

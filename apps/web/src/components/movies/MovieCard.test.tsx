@@ -15,8 +15,8 @@ const sampleMovie: Movie = {
   createdAt: "2026-01-01",
 };
 
-describe("MovieCard badge and dim toggles", () => {
-  it("renders watcher stack and dim-watched attributes by default", () => {
+describe("MovieCard split status outlines and dim toggles", () => {
+  it("renders dual-half split outline without face badges when both watched", () => {
     const { container } = render(
       <MovieCard
         movie={sampleMovie}
@@ -30,10 +30,34 @@ describe("MovieCard badge and dim toggles", () => {
     const card = container.querySelector(".movie-item-card");
     expect(card).toHaveAttribute("data-show-badges", "true");
     expect(card).toHaveAttribute("data-dim-watched", "true");
-    expect(container.querySelector(".movie-item-watchers")).toBeInTheDocument();
+    expect(card).toHaveAttribute("data-aaron-state", "watched");
+    expect(card).toHaveAttribute("data-electra-state", "watched");
+    expect(container.querySelector(".movie-item-watchers")).not.toBeInTheDocument();
+    expect(container.querySelector(".movie-item-split-outline__half--aaron.movie-item-split-outline__half--watched")).toBeInTheDocument();
+    expect(container.querySelector(".movie-item-split-outline__half--electra.movie-item-split-outline__half--watched")).toBeInTheDocument();
   });
 
-  it("omits watcher stack and updates attribute when showBadges is false", () => {
+  it("renders independent watched and watching halves for asymmetric states", () => {
+    const mixedMovie: Movie = {
+      ...sampleMovie,
+      watchedBy: ["Aaron"],
+      watchingBy: ["Electra"],
+    };
+    const { container } = render(
+      <MovieCard
+        movie={mixedMovie}
+        currentUser="Aaron"
+        activeUsers={["Aaron", "Electra"]}
+        onToggle={vi.fn()}
+        onDelete={vi.fn()}
+      />
+    );
+
+    expect(container.querySelector(".movie-item-split-outline__half--aaron.movie-item-split-outline__half--watched")).toBeInTheDocument();
+    expect(container.querySelector(".movie-item-split-outline__half--electra.movie-item-split-outline__half--watching")).toBeInTheDocument();
+  });
+
+  it("omits split outline and updates attribute when showBadges is false", () => {
     const { container } = render(
       <MovieCard
         movie={sampleMovie}
@@ -47,7 +71,7 @@ describe("MovieCard badge and dim toggles", () => {
 
     const card = container.querySelector(".movie-item-card");
     expect(card).toHaveAttribute("data-show-badges", "false");
-    expect(container.querySelector(".movie-item-watchers")).not.toBeInTheDocument();
+    expect(container.querySelector(".movie-item-split-outline")).not.toBeInTheDocument();
   });
 
   it("sets data-dim-watched to false when dimWatched is false", () => {

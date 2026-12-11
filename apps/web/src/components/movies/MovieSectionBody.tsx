@@ -922,7 +922,7 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
           onSearchQueryChange={(query) => setWallFilters((filters) => ({ ...filters, query }))}
           viewSlot={<SettingsSwitch label="Moving wall" checked={view === "wall"} onChange={(on) => changeView(on ? "wall" : "grid")} />}
           soundSlot={<SettingsSwitch label="Menu sounds" checked={soundsOn} silent onChange={setXmbSoundsEnabled} />}
-          badgeSlot={<SettingsSwitch label="Poster badges" checked={showBadges} onChange={setShowBadges} />}
+          badgeSlot={<SettingsSwitch label="Status outlines" checked={showBadges} onChange={setShowBadges} />}
           dimSlot={<SettingsSwitch label="Dim watched" checked={dimWatched} onChange={setDimWatched} />}
           renderFilterSlot={(settings) => (
             <MovieWallFilters

@@ -12,25 +12,25 @@ export function WatchStatusArtwork({
 }) {
   const artwork = {
     queue: {
-      width: 1693,
-      height: 929,
-      viewBox: "200 30 1300 860",
-      aaronViewBox: "200 30 670 860",
-      electraViewBox: "830 30 670 860",
+      width: 1200,
+      height: 569,
+      viewBox: "0 0 1200 569",
+      aaronViewBox: "1 0 555 569",
+      electraViewBox: "665 0 533 569",
     },
     watching: {
-      width: 1774,
-      height: 887,
-      viewBox: "230 60 1300 780",
-      aaronViewBox: "230 60 670 780",
-      electraViewBox: "860 60 670 780",
+      width: 1200,
+      height: 573,
+      viewBox: "0 0 1200 573",
+      aaronViewBox: "1 0 553 573",
+      electraViewBox: "690 0 508 573",
     },
     seen: {
-      width: 1538,
-      height: 1022,
-      viewBox: "60 10 1410 960",
-      aaronViewBox: "60 10 715 960",
-      electraViewBox: "755 10 715 960",
+      width: 1200,
+      height: 594,
+      viewBox: "0 0 1200 594",
+      aaronViewBox: "1 0 567 594",
+      electraViewBox: "649 0 549 594",
     },
   }[status];
 
@@ -50,7 +50,7 @@ export function WatchStatusArtwork({
       focusable="false"
     >
       <image
-        href={`/avatars/${status}-artwork-transparent.png`}
+        href={`/avatars/${status}-artwork-transparent.png?v=nb3`}
         width={artwork.width}
         height={artwork.height}
       />

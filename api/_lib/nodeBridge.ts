@@ -88,7 +88,13 @@ export const readRequestBody = async (
     const chunks: Buffer[] = [];
 
     req.on?.("data", (chunk) => {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+      if (Buffer.isBuffer(chunk)) {
+        chunks.push(chunk);
+      } else if (chunk instanceof Uint8Array) {
+        chunks.push(Buffer.from(chunk));
+      } else {
+        chunks.push(Buffer.from(String(chunk)));
+      }
     });
     req.on?.("end", () => resolve(Buffer.concat(chunks)));
     req.on?.("error", (error) => reject(error));
@@ -97,9 +103,27 @@ export const readRequestBody = async (
   return body.byteLength > 0 ? body.toString("utf8") : undefined;
 };
 
-export const toWebRequest = async (req: NodeLikeRequest): Promise<Request> => {
+export const toWebRequest = async (
+  req: NodeLikeRequest,
+  extraHeaders?: Record<string, HeaderValue>,
+): Promise<Request> => {
   const method = (req.method || "GET").toUpperCase();
   const headers = toHeaders(req.headers);
+
+  if (extraHeaders) {
+    for (const [key, value] of Object.entries(extraHeaders)) {
+      if (value === undefined) {
+        continue;
+      }
+      if (Array.isArray(value)) {
+        headers.delete(key);
+        value.forEach((entry) => headers.append(key, entry));
+      } else {
+        headers.set(key, value);
+      }
+    }
+  }
+
   const host =
     headers.get("x-forwarded-host") || headers.get("host") || "localhost";
   const protocol =

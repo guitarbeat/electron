@@ -104,13 +104,7 @@ export function withWebHandler(handler: WebHandler): DualModeHandler {
     try {
       const baseRequest = isWebRequest(req)
         ? withRequestHeaders(req, requestId)
-        : await toWebRequest({
-            ...req,
-            headers: {
-              ...req.headers,
-              "x-request-id": requestId,
-            },
-          });
+        : await toWebRequest(req, { "x-request-id": requestId });
 
       const rawResponse = await handler(baseRequest);
       const durationMs = Date.now() - startTime;

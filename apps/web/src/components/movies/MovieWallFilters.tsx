@@ -875,6 +875,13 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
               <section className="settings-menu__section" aria-labelledby="settings-menu-view">
                 <h3 id="settings-menu-view" className="settings-menu__label">Preferences &amp; Display</h3>
                 <div className="settings-menu__view">{settingsSlot}</div>
+                <p className="settings-menu__outline-key">
+                  <span className="settings-menu__outline-swatch" aria-hidden="true" />
+                  <span>
+                    <strong className="settings-menu__outline-aaron">Aaron</strong> left &middot;{" "}
+                    <strong className="settings-menu__outline-electra">Electra</strong> right &middot; pulse = watching
+                  </span>
+                </p>
               </section>
             ) : null}
             {hasCustomPositions ? (

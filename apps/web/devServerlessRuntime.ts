@@ -171,10 +171,16 @@ export const createServerlessRuntimeAdapter = (
       };
 
       try {
-        resolvedFilePath = resolveApiModulePath(req.url.split("?")[0]);
-        if (!fs.existsSync(resolvedFilePath)) {
+        const candidatePath = path.resolve(
+          resolveApiModulePath(req.url.split("?")[0]),
+        );
+        if (
+          !candidatePath.startsWith(`${apiRoot}${path.sep}`) ||
+          !fs.existsSync(candidatePath)
+        ) {
           return sendJsonFallback(404, { error: "API route not found" });
         }
+        resolvedFilePath = candidatePath;
 
         const module = await server.ssrLoadModule(resolvedFilePath);
         if (typeof module.default !== "function") {
@@ -182,12 +188,8 @@ export const createServerlessRuntimeAdapter = (
         }
 
         const baseReq = req as NodeLikeRequest;
-        const request = await toWebRequest({
-          ...baseReq,
-          headers: {
-            ...baseReq.headers,
-            "x-request-id": requestId,
-          },
+        const request = await toWebRequest(baseReq, {
+          "x-request-id": requestId,
         });
         const response = (await module.default(request)) as Response;
         const durationMs = Date.now() - startTime;
