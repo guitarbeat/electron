@@ -2,7 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)README.md' ':(exclude)docs/**' ':(exclude).github/**'",
   "headers": [
-
     {
       "source": "/(.*)",
       "headers": [
@@ -102,9 +101,21 @@
       "destination": "/api/state/[scope]?scope=:scope"
     },
     {
-      "source": "/((?!api/|_vercel/|assets/).*)",
+      "source": "/stremio/:stremioPath*",
+      "destination": "/api/stremio/addon?stremioPath=:stremioPath"
+    },
+    {
+      "source": "/((?!api/|_vercel/|assets/|stremio/).*)",
       "destination": "/index.html"
     }
   ],
-  "outputDirectory": "apps/web/dist/public"
+  "outputDirectory": "apps/web/dist/public",
+  "functions": {
+    "api/stremio/sync.ts": {
+      "maxDuration": 60
+    },
+    "api/stremio/addon.ts": {
+      "maxDuration": 30
+    }
+  }
 }

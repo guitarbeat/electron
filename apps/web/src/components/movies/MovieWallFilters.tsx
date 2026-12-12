@@ -31,6 +31,7 @@ import { SlidingSegments } from "./shared";
 import { getGenreLook } from "./movieWallUtils";
 import { USER_PHOTOS, type Movie, type User } from "@/shared/types";
 import { PixelNotchIcon } from "@/components/ui/PixelNotchIcons";
+import { StremioSyncSection } from "./StremioSyncSection";
 import {
   cycleProgressFilter,
   DEFAULT_MOVIE_WALL_FILTERS,
@@ -885,6 +886,7 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
                 </p>
               </section>
             ) : null}
+            <StremioSyncSection />
             {hasCustomPositions ? (
               <section className="settings-menu__section" aria-labelledby="settings-menu-notches">
                 <h3 id="settings-menu-notches" className="settings-menu__label">Notch Layout</h3>

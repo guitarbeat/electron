@@ -124,6 +124,29 @@ During local development, Vite dev middleware automatically mounts serverless ha
 | `OMDB_API_KEY` | Server | API key for server-side OMDb metadata caching proxy |
 | `VITE_GOOGLE_PLACES_API_KEY` | Client | Google Places API key for Date Spots maps & search |
 | `VITE_DATABASE_URL` | Client/Dev | Optional local dev fallback for direct database access |
+| `STREMIO_EMAIL` | Server | Stremio account email used by `POST /api/stremio/sync` |
+| `STREMIO_PASSWORD` | Server | Stremio account password used by `POST /api/stremio/sync` |
+| `STREMIO_AUTH_KEY` | Server | Optional Stremio session key; used instead of email + password when set |
+
+---
+
+## 🍿 Stremio Integration
+
+### Catalog add-on (public)
+
+Install `https://electron.alw.lol/stremio/manifest.json` in Stremio (Add-ons → paste URL, or open `stremio://electron.alw.lol/stremio/manifest.json`). It serves live catalogs from the shared `movies` state, each for both movies and series:
+
+| Catalog id | Contents |
+| :--- | :--- |
+| `electron-watching` | Titles either of you is currently watching |
+| `electron-queue` | Titles not yet seen by both of you and not in progress |
+| `electron-all` | Every movie / series on the wall (YouTube entries are skipped) |
+
+Routes: `GET /stremio/manifest.json` and `GET /stremio/catalog/:type/:id(/skip=N).json` (rewritten to `api/stremio/addon.ts` by `vercel.json` and by the Vite dev adapter). Responses send `Access-Control-Allow-Origin: *`; the manifest is cached for an hour and catalogs for 5 minutes at the edge. Titles resolve through the stored `imdbID` (type confirmed against Cinemeta, which also corrects TV shows saved as movies) or, when no id is stored, an exact-name Cinemeta search; anything without a `tt…` id is left out.
+
+### Library sync (signed in)
+
+`POST /api/stremio/sync` requires an Electron PIN session (`401` otherwise) and returns `503` until `STREMIO_EMAIL` + `STREMIO_PASSWORD` (or `STREMIO_AUTH_KEY`) are set. It adds every resolved title to the Stremio account's Library and flags titles both Aaron and Electra marked Seen as watched. The merge is non-destructive: resume progress, episode bitfields, and play counts are preserved, removed items are restored, and nothing is ever un-watched. Send `{ "dryRun": true }` to preview. Response: `{ dryRun, total, added, updated, unchanged, watched, sharedSeen, unresolved }`. Signed-in users also get a **Stremio** section under Settings → Preferences with the add-on URL and a **Sync Library to Stremio** button.
 
 ---
 

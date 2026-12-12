@@ -7440,3 +7440,70 @@ body:has(.frame-corner-profiles) .viewport-frame:not(.viewport-frame--compact) .
     background: rgba(0, 0, 0, var(--vignette-blur-fallback-opacity));
   }
 }
+
+/* Stremio add-on + library sync (Settings → Preferences, signed-in only) */
+.top-frame-panels .settings-menu .settings-menu__stremio {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.top-frame-panels .settings-menu .settings-menu__stremio-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  opacity: 0.9;
+}
+
+.top-frame-panels .settings-menu .settings-menu__stremio-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 0.5rem;
+  background: rgba(0, 0, 0, 0.35);
+  color: inherit;
+  font: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.top-frame-panels .settings-menu .settings-menu__stremio-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.top-frame-panels .settings-menu .settings-menu__stremio-actions .settings-menu__opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  text-decoration: none;
+}
+
+.top-frame-panels .settings-menu .settings-menu__stremio-actions .settings-menu__opt:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.top-frame-panels .settings-menu .settings-menu__stremio-status {
+  margin: 0;
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+
+.top-frame-panels .settings-menu .settings-menu__stremio .is-spinning {
+  animation: settingsStremioSpin 0.9s linear infinite;
+}
+
+@keyframes settingsStremioSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-frame-panels .settings-menu .settings-menu__stremio .is-spinning {
+    animation: none;
+  }
+}
