@@ -21,6 +21,10 @@ export const resolveApiModulePath = (apiPath: string): string => {
     return path.join(apiRoot, "agent.ts");
   }
 
+  if (apiPath === "/stremio" || apiPath.startsWith("/stremio/")) {
+    return path.join(apiRoot, "stremio/addon.ts");
+  }
+
   const segments = apiPath.split("/").filter(Boolean);
   if (segments[0] === "api" && segments[1] === "state") {
     if (segments.length === 3) {
@@ -118,7 +122,9 @@ export const createServerlessRuntimeAdapter = (
         origSetHeader("Cache-Control", "no-store, no-cache, must-revalidate");
       }
 
-      if (!req.url?.startsWith("/api/")) return next();
+      if (!req.url?.startsWith("/api/") && !req.url?.startsWith("/stremio/")) {
+        return next();
+      }
 
       const rawOrigin = req.headers.origin;
       const requestOrigin = Array.isArray(rawOrigin)

@@ -8,6 +8,9 @@ describe("devServerlessRuntime security", () => {
     assert.ok(resolveApiModulePath("/api/agent/v1").endsWith("/api/agent.ts"));
     assert.ok(resolveApiModulePath("/api/state/movies").endsWith("/api/state/[scope].ts"));
     assert.ok(resolveApiModulePath("/api/state/movies/mutate").endsWith("/api/state/[scope]/mutate.ts"));
+    assert.ok(resolveApiModulePath("/api/stremio/sync").endsWith("/api/stremio/sync.ts"));
+    assert.ok(resolveApiModulePath("/stremio/manifest.json").endsWith("/api/stremio/addon.ts"));
+    assert.ok(resolveApiModulePath("/stremio/catalog/movie/electron-queue.json").endsWith("/api/stremio/addon.ts"));
   });
 
   it("should return generic 500 error without exposing internal error details to client", async () => {
