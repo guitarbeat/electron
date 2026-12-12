@@ -158,8 +158,9 @@ describe("profile session signing and token verification", () => {
     assert.deepStrictEqual(sessionState.activeUsers, ["Aaron", "Electra"]);
   });
 
-  it("should fallback to ephemeral secret generation when SESSION_SECRET/SESSION_SIGNING_SECRET is unset and NODE_ENV is not test", () => {
+  it("should fallback to a local dev secret when SESSION_SECRET/SESSION_SIGNING_SECRET is unset outside production", () => {
     const origEnv = process.env.NODE_ENV;
+    const origVercelEnv = process.env.VERCEL_ENV;
     const origSigningSecret = process.env.SESSION_SIGNING_SECRET;
     const origSecret = process.env.SESSION_SECRET;
 
@@ -167,7 +168,8 @@ describe("profile session signing and token verification", () => {
       delete process.env.SESSION_SIGNING_SECRET;
       delete process.env.SESSION_SECRET;
       // @ts-expecting process.env mutation
-      process.env.NODE_ENV = "production";
+      process.env.NODE_ENV = "development";
+      delete process.env.VERCEL_ENV;
 
       const req = new Request("http://localhost/api/test");
       const cookieHeader = buildProfileCookie(req, "Aaron");
@@ -180,8 +182,20 @@ describe("profile session signing and token verification", () => {
       const sessionState = getSessionState(authedReq);
       assert.strictEqual(sessionState.hasAccess, true);
       assert.strictEqual(sessionState.currentUser, "Aaron");
+
+      // Deployed environments must fail closed instead of using a fallback key.
+      process.env.NODE_ENV = "production";
+      assert.throws(
+        () => buildProfileCookie(req, "Aaron"),
+        /SESSION_SIGNING_SECRET is not configured/,
+      );
     } finally {
       process.env.NODE_ENV = origEnv;
+      if (origVercelEnv !== undefined) {
+        process.env.VERCEL_ENV = origVercelEnv;
+      } else {
+        delete process.env.VERCEL_ENV;
+      }
       if (origSigningSecret !== undefined) {
         process.env.SESSION_SIGNING_SECRET = origSigningSecret;
       } else {

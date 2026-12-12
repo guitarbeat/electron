@@ -15,7 +15,7 @@ import {
 } from "./http.js";
 import { patchSharedStateFile } from "./sharedStateStore.js";
 import { logger } from "./logger.js";
-import { requireProfileUser } from "./session.js";
+import { hasAccessSession, requireProfileUser } from "./session.js";
 import {
   buildFallbackScopeData,
   computeVersion,
@@ -42,6 +42,13 @@ export const createReadHandler =
 
     try {
       if (request.method !== "GET") return methodNotAllowedResponse("GET");
+
+      // Every state scope holds household-private data (messages, watchlist,
+      // places, quiz answers, PIN state, ...). Nothing here is needed before
+      // login: the profile picker reads /api/session instead.
+      if (!hasAccessSession(request)) {
+        return unauthorizedResponse("Profile session required.");
+      }
 
       requestId = request.headers.get("x-request-id") ?? undefined;
       const reqLogger = logger.withContext({

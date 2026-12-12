@@ -14,11 +14,18 @@ import {
   getSessionState,
   isSameOriginRequest,
 } from "../_lib/session.js";
-import { getPinCoverageState, verifyProfilePin } from "../_lib/state.js";
+import {
+  getPinCoverageState,
+  PinStateUnavailableError,
+  verifyProfilePin,
+} from "../_lib/state.js";
 import {
   clearPinAttempts,
   getPinAttemptRecord,
-  recordPinFailure,
+  PIN_IP_POLICY,
+  pinAttemptIpKey,
+  registerPinFailure,
+  type PinAttemptRecord,
 } from "../_lib/pinAttemptStore.js";
 import { withWebHandler } from "../_lib/webHandler.js";
 import { isUser } from "../_lib/common.js";
@@ -60,7 +67,41 @@ export const computeNextPinAttemptState = (
   };
 };
 
-async function handler(req: Request): Promise<Response> {
+export interface ProfileSessionDeps {
+  getPinCoverageState: typeof getPinCoverageState;
+  verifyProfilePin: typeof verifyProfilePin;
+  getPinAttemptRecord: typeof getPinAttemptRecord;
+  registerPinFailure: typeof registerPinFailure;
+  clearPinAttempts: typeof clearPinAttempts;
+}
+
+const defaultDeps: ProfileSessionDeps = {
+  getPinCoverageState,
+  verifyProfilePin,
+  getPinAttemptRecord,
+  registerPinFailure,
+  clearPinAttempts,
+};
+
+const NO_ATTEMPTS: PinAttemptRecord = { failures: 0, lockedUntil: null };
+
+const latestLock = (a: number | null, b: number | null): number | null =>
+  a === null ? b : b === null ? a : Math.max(a, b);
+
+const pinStateUnavailableResponse = (requestId?: string): Response =>
+  jsonResponse(
+    {
+      error: "Profile login is temporarily unavailable. Please try again in a moment.",
+      code: "PIN_STATE_UNAVAILABLE",
+      ...(requestId ? { requestId } : {}),
+    },
+    { status: 503, headers: { "Retry-After": "30" } },
+  );
+
+export async function profileSessionHandler(
+  req: Request,
+  deps: ProfileSessionDeps = defaultDeps,
+): Promise<Response> {
   const requestId = req.headers.get("x-request-id") ?? undefined;
   const reqLogger = logger.withContext({
     requestId,
@@ -94,7 +135,7 @@ async function handler(req: Request): Promise<Response> {
       let pinProtectedUsers: string[] = [];
       let usersMissingPins: string[] = [];
       try {
-        const pinCoverage = await getPinCoverageState();
+        const pinCoverage = await deps.getPinCoverageState();
         pinProtectedUsers = pinCoverage.pinProtectedUsers;
         usersMissingPins = pinCoverage.usersMissingPins;
       } catch (error) {
@@ -197,14 +238,20 @@ async function handler(req: Request): Promise<Response> {
     }
     targetUser = user;
 
-    let pinProtectedUsers: string[] = [];
-    let usersMissingPins: string[] = [];
+    let pinProtectedUsers: string[];
+    let usersMissingPins: string[];
     try {
-      const pinCoverage = await getPinCoverageState();
+      const pinCoverage = await deps.getPinCoverageState();
       pinProtectedUsers = pinCoverage.pinProtectedUsers;
       usersMissingPins = pinCoverage.usersMissingPins;
     } catch (error) {
-      reqLogger.error("Failed to read PIN coverage during profile update.", error);
+      // Fail closed: if we cannot tell whether this profile has a PIN we must
+      // not issue a session (this used to fall through as "no PIN required").
+      reqLogger.error(
+        "Failed to read PIN coverage during profile login; refusing to issue a session.",
+        error,
+      );
+      return pinStateUnavailableResponse(requestId);
     }
     const currentSession = getSessionState(req);
     const requiresPin = pinProtectedUsers.includes(user) && !currentSession.activeUsers.includes(user);
@@ -214,9 +261,15 @@ async function handler(req: Request): Promise<Response> {
 
       // Authoritative lockout check is server-side (DB). The cookie is only
       // issued for client-side countdown UX and is never trusted as truth.
-      const dbAttemptState = await getPinAttemptRecord(user);
-      const failuresForUser = dbAttemptState.failures;
-      const lockUntil = dbAttemptState.lockedUntil;
+      const ipKey = pinAttemptIpKey(req);
+      const [userAttemptState, ipAttemptState] = await Promise.all([
+        deps.getPinAttemptRecord(user),
+        ipKey ? deps.getPinAttemptRecord(ipKey) : Promise.resolve(NO_ATTEMPTS),
+      ]);
+      const lockUntil = latestLock(
+        userAttemptState.lockedUntil,
+        ipAttemptState.lockedUntil,
+      );
 
       if (lockUntil && lockUntil > now) {
         const retryAfter = getLockoutRemainingSeconds(lockUntil, now);
@@ -235,15 +288,25 @@ async function handler(req: Request): Promise<Response> {
         );
       }
 
-      const isValid = await verifyProfilePin(user, pin);
+      const isValid = await deps.verifyProfilePin(user, pin);
       if (!isValid) {
-        const failedState = computeNextPinAttemptState(failuresForUser, now);
-        // Persist to DB so lockout survives cookie deletion / new browsers.
-        await recordPinFailure(
-          user,
-          failedState.failures,
-          failedState.lockedUntil,
-        );
+        // Atomic DB increment (per user and per client IP) so concurrent guesses
+        // cannot race past the limit and lockout survives cookie deletion.
+        const [userFailure, ipFailure] = await Promise.all([
+          deps.registerPinFailure(user, {
+            maxAttempts: MAX_PIN_ATTEMPTS,
+            lockoutMs: PIN_LOCKOUT_MS,
+          }),
+          ipKey
+            ? deps.registerPinFailure(ipKey, PIN_IP_POLICY)
+            : Promise.resolve(NO_ATTEMPTS),
+        ]);
+        const failedState = {
+          failures: Number.isInteger(userFailure.failures)
+            ? userFailure.failures
+            : MAX_PIN_ATTEMPTS,
+          lockedUntil: latestLock(userFailure.lockedUntil, ipFailure.lockedUntil),
+        };
 
         if (failedState.lockedUntil) {
           const retryAfter = getLockoutRemainingSeconds(
@@ -290,7 +353,7 @@ async function handler(req: Request): Promise<Response> {
       }
 
       // Successful login — reset server-side counter.
-      await clearPinAttempts(user);
+      await deps.clearPinAttempts(user);
     }
 
     const nextActiveUsers = Array.from(
@@ -319,6 +382,10 @@ async function handler(req: Request): Promise<Response> {
       },
     );
   } catch (error) {
+    if (error instanceof PinStateUnavailableError) {
+      reqLogger.error("PIN state unavailable during profile login.", error);
+      return pinStateUnavailableResponse(requestId);
+    }
     if (isMissingSessionSecretError(error)) {
       reqLogger.error(SESSION_SECRET_CONFIG_ERROR);
       return serverErrorResponse("Profile login is temporarily unavailable.", {
@@ -352,4 +419,4 @@ async function handler(req: Request): Promise<Response> {
   }
 }
 
-export default withWebHandler(handler);
+export default withWebHandler((req: Request) => profileSessionHandler(req));
