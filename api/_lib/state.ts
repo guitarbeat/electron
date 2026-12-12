@@ -44,6 +44,21 @@ export interface PinCoverageState {
   pinCoverageComplete: boolean;
 }
 
+/**
+ * Thrown when PIN state cannot be read. Callers must fail closed (never treat
+ * an unreadable PIN store as "no PIN configured").
+ */
+export class PinStateUnavailableError extends Error {
+  readonly code = "PIN_STATE_UNAVAILABLE";
+  readonly reason: unknown;
+
+  constructor(reason?: unknown) {
+    super("PIN state is temporarily unavailable.");
+    this.name = "PinStateUnavailableError";
+    this.reason = reason;
+  }
+}
+
 export interface StateScopeDiagnostics {
   expectedScopes: StateScope[];
   missingScopes: StateScope[];
@@ -336,15 +351,10 @@ export const getPinCoverageState = async (): Promise<PinCoverageState> => {
       USER_OPTIONS.filter((user) => Boolean(pins[user as string])),
     );
   } catch (error) {
-    console.warn(
-      "Failed to read PIN coverage state, falling back to empty.",
-      error,
-    );
-    return {
-      pinProtectedUsers: [],
-      usersMissingPins: [],
-      pinCoverageComplete: true,
-    };
+    // Fail closed. Returning an empty list here used to let profile login
+    // issue a session without a PIN whenever the database hiccuped.
+    console.warn("Failed to read PIN coverage state.", error);
+    throw new PinStateUnavailableError(error);
   }
 };
 
@@ -352,13 +362,21 @@ export const verifyProfilePin = async (
   user: User,
   pin: string | undefined,
 ): Promise<boolean> => {
-  const { stored } = await readScopeStoredData("pins");
-  const pins = stored as Record<string, string>;
+  let pins: Record<string, string>;
+  try {
+    const { stored } = await readScopeStoredData("pins");
+    pins = (stored ?? {}) as Record<string, string>;
+  } catch (error) {
+    throw new PinStateUnavailableError(error);
+  }
   const storedHash = pins[user as string];
 
-  if (!storedHash) {
-    return true;
+  // Never succeed on a missing hash. Callers only verify when PIN coverage says
+  // the user is protected, so a missing hash means the state changed underneath
+  // us (or is corrupt) and the attempt must be denied.
+  if (!storedHash || !pin) {
+    return false;
   }
 
-  return pin ? verifyStoredPin(pin, storedHash) : false;
+  return verifyStoredPin(pin, storedHash);
 };
