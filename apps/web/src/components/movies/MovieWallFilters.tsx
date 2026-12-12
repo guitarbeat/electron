@@ -429,15 +429,15 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
         className={`movie-wall-filters__trigger movie-wall-filters__trigger--artwork${isActive ? " is-active" : ""}${isOpen ? " is-open" : ""}`}
         aria-expanded={isOpen}
         aria-controls="movie-wall-filter-panel"
-        data-notch-trigger="bottom"
+        data-notch-trigger="top"
         data-notch-tip={
           activeWatchStatus
-            ? `Settings · ${activeWatchStatus.label}`
+            ? `Filters · ${activeWatchStatus.label}`
             : isActive && activeTags.length > 0
-              ? `Settings · ${activeTags.length} active`
-              : "Settings & Filters"
+              ? `Filters · ${activeTags.length} active`
+              : "Filters & Settings"
         }
-        aria-label={activeWatchStatus ? `Settings, ${activeWatchStatus.label}` : "Settings"}
+        aria-label={activeWatchStatus ? `Filters, ${activeWatchStatus.label}` : "Filters"}
         {...(activeWatchStatus ? { "data-watch-status": activeWatchStatus.artwork } : {})}
         onClick={() => {
           setIsOpen((open) => !open);
@@ -455,7 +455,7 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
           />
         )}
         <span className="movie-wall-filters__trigger-label">
-          {activeWatchStatus ? activeWatchStatus.label : "Settings"}
+          {activeWatchStatus ? activeWatchStatus.label : "Filters"}
           {activeWatchStatus ? (
             <span className="movie-wall-filters__trigger-count">{optionCounts.presets[activeWatchStatus.value]}</span>
           ) : isActive && activeTags.length > 0 ? (
@@ -468,7 +468,7 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
           ) : null}
         </span>
 
-        {isActive ? (
+        {isActive && (!activeWatchStatus || activeTags.length > 0) ? (
           <span className="movie-wall-filters__active-badge" aria-hidden="true">
             {activeTags.length > 0 ? activeTags.length : "•"}
           </span>
@@ -552,15 +552,10 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
           data-notch-panel="settings"
         >
           <header className="settings-menu__header" data-swipe-handle="">
-            <h2 id="settings-menu-title" className="settings-menu__title">Settings</h2>
+            <h2 id="settings-menu-title" className="settings-menu__title">Filters &amp; Settings</h2>
             <span className="settings-menu__result" aria-live="polite">
               {resultCount} {resultCount === 1 ? "title" : "titles"}
             </span>
-            {isActive ? (
-              <button type="button" className="settings-menu__clear" onClick={clearAll}>
-                Clear all
-              </button>
-            ) : null}
             <button
               type="button"
               className="settings-menu__close"
@@ -652,30 +647,36 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
             transition={tabPanelTransition}
           >
             <section className="settings-menu__section" data-tone="status" aria-labelledby="settings-menu-status">
-              <h3 id="settings-menu-status" className="settings-menu__label">Status</h3>
-              <SlidingSegments
-                label="Watch status filters"
-                mode="toggle"
-                className="settings-menu__seg--status"
-                value={activeWatchStatus?.value ?? null}
-                onSelect={handleSelectCouplePreset}
-                options={WATCH_STATUS_OPTIONS.map((status) => ({
-                  value: status.value,
-                  tone: status.artwork,
-                  ariaLabel: `${status.label}: ${optionCounts.presets[status.value]} titles`,
-                  title: status.description,
-                  empty: optionCounts.presets[status.value] === 0,
-                  autofocus: status.value === focusWatchStatus,
-                  content: (
-                    <>
+              <h3 id="settings-menu-status" className="settings-menu__label">Both of you</h3>
+              <div
+                className="settings-menu__status-chips"
+                role="group"
+                aria-label="Watch status filters"
+              >
+                {WATCH_STATUS_OPTIONS.map((status) => {
+                  const isSelected = activeWatchStatus?.value === status.value;
+                  const count = optionCounts.presets[status.value];
+                  const isEmpty = count === 0;
+                  return (
+                    <button
+                      key={status.value}
+                      type="button"
+                      className={`settings-menu__status-chip${isSelected ? " is-active" : ""}${isEmpty ? " is-empty" : ""}`}
+                      data-status-tone={status.artwork}
+                      aria-pressed={isSelected}
+                      aria-label={`${status.label}: ${count} titles`}
+                      title={status.description}
+                      data-tv-autofocus={status.value === focusWatchStatus ? "" : undefined}
+                      onClick={() => handleSelectCouplePreset(status.value)}
+                    >
                       <WatchStatusArtwork status={status.artwork} className="settings-menu__status-art" />
-                      <span>{status.label}</span>
-                      <span key={optionCounts.presets[status.value]} className="settings-menu__count">{optionCounts.presets[status.value]}</span>
+                      <span className="settings-menu__status-chip-label">{status.label}</span>
+                      <span key={count} className="settings-menu__count">{count}</span>
                       <span className="settings-menu__reaction" data-kind={status.artwork} aria-hidden="true"><i /><i /><i /></span>
-                    </>
-                  ),
-                }))}
-              />
+                    </button>
+                  );
+                })}
+              </div>
             </section>
 
             <section className="settings-menu__section" data-tone="people" aria-labelledby="settings-menu-people">
@@ -897,6 +898,19 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
               </section>
             ) : null}
           </motion.div>
+          ) : null}
+
+          {isActive ? (
+            <footer className="settings-menu__footer">
+              <button
+                type="button"
+                className="settings-menu__reset-btn"
+                onClick={clearAll}
+              >
+                <RotateCcw size={14} aria-hidden="true" />
+                <span>Reset filters</span>
+              </button>
+            </footer>
           ) : null}
         </div>
         </TopFramePanel>

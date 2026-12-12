@@ -1,8 +1,7 @@
 import React from "react";
-import { SlidersHorizontal } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { burstConfetti } from "@/components/movies/movieWallUtils";
 import { NotchPanel } from "@/components/notches";
-import { PixelNotchIcon } from "@/components/ui/PixelNotchIcons";
 import { lazyWithRetry } from "@/utils/lazyWithRetry";
 
 const MoviePickerPanel = lazyWithRetry(
@@ -25,22 +24,38 @@ export interface LibraryTopFramePanelsProps {
   onLaunchGame: (
     eventName: "open-quiz-experience" | "open-matchmaker-experience",
   ) => void;
-  onSwitchToSettings: () => void;
+  onSwitchToSettings?: () => void;
 }
 
-const SettingsSwitchButton: React.FC<{ onClick: () => void }> = ({
-  onClick,
-}) => (
-  <button
-    type="button"
-    className="frame-panel-heading__switch"
-    onClick={onClick}
-    aria-label="Switch to Settings"
-    title="Switch back to Settings"
+const SpinWheelArtIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <svg
+    viewBox="0 0 48 48"
+    width={40}
+    height={40}
+    className={className}
+    aria-hidden="true"
+    focusable="false"
   >
-    <SlidersHorizontal size={14} aria-hidden="true" />
-    <span>Settings</span>
-  </button>
+    <rect width="48" height="48" rx="10" fill="#171226" />
+    <circle cx="24" cy="25.5" r="17.5" fill="#1e1633" stroke="#f5c451" strokeWidth="2.4" />
+    <path d="M24 25.5 L24 9.5 A16 16 0 0 1 35.3 14.2 Z" fill="#ec4899" />
+    <path d="M24 25.5 L35.3 14.2 A16 16 0 0 1 40 25.5 Z" fill="#8b5cf6" />
+    <path d="M24 25.5 L40 25.5 A16 16 0 0 1 35.3 36.8 Z" fill="#0ea5e9" />
+    <path d="M24 25.5 L35.3 36.8 A16 16 0 0 1 24 41.5 Z" fill="#f43f5e" />
+    <path d="M24 25.5 L24 41.5 A16 16 0 0 1 12.7 36.8 Z" fill="#f59e0b" />
+    <path d="M24 25.5 L12.7 36.8 A16 16 0 0 1 8 25.5 Z" fill="#10b981" />
+    <path d="M24 25.5 L8 25.5 A16 16 0 0 1 12.7 14.2 Z" fill="#6366f1" />
+    <path d="M24 25.5 L12.7 14.2 A16 16 0 0 1 24 9.5 Z" fill="#fb7185" />
+    <g stroke="#fff8e1" strokeWidth="1" strokeOpacity="0.65">
+      <line x1="24" y1="9.5" x2="24" y2="41.5" />
+      <line x1="8" y1="25.5" x2="40" y2="25.5" />
+      <line x1="12.7" y1="14.2" x2="35.3" y2="36.8" />
+      <line x1="35.3" y1="14.2" x2="12.7" y2="36.8" />
+    </g>
+    <circle cx="24" cy="25.5" r="5.2" fill="#171226" stroke="#f5c451" strokeWidth="1.8" />
+    <circle cx="24" cy="25.5" r="2.2" fill="#fef08a" />
+    <polygon points="24,13.5 19.6,5.5 28.4,5.5" fill="#fef08a" stroke="#92400e" strokeWidth="1.2" strokeLinejoin="round" />
+  </svg>
 );
 
 const ActivitiesTabSwitcher: React.FC<{
@@ -85,7 +100,6 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
   onClosePicker,
   onCloseMessages,
   onLaunchGame,
-  onSwitchToSettings,
 }) => (
   <>
     {gamesOpen ? (
@@ -97,7 +111,6 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
         title="Games"
         dialogLabel="Games"
         closeLabel="Close games"
-        headerAction={<SettingsSwitchButton onClick={onSwitchToSettings} />}
         tabs={
           <ActivitiesTabSwitcher
             activeTab="games"
@@ -136,6 +149,11 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
                 Which movie character are you?
               </span>
             </span>
+            <ChevronRight
+              size={18}
+              className="frame-games-menu__chevron"
+              aria-hidden="true"
+            />
           </button>
 
           <button
@@ -159,6 +177,11 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
                 Swipe &amp; match watchlist picks
               </span>
             </span>
+            <ChevronRight
+              size={18}
+              className="frame-games-menu__chevron"
+              aria-hidden="true"
+            />
           </button>
 
           <button
@@ -169,16 +192,18 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
               onSelectPicker();
             }}
           >
-            <PixelNotchIcon
-              name="clapper"
-              className="frame-games-menu__art"
-            />
+            <SpinWheelArtIcon className="frame-games-menu__art frame-games-menu__art--wheel" />
             <span className="frame-games-menu__copy">
               <span className="frame-games-menu__title">Spin &amp; Match</span>
               <span className="frame-games-menu__desc">
                 Pick a movie with the wheel
               </span>
             </span>
+            <ChevronRight
+              size={18}
+              className="frame-games-menu__chevron"
+              aria-hidden="true"
+            />
           </button>
         </div>
       </NotchPanel>
@@ -230,7 +255,6 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
         title="Messages"
         dialogLabel="Messages"
         closeLabel="Close messages"
-        headerAction={<SettingsSwitchButton onClick={onSwitchToSettings} />}
         tabs={
           <ActivitiesTabSwitcher
             activeTab="messages"

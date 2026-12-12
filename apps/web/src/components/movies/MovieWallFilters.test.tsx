@@ -22,45 +22,45 @@ afterEach(cleanup);
 
 it("keeps portalled filter interactions inside the expanding frame until closed", () => {
   const { container } = render(<TopFrameProvider><TopFrameViewport /><Filters /></TopFrameProvider>);
-  fireEvent.click(screen.getByRole("button", { name: "Settings", exact: true }));
-  const dialog = screen.getByRole("dialog", { name: "Settings" });
+  fireEvent.click(screen.getByRole("button", { name: "Filters", exact: true }));
+  const dialog = screen.getByRole("dialog", { name: "Filters & Settings" });
   expect(container.querySelector(".top-frame-panels")).toContainElement(dialog);
-  // The menu is housed in the bottom-left notch, which the trigger expands (Down works too).
+  // The menu is housed in the unified top bar filters trigger.
   expect(dialog).toHaveAttribute("data-notch-panel", "settings");
-  expect(screen.getByRole("button", { name: "Settings", exact: true })).toHaveAttribute("data-notch-trigger", "bottom");
-  expect(screen.getByRole("button", { name: "Settings", exact: true })).toHaveAttribute("aria-controls", "movie-wall-filter-panel");
+  expect(screen.getByRole("button", { name: "Filters", exact: true })).toHaveAttribute("data-notch-trigger", "top");
+  expect(screen.getByRole("button", { name: "Filters", exact: true })).toHaveAttribute("aria-controls", "movie-wall-filter-panel");
   fireEvent.pointerDown(dialog);
   expect(dialog).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
-it("keeps watch status inside the Settings menu, with the choice on the Settings button", () => {
+it("keeps watch status inside the Filters menu, with the choice on the Filters button", () => {
   render(<Filters />);
   expect(screen.queryByRole("group", { name: "Watch status filters" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Settings", exact: true }));
-  const dialog = screen.getByRole("dialog", { name: "Settings" });
+  fireEvent.click(screen.getByRole("button", { name: "Filters", exact: true }));
+  const dialog = screen.getByRole("dialog", { name: "Filters & Settings" });
   expect(dialog).toContainElement(screen.getByRole("group", { name: "Watch status filters" }));
   for (const [label, title] of [["Queue", "Queued Film"], ["Watching", "Started Film"], ["Seen", "Finished Film"]]) {
     const button = screen.getByRole("button", { name: `${label}: 1 titles` });
     expect(dialog).toContainElement(button);
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: `Settings, ${label}` })).toHaveTextContent(label);
-    expect(screen.getByRole("button", { name: `Settings, ${label}` })).toHaveTextContent("1");
+    expect(screen.getByRole("button", { name: `Filters, ${label}` })).toHaveTextContent(label);
+    expect(screen.getByRole("button", { name: `Filters, ${label}` })).toHaveTextContent("1");
     expect(screen.getByLabelText("Visible titles")).toHaveTextContent(new RegExp(`^${title}$`));
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: "Settings", exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filters", exact: true })).toBeInTheDocument();
     expect(screen.getByLabelText("Visible titles")).toHaveTextContent("Queued Film");
     expect(screen.getByLabelText("Visible titles")).toHaveTextContent("Started Film");
     expect(screen.getByLabelText("Visible titles")).toHaveTextContent("Finished Film");
   }
 });
 
-it("groups the compact menu into radio rows, an avatar cycle button and a header Clear all", () => {
+it("groups the compact menu into radio rows, an avatar cycle button and a footer Reset filters", () => {
   render(<Filters />);
-  fireEvent.click(screen.getByRole("button", { name: "Settings", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Filters", exact: true }));
   const aaron = screen.getByRole("radiogroup", { name: "Aaron watch status" });
   expect(aaron).toContainElement(screen.getByRole("radio", { name: "Aaron: any status" }));
   expect(screen.getByRole("radio", { name: "Aaron: any status" })).toHaveAttribute("aria-checked", "true");
@@ -73,16 +73,16 @@ it("groups the compact menu into radio rows, an avatar cycle button and a header
   expect(screen.getByRole("radiogroup", { name: "Sort by" })).toBeInTheDocument();
   // Formats with nothing in them are hidden; this list only has films.
   expect(screen.queryByRole("radio", { name: /YouTube/ })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+  fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
   // Switch back to Filters tab to verify reset
   fireEvent.click(screen.getByRole("tab", { name: /^Filters/i }));
   expect(screen.getByRole("radio", { name: "Aaron: any status" })).toHaveAttribute("aria-checked", "true");
-  expect(screen.queryByRole("button", { name: "Clear all" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Reset filters" })).not.toBeInTheDocument();
 });
 
 it("supports tabbed notch navigation between Filters, Genres & Sort, and Preferences", () => {
   render(<Filters />);
-  fireEvent.click(screen.getByRole("button", { name: "Settings", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Filters", exact: true }));
   const tabs = screen.getAllByRole("tab");
   expect(tabs).toHaveLength(3);
   expect(tabs[0]).toHaveTextContent("Filters");
@@ -111,7 +111,7 @@ it("moves the spring tab pill and emits dynamic-notch:tab-change on keyboard tab
   window.addEventListener("dynamic-notch:tab-change", onTabChange);
   try {
     render(<Filters />);
-    fireEvent.click(screen.getByRole("button", { name: "Settings", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Filters", exact: true }));
     const tablist = screen.getByRole("tablist", { name: "Settings and filter sections" });
     const tabs = screen.getAllByRole("tab");
 

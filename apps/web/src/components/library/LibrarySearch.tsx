@@ -245,8 +245,9 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
           onFocusCapture={add.onFocusCapture}
           onBlurCapture={add.onBlurCapture}
         >
-          <div className="y2k-command-dock__bar" inert={modalOpen}>
+          <div className="y2k-command-dock__bar y2k-command-dock__bar--unified" inert={modalOpen}>
             {DOCK_NOTCH_REGISTRY.map((entry) => renderDockSlot(entry.id))}
+            <ProfilesNotch modalOpen={modalOpen} />
             <NavbarToastViewport />
           </div>
 
@@ -330,7 +331,6 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
                   onClick={collapseAll}
                 />
                 {commandDock}
-                <ProfilesNotch modalOpen={modalOpen} />
               </>,
               document.body,
             )

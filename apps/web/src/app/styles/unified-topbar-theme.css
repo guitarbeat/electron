@@ -1,0 +1,1472 @@
+/* ==========================================================================
+   Unified Top Bar, Charcoal Bezel, High-Contrast Settings & 10-Foot TV Theme
+   --------------------------------------------------------------------------
+   1. Dark charcoal / midnight outer bezel & surface tokens
+   2. Consolidated single top navigation bar with short visible labels
+   3. Elevated dark-slate drawers (Filters, Games, Messages, Add, Profiles, PIN)
+   4. WCAG AA 4.5:1+ Settings panel contrast, distinct "Both of you" chips & footer
+   5. Games launcher cards, roulette wheel art & launch chevrons
+   6. 10-foot TV / projector scaling (5-6 col grid, 18-22px+ type, centered drawer)
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Dark Charcoal / Midnight Outer Bezel & Shared Tokens
+   -------------------------------------------------------------------------- */
+
+:root {
+  --frame-color: #121620;
+  --bezel-surface: #141923;
+  --bezel-surface-elevated: #1c2434;
+  --bezel-surface-well: #0e131d;
+  --bezel-border: rgba(245, 238, 220, 0.14);
+  --bezel-border-strong: rgba(245, 238, 220, 0.24);
+  --bezel-gold: #f5c451;
+  --bezel-cream: #f5f0e2;
+  --bezel-muted: #cbd5e1;
+  --notch-surface: #141923;
+  --notch-ink: #f5f0e2;
+  --notch-ink-soft: #cbd5e1;
+  --notch-label-halo: none;
+  --notch-icon-shadow: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+  --top-bar-height: 3.6rem;
+}
+
+.viewport-frame {
+  mix-blend-mode: normal !important;
+  --frame-color: #121620;
+}
+
+.viewport-frame::after {
+  box-shadow: inset 0 0 0 1px rgba(245, 238, 220, 0.1);
+}
+
+:root:is(
+  [data-active-notch],
+  [data-multi-notch-expanded],
+  :has(.account-pin-viewport[data-expanded="true"]),
+  :has(.top-frame-panels[data-expanded="true"])
+) .viewport-frame {
+  mix-blend-mode: normal !important;
+  --frame-color: #121620;
+}
+
+:root.is-tv-runtime:not(.is-silk-browser),
+:root.is-silk-browser {
+  --frame-color: #121620;
+}
+
+/* Hide legacy 4-corner notch silhouettes when the unified top bar is mounted */
+body:has(.y2k-command-dock__bar--unified) .viewport-frame .dyn-notch--frame,
+body:has(.y2k-command-dock__bar--unified) .viewport-frame .viewport-frame__corner {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   2. Consolidated Single Top Navigation Bar
+   -------------------------------------------------------------------------- */
+
+.y2k-command-dock:has(.y2k-command-dock__bar--unified) {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 0;
+  pointer-events: none;
+  z-index: 1120;
+}
+
+.y2k-command-dock .y2k-command-dock__bar.y2k-command-dock__bar--unified {
+  position: fixed;
+  top: var(--frame-top-edge, 2px);
+  left: var(--frame-left-edge, 5px);
+  right: var(--frame-right-edge, 5px);
+  height: var(--top-bar-height);
+  min-height: var(--top-bar-height);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.75rem;
+  background: linear-gradient(180deg, #171d2a 0%, #121620 100%);
+  border-bottom: 1px solid var(--bezel-border);
+  box-shadow:
+    0 8px 28px rgba(0, 0, 0, 0.45),
+    inset 0 -1px 0 rgba(245, 196, 81, 0.14);
+  z-index: 1120;
+  pointer-events: auto;
+  box-sizing: border-box;
+}
+
+/* Neutralize legacy fixed 4-corner slot overrides & mobile sibling-hiding rules inside the unified top bar */
+:root[data-active-notch] .y2k-command-dock .y2k-command-dock__bar.y2k-command-dock__bar--unified > [data-notch-slot][data-notch-edge],
+:root:has(.account-pin-viewport) .y2k-command-dock .y2k-command-dock__bar.y2k-command-dock__bar--unified > [data-notch-slot][data-notch-edge],
+:root .y2k-command-dock .y2k-command-dock__bar.y2k-command-dock__bar--unified > [data-notch-slot][data-notch-edge],
+.y2k-command-dock__bar--unified > [data-notch-slot],
+.y2k-command-dock__bar--unified .y2k-library-search,
+.y2k-command-dock__bar--unified .y2k-add-form,
+.y2k-command-dock__bar--unified .y2k-command-dock__filters,
+.y2k-command-dock__bar--unified .y2k-command-dock__activities,
+.y2k-command-dock__bar--unified .frame-corner-profiles {
+  position: relative !important;
+  top: 0 !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  translate: none !important;
+  transform: none !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  flex: 0 0 auto !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+
+.y2k-command-dock__bar--unified .movie-wall-filters {
+  display: inline-flex !important;
+  align-items: center !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.y2k-command-dock__bar--unified .dyn-notch-grip,
+.y2k-command-dock__bar--unified .dyn-notch:not(.dyn-notch--frame),
+.y2k-command-dock__bar--unified .y2k-command-dock__divider {
+  display: none !important;
+}
+
+/* Logical left-to-right navigation order (ideal for desktop & Fire TV D-pad) */
+.y2k-command-dock__bar--unified [data-notch-slot="search"] { order: 1; }
+.y2k-command-dock__bar--unified [data-notch-slot="settings"] { order: 2; }
+.y2k-command-dock__bar--unified [data-notch-slot="activities"] {
+  order: 3;
+  gap: 0.45rem !important;
+}
+.y2k-command-dock__bar--unified [data-notch-slot="add"] { order: 4; }
+.y2k-command-dock__bar--unified [data-notch-slot="profiles"] {
+  order: 5;
+  margin-left: auto !important;
+}
+
+/* Unified top bar action buttons with visible short labels */
+.y2k-command-dock__bar--unified .y2k-symbol-control__trigger.y2k-symbol-control__trigger--artwork,
+.y2k-command-dock__bar--unified .movie-wall-filters__trigger.movie-wall-filters__trigger--artwork,
+.y2k-command-dock__bar--unified .y2k-command-dock__activities :is(.frame-games-trigger, .frame-messages-trigger) {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.45rem !important;
+  width: auto !important;
+  min-width: 2.75rem !important;
+  height: 2.55rem !important;
+  min-height: 2.55rem !important;
+  padding: 0 0.85rem !important;
+  border: 1px solid rgba(245, 238, 220, 0.14) !important;
+  border-radius: 0.72rem !important;
+  background: rgba(255, 255, 255, 0.045) !important;
+  color: var(--bezel-cream) !important;
+  font-size: 0.88rem !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    transform 120ms ease;
+}
+
+.y2k-command-dock__bar--unified .y2k-symbol-control__trigger.y2k-symbol-control__trigger--artwork:hover,
+.y2k-command-dock__bar--unified .movie-wall-filters__trigger.movie-wall-filters__trigger--artwork:hover,
+.y2k-command-dock__bar--unified .y2k-command-dock__activities :is(.frame-games-trigger, .frame-messages-trigger):hover {
+  background: rgba(245, 238, 220, 0.11) !important;
+  border-color: rgba(245, 238, 220, 0.28) !important;
+  color: #ffffff !important;
+  transform: none;
+}
+
+.y2k-command-dock__bar--unified .movie-wall-filters__trigger.is-open,
+.y2k-command-dock__bar--unified .movie-wall-filters__trigger.is-active,
+.y2k-command-dock__bar--unified .y2k-command-dock__activities :is(.frame-games-trigger, .frame-messages-trigger)[aria-expanded="true"] {
+  background: rgba(245, 196, 81, 0.17) !important;
+  border-color: var(--bezel-gold) !important;
+  color: #fef3c7 !important;
+  box-shadow: inset 0 -2px 0 var(--bezel-gold) !important;
+}
+
+/* Reveal short labels beside icons */
+.y2k-command-dock__bar--unified :is(
+  .frame-command-label,
+  .movie-wall-filters__trigger-label,
+  .frame-games-trigger > span,
+  .frame-messages-trigger > span
+) {
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: visible !important;
+  clip: auto !important;
+  clip-path: none !important;
+  border: 0 !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.35rem;
+  color: inherit !important;
+  font-size: inherit !important;
+  font-weight: 750 !important;
+  letter-spacing: 0.01em !important;
+  text-shadow: none !important;
+  white-space: nowrap !important;
+}
+
+/* Proportion icons crisply next to visible labels */
+.y2k-command-dock__bar--unified :is(
+  .frame-command-art,
+  .movie-wall-filters__trigger-art,
+  .frame-games-art,
+  .frame-messages-art
+) {
+  width: 1.4rem !important;
+  height: 1.4rem !important;
+  margin: 0 !important;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+}
+
+.y2k-command-dock__bar--unified .movie-wall-filters__trigger[data-watch-status] .movie-wall-filters__trigger-art {
+  width: 2.15rem !important;
+  height: 1.45rem !important;
+}
+
+/* Active count badge on Filters button */
+.y2k-command-dock__bar--unified .movie-wall-filters__active-badge {
+  position: static !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin-left: 0.15rem !important;
+  width: auto !important;
+  min-width: 1.3rem !important;
+  height: 1.3rem !important;
+  padding: 0 0.36rem !important;
+  background: var(--bezel-gold) !important;
+  color: #11151f !important;
+  border: 0 !important;
+  font-size: 0.74rem !important;
+  font-weight: 850 !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+}
+
+.y2k-command-dock__bar--unified .movie-wall-filters__trigger-count--active {
+  display: none;
+}
+
+/* High-contrast focus ring across all top bar controls */
+.y2k-command-dock__bar--unified :is(button, a, input):focus-visible {
+  outline: 3px solid var(--bezel-gold) !important;
+  outline-offset: 2px !important;
+  box-shadow:
+    0 0 0 5px #0a0e17,
+    0 0 18px rgba(245, 196, 81, 0.45) !important;
+}
+
+/* Search & Add inline expansion inside the unified top bar */
+.y2k-command-dock__bar--unified .y2k-symbol-control.is-expanded {
+  flex: 1 1 18rem !important;
+  max-width: 28rem;
+  height: 2.65rem !important;
+  padding: 0 0.45rem !important;
+  border-radius: 0.8rem !important;
+  background: var(--bezel-surface-well) !important;
+  border: 1.5px solid var(--bezel-gold) !important;
+  box-shadow: 0 0 0 3px rgba(245, 196, 81, 0.16) !important;
+}
+
+.y2k-command-dock__bar--unified .y2k-symbol-control.is-expanded .y2k-symbol-control__trigger--artwork {
+  width: 2.1rem !important;
+  min-width: 2.1rem !important;
+  height: 2.1rem !important;
+  min-height: 2.1rem !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+.y2k-command-dock__bar--unified .y2k-symbol-control.is-expanded .frame-command-label {
+  display: none !important;
+}
+
+.y2k-command-dock__bar--unified .y2k-symbol-control .y2k-symbol-control__field,
+.y2k-command-dock__bar--unified .y2k-symbol-control .y2k-symbol-control__field:focus-within {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.y2k-command-dock__bar--unified .y2k-symbol-control .y2k-search-capsule__input,
+.y2k-command-dock__bar--unified .y2k-symbol-control .y2k-search-capsule__input:focus-visible {
+  background: transparent !important;
+  color: var(--bezel-cream) !important;
+  font-size: 0.94rem;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.y2k-command-dock__bar--unified .y2k-symbol-control .y2k-search-capsule__input::placeholder {
+  color: #94a3b8 !important;
+}
+
+.y2k-command-dock__bar--unified .y2k-symbol-control .y2k-search-capsule__kbd {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(245, 238, 220, 0.24) !important;
+  color: #cbd5e1 !important;
+}
+
+.y2k-command-dock__bar--unified .y2k-symbol-control .y2k-search-capsule__clear {
+  color: var(--bezel-muted);
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+}
+
+.y2k-command-dock__bar--unified .y2k-symbol-control .y2k-search-capsule__clear:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.y2k-command-dock__bar--unified .y2k-symbol-control .y2k-search-capsule__submit {
+  background: var(--bezel-gold);
+  color: #11151f;
+  border: 0;
+  border-radius: 0.55rem;
+  font-weight: 800;
+  padding: 0 0.7rem;
+}
+
+.y2k-command-dock__bar--unified .y2k-symbol-control .y2k-search-capsule__submit:hover:not(:disabled) {
+  background: #fde047;
+}
+
+/* Search status badge when collapsed with an active query */
+.y2k-command-dock__bar--unified .dyn-notch-status-badge {
+  position: static !important;
+  margin-left: 0.3rem;
+  background: rgba(245, 196, 81, 0.16);
+  border: 1px solid rgba(245, 196, 81, 0.45);
+  color: #fef3c7;
+  border-radius: 999px;
+  padding: 0.15rem 0.4rem 0.15rem 0.6rem;
+}
+
+.y2k-command-dock__bar--unified .dyn-notch-status-badge__text,
+.y2k-command-dock__bar--unified .dyn-notch-status-badge__clear {
+  color: #fef3c7;
+}
+
+/* Search quick-picks tray anchored cleanly below the unified top bar */
+.y2k-command-dock__bar--unified .dyn-notch-hint {
+  display: none !important;
+}
+
+.y2k-command-dock__bar--unified .dyn-notch-quick-picks {
+  position: fixed !important;
+  top: calc(var(--frame-top-edge, 2px) + var(--top-bar-height) + 0.5rem) !important;
+  left: calc(var(--frame-left-edge, 5px) + 0.75rem) !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: auto !important;
+  max-width: min(44rem, calc(100vw - 1.5rem)) !important;
+  padding: 0.5rem 0.65rem !important;
+  border-radius: 0.95rem !important;
+  background: var(--bezel-surface) !important;
+  border: 1px solid var(--bezel-border-strong) !important;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62) !important;
+  color: var(--bezel-cream) !important;
+  flex-wrap: wrap !important;
+  overflow: visible !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  z-index: 1130;
+}
+
+.y2k-command-dock__bar--unified .dyn-notch-quick-picks__label {
+  color: var(--bezel-muted);
+}
+
+.y2k-command-dock__bar--unified .dyn-notch-quick-picks__chip {
+  background: var(--bezel-surface-elevated) !important;
+  border-color: var(--bezel-border-strong) !important;
+  color: var(--bezel-cream) !important;
+  box-shadow: none !important;
+}
+
+.y2k-command-dock__bar--unified .dyn-notch-quick-picks__chip:hover {
+  background: #263147 !important;
+  border-color: var(--bezel-gold) !important;
+  color: #ffffff !important;
+}
+
+.y2k-command-dock__bar--unified .dyn-notch-quick-picks__chip.is-active {
+  background: var(--bezel-gold) !important;
+  border-color: var(--bezel-gold) !important;
+  color: #11151f !important;
+}
+
+/* Profiles controls on the right edge of the unified top bar */
+.y2k-command-dock__bar--unified .frame-corner-profiles [role="group"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.y2k-command-dock__bar--unified .frame-corner-profiles .profile-switcher-btn {
+  min-width: 2.55rem;
+  height: 2.55rem;
+  border-radius: 0.72rem;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(245, 238, 220, 0.14);
+}
+
+.y2k-command-dock__bar--unified .frame-corner-profiles .profile-switcher-btn:hover:not(:disabled) {
+  background: rgba(245, 238, 220, 0.12);
+  border-color: rgba(245, 238, 220, 0.3);
+}
+
+.y2k-command-dock__bar--unified .frame-corner-profiles .profile-switcher-btn[data-current="true"] {
+  border-color: rgba(245, 196, 81, 0.65);
+  background: rgba(245, 196, 81, 0.14);
+}
+
+/* Active filter tags ribbon sits cleanly below the top bar when closed */
+.y2k-command-dock__bar--unified .movie-wall-filters__tags {
+  position: fixed !important;
+  top: calc(var(--frame-top-edge, 2px) + var(--top-bar-height) + 0.5rem) !important;
+  bottom: auto !important;
+  left: calc(var(--frame-left-edge, 5px) + 0.85rem) !important;
+  right: auto !important;
+  max-width: calc(100vw - 2rem);
+  z-index: 1090;
+}
+
+/* Poster grid clears the unified top bar cleanly and reclaims bottom edge space */
+body:has(.y2k-command-dock__bar--unified) .movie-library-grid__canvas {
+  padding-top: calc(var(--frame-top-edge, 2px) + var(--top-bar-height) + 16px) !important;
+  padding-bottom: calc(var(--frame-bottom-edge, 5px) + 20px) !important;
+}
+
+/* Toast notifications sit cleanly above bottom-left bezel and harmonize with dark charcoal theme */
+body:has(.y2k-command-dock__bar--unified) .navbar-toast-viewport {
+  bottom: calc(var(--frame-bottom-edge, 5px) + 1rem);
+  left: calc(var(--frame-left-edge, 5px) + 1rem);
+}
+
+:root:is(
+  [data-active-notch],
+  [data-multi-notch-expanded],
+  :has(.account-pin-viewport[data-expanded="true"]),
+  :has(.top-frame-panels[data-expanded="true"])
+) .toast-notification {
+  --toast-bg: linear-gradient(180deg, #1b2334 0%, #131824 100%);
+  --toast-border: rgba(245, 196, 81, 0.34);
+  --toast-text: #f8f4e8;
+  --toast-muted: #cbd5e1;
+  --toast-action-bg: #f5c451;
+  --toast-action-bg-hover: #fde047;
+  --toast-action-border: #f5c451;
+  --toast-action-text: #11151f;
+  --toast-dismiss-hover-bg: rgba(255, 255, 255, 0.12);
+  --toast-shadow: 0 14px 36px rgba(0, 0, 0, 0.58);
+}
+
+/* --------------------------------------------------------------------------
+   3. Elevated Dark Slate Drawers (Filters, Games, Messages, Add, Profiles, PIN)
+   -------------------------------------------------------------------------- */
+
+.y2k-command-dock:has(.y2k-command-dock__bar--unified) .top-frame-panels {
+  position: fixed !important;
+  top: calc(var(--frame-top-edge, 2px) + var(--top-bar-height) + 0.55rem) !important;
+  bottom: auto !important;
+  left: calc(var(--frame-left-edge, 5px) + 0.75rem) !important;
+  right: auto !important;
+  translate: none !important;
+  width: min(39rem, calc(100vw - 1.5rem - 2 * var(--tv-safe-x, 0px))) !important;
+  max-height: calc(100dvh - var(--top-bar-height) - 2rem - 2 * var(--tv-safe-y, 0px)) !important;
+  border-radius: 1.15rem !important;
+  background: var(--bezel-surface) !important;
+  border: 1px solid var(--bezel-border-strong) !important;
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.68),
+    0 0 0 1px rgba(245, 196, 81, 0.08) !important;
+  color: var(--bezel-cream) !important;
+  z-index: 1130;
+}
+
+.y2k-command-dock:has(.y2k-command-dock__bar--unified)[data-panel-origin="games"] .top-frame-panels,
+.y2k-command-dock:has(.y2k-command-dock__bar--unified)[data-panel-origin="picker"] .top-frame-panels,
+.y2k-command-dock:has(.y2k-command-dock__bar--unified)[data-panel-origin="messages"] .top-frame-panels {
+  left: 50% !important;
+  right: auto !important;
+  translate: -50% 0 !important;
+  width: min(34rem, calc(100vw - 1.5rem - 2 * var(--tv-safe-x, 0px))) !important;
+}
+
+.y2k-command-dock:has(.y2k-command-dock__bar--unified)[data-panel-origin="add"] .top-frame-panels {
+  left: auto !important;
+  right: calc(var(--frame-right-edge, 5px) + 0.75rem) !important;
+  translate: none !important;
+  width: min(34rem, calc(100vw - 1.5rem - 2 * var(--tv-safe-x, 0px))) !important;
+}
+
+.y2k-command-dock:has(.y2k-command-dock__bar--unified) .top-frame-panels[data-expanded="false"] {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Keep portaled drawer content strictly synced to the drawer shell width */
+.y2k-command-dock:has(.y2k-command-dock__bar--unified) .top-frame-panels .top-frame-panels__content,
+.y2k-command-dock:has(.y2k-command-dock__bar--unified) .top-frame-panels .top-frame-panel,
+.y2k-command-dock:has(.y2k-command-dock__bar--unified) .top-frame-panels :is(
+  .movie-wall-filters__panel.settings-menu,
+  .frame-games-menu,
+  .frame-messages-panel,
+  .frame-movie-picker
+) {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Shared panel headings & close buttons on dark charcoal surface */
+.top-frame-panels .frame-panel-heading h2 {
+  color: var(--bezel-cream);
+}
+
+.top-frame-panels .frame-panel-heading button {
+  background: var(--bezel-surface-elevated);
+  border-color: var(--bezel-border-strong);
+  color: var(--bezel-cream);
+}
+
+.top-frame-panels .frame-panel-heading button:hover {
+  background: #273248;
+  border-color: var(--bezel-gold);
+  color: #ffffff;
+}
+
+.top-frame-panels .frame-panel-heading button.frame-panel-heading__switch {
+  background: var(--bezel-surface-elevated) !important;
+  border-color: var(--bezel-border-strong) !important;
+  color: var(--bezel-cream) !important;
+}
+
+.top-frame-panels .frame-panel-heading button.frame-panel-heading__switch:hover {
+  background: #273248 !important;
+  border-color: var(--bezel-gold) !important;
+}
+
+/* Messages & Movie Picker panels on dark charcoal */
+.top-frame-panels .frame-messages-panel,
+.top-frame-panels .frame-movie-picker {
+  color: var(--bezel-cream);
+}
+
+.top-frame-panels .frame-movie-picker {
+  --color-surface-0: #141923;
+  --color-surface-1: #1c2434;
+  --color-text-primary: #f5f0e2;
+  --color-text-secondary: #cbd5e1;
+  --color-accent: #f5c451;
+}
+
+.top-frame-panels .frame-movie-picker .spin-wheel-shell {
+  color: var(--bezel-cream) !important;
+}
+
+/* Profiles dropdown & PIN sheet open cleanly downward from top-right */
+.y2k-command-dock__bar--unified .frame-corner-profiles .profile-settings-menu {
+  top: calc(100% + 0.65rem) !important;
+  bottom: auto !important;
+  right: 0 !important;
+  transform-origin: top right !important;
+  background: var(--bezel-surface) !important;
+  border: 1px solid var(--bezel-border-strong) !important;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.68) !important;
+  color: var(--bezel-cream) !important;
+}
+
+.y2k-command-dock__bar--unified .frame-corner-profiles .profile-settings-menu::before {
+  display: none !important;
+}
+
+.y2k-command-dock__bar--unified .frame-corner-profiles .profile-settings-title {
+  color: var(--bezel-cream) !important;
+}
+
+.y2k-command-dock__bar--unified .frame-corner-profiles .profile-settings-subtitle {
+  color: var(--bezel-muted) !important;
+}
+
+.y2k-command-dock__bar--unified .frame-corner-profiles .profile-settings-action-btn {
+  background: var(--bezel-surface-elevated);
+  border: 1px solid var(--bezel-border-strong);
+  color: var(--bezel-cream);
+}
+
+.y2k-command-dock__bar--unified .frame-corner-profiles .profile-settings-action-btn:hover {
+  background: #273248;
+  border-color: var(--bezel-gold);
+}
+
+body:has(.y2k-command-dock__bar--unified) .account-pin-viewport {
+  top: calc(var(--frame-top-edge, 2px) + var(--top-bar-height) + 0.55rem) !important;
+  bottom: auto !important;
+  right: calc(var(--frame-right-edge, 5px) + 0.75rem) !important;
+  left: auto !important;
+  border-radius: 1.15rem;
+  z-index: 1140;
+}
+
+body:has(.y2k-command-dock__bar--unified) .account-pin-viewport[data-expanded="true"] {
+  background: var(--bezel-surface);
+  border: 1px solid var(--bezel-border-strong);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+}
+
+body:has(.y2k-command-dock__bar--unified) .account-corner-pin-sheet > section,
+body:has(.y2k-command-dock__bar--unified) .account-corner-pin-sheet #pin-dialog-title,
+body:has(.y2k-command-dock__bar--unified) .account-corner-pin-sheet #profile-chooser-title {
+  color: var(--bezel-cream) !important;
+}
+
+body:has(.y2k-command-dock__bar--unified) .account-corner-pin-sheet #pin-dialog-desc,
+body:has(.y2k-command-dock__bar--unified) .account-corner-pin-sheet #profile-chooser-desc {
+  color: var(--bezel-muted) !important;
+}
+
+body:has(.y2k-command-dock__bar--unified) .account-corner-pin-sheet button,
+body:has(.y2k-command-dock__bar--unified) .account-corner-pin-sheet .profile-chooser-card,
+body:has(.y2k-command-dock__bar--unified) .account-corner-pin-sheet .pin-dialog-switch-user {
+  background: var(--bezel-surface-elevated) !important;
+  border-color: var(--bezel-border-strong) !important;
+  color: var(--bezel-cream) !important;
+}
+
+body:has(.y2k-command-dock__bar--unified) .account-corner-pin-sheet button:hover:not(:disabled),
+body:has(.y2k-command-dock__bar--unified) .account-corner-pin-sheet .profile-chooser-card:hover:not(:disabled) {
+  background: #273248 !important;
+  border-color: var(--bezel-gold) !important;
+  color: #ffffff !important;
+}
+
+body:has(.y2k-command-dock__bar--unified) .account-corner-pin-sheet .profile-chooser-card__name {
+  color: var(--bezel-cream) !important;
+}
+
+body:has(.y2k-command-dock__bar--unified) .account-corner-pin-sheet .profile-chooser-card__meta {
+  color: var(--bezel-muted) !important;
+}
+
+body:has(.y2k-command-dock__bar--unified) .account-corner-pin-sheet .profile-chooser-card__kbd {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: var(--bezel-cream);
+}
+
+body:has(.y2k-command-dock__bar--unified) .account-corner-pin-sheet .pin-digit-slot {
+  background: var(--bezel-surface-well);
+  border-color: var(--bezel-border-strong);
+}
+
+body:has(.y2k-command-dock__bar--unified) .account-corner-pin-sheet .pin-digit-slot[data-active="true"],
+body:has(.y2k-command-dock__bar--unified) .account-corner-pin-sheet .pin-digit-slot[data-filled="true"] {
+  border-color: var(--bezel-gold);
+  background: #1d2638;
+}
+
+body:has(.y2k-command-dock__bar--unified) .account-corner-pin-sheet .pin-digit-slot > span {
+  background: var(--bezel-gold);
+}
+
+/* --------------------------------------------------------------------------
+   4. High-Contrast Settings Panel, Distinct "Both of you" Chips & Footer
+   -------------------------------------------------------------------------- */
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu {
+  --settings-ink: #f8f4e8;
+  --settings-muted: #cbd5e1;
+  --settings-line: rgba(245, 238, 220, 0.16);
+  --settings-on: #f5c451;
+  --fun-gold: #f5c451;
+  --fun-gold-deep: #fcd34d;
+  --fun-aaron: #7dd3fc;
+  --fun-aaron-fill: #38bdf8;
+  --fun-aaron-soft: rgba(56, 189, 248, 0.14);
+  --fun-electra: #f9a8d4;
+  --fun-electra-fill: #f472b6;
+  --fun-electra-soft: rgba(244, 114, 182, 0.14);
+  color: var(--settings-ink);
+  padding: 0.9rem 1rem 1rem;
+  gap: 0.8rem;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__title {
+  color: #f8f4e8;
+  font-weight: 850;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__result {
+  color: #cbd5e1;
+  font-weight: 650;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__close {
+  background: var(--bezel-surface-elevated);
+  border: 1px solid var(--bezel-border-strong);
+  color: var(--settings-ink);
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__close:hover {
+  background: #273248;
+  border-color: var(--bezel-gold);
+  color: #ffffff;
+}
+
+/* Keep the praised Filters | Genres & Sort | Preferences segmented bar crisp on dark slate */
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__tabs {
+  background: var(--bezel-surface-well);
+  border: 1px solid var(--bezel-border);
+  border-radius: 0.85rem;
+  padding: 0.25rem;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__tab-btn {
+  color: #cbd5e1;
+  font-weight: 750;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__tab-btn:hover {
+  color: #ffffff;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__tab-btn.is-active,
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__tab-btn.is-active:hover:not(:disabled),
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__tab-btn.is-active svg {
+  color: #11151f !important;
+  stroke: #11151f !important;
+  opacity: 1 !important;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__tab-pill {
+  background: var(--bezel-cream) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+/* Section headings: all >= 10:1 WCAG AA/AAA contrast on #141923 */
+.top-frame-panels .movie-wall-filters__panel.settings-menu #settings-menu-status {
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  overflow: visible !important;
+  clip-path: none !important;
+  white-space: normal !important;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__section[data-tone="status"] {
+  --tone: #fcd34d;
+  --tone-soft: rgba(252, 211, 77, 0.12);
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__section[data-tone="people"] {
+  --tone: #d8b4fe;
+  --tone-soft: rgba(216, 180, 254, 0.12);
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__section[data-tone="format"] {
+  --tone: #5eead4;
+  --tone-soft: rgba(94, 234, 212, 0.12);
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__section[data-tone="sort"] {
+  --tone: #c4b5fd;
+  --tone-soft: rgba(196, 181, 253, 0.12);
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__section[data-tone="genre"] {
+  --tone: #fdba74;
+  --tone-soft: rgba(253, 186, 116, 0.12);
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__label {
+  color: var(--tone, #fcd34d) !important;
+  font-size: 0.78rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__label::before {
+  background: var(--tone, #fcd34d);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--tone, #fcd34d) 55%, transparent);
+}
+
+/* Distinct bordered "Both of you" clickable filter chips */
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  width: 100%;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.95rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0.85rem;
+  border: 1.5px solid rgba(245, 238, 220, 0.22);
+  background: var(--bezel-surface-elevated);
+  color: #f8f4e8;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    transform 140ms ease,
+    box-shadow 150ms ease;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chip:hover {
+  background: #253046;
+  border-color: rgba(245, 196, 81, 0.55);
+  transform: translateY(-1px);
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chip.is-empty:not(.is-active) {
+  opacity: 0.58;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chip .settings-menu__status-art {
+  width: 2.75rem;
+  height: 1.65rem;
+  flex: 0 0 auto;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chip .settings-menu__count {
+  font-size: 0.84rem;
+  font-weight: 800;
+  padding: 0.12rem 0.42rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Unmistakable active fills for Queue / Watching / Seen */
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chip.is-active[data-status-tone="queue"] {
+  background: #f5c451;
+  border-color: #fde68a;
+  color: #11151f;
+  box-shadow: 0 6px 18px rgba(245, 196, 81, 0.3);
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chip.is-active[data-status-tone="watching"] {
+  background: #2dd4bf;
+  border-color: #99f6e4;
+  color: #07191d;
+  box-shadow: 0 6px 18px rgba(45, 212, 191, 0.28);
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chip.is-active[data-status-tone="seen"] {
+  background: #4ade80;
+  border-color: #bbf7d0;
+  color: #07190e;
+  box-shadow: 0 6px 18px rgba(74, 222, 128, 0.28);
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chip.is-active .settings-menu__count {
+  background: rgba(15, 23, 42, 0.18);
+  color: inherit;
+}
+
+/* Aaron & Electra high-contrast rows */
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__person.is-aaron {
+  --tone: #7dd3fc;
+  --tone-fill: #38bdf8;
+  --tone-soft: rgba(56, 189, 248, 0.14);
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__person.is-electra {
+  --tone: #f9a8d4;
+  --tone-fill: #f472b6;
+  --tone-soft: rgba(244, 114, 182, 0.14);
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__person-name {
+  color: var(--tone) !important;
+  font-weight: 850;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__person .settings-menu__avatar {
+  background: rgba(15, 23, 42, 0.85);
+  box-shadow: 0 0 0 2px var(--tone);
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__section[data-tone] .settings-menu__seg,
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__person .settings-menu__seg {
+  background: var(--bezel-surface-well) !important;
+  border: 1px solid color-mix(in srgb, var(--tone) 38%, rgba(255, 255, 255, 0.14)) !important;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__seg .settings-menu__opt {
+  color: #e2e8f0 !important;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__seg .settings-menu__opt:hover:not(.is-active) {
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__section[data-tone] .settings-menu__pill {
+  background: var(--tone) !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__person .settings-menu__pill {
+  background: var(--tone-fill) !important;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__seg .settings-menu__opt.is-active {
+  color: #0b111e !important;
+  font-weight: 850;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__person .settings-menu__picked {
+  background: var(--bezel-surface-elevated);
+  border: 1.5px solid color-mix(in srgb, var(--tone) 42%, rgba(255, 255, 255, 0.16));
+  color: #f1f5f9;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__person .settings-menu__picked:hover:not(.is-active) {
+  background: #253046;
+  border-color: var(--tone);
+  color: #ffffff;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__person .settings-menu__picked.is-active {
+  background: var(--tone-fill) !important;
+  border-color: var(--tone) !important;
+  color: #0b111e !important;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__picked svg {
+  color: #f5c451;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__picked.is-active svg {
+  color: #0b111e;
+  fill: #0b111e;
+}
+
+/* Genre chips & Preferences switches on deep dark slate */
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__genres-toggle {
+  background: var(--bezel-surface-elevated);
+  border: 1px solid var(--bezel-border-strong);
+  color: #f8f4e8;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__chip {
+  background: hsl(var(--chip-hue) 30% 18%) !important;
+  border-color: hsl(var(--chip-hue) 58% 64% / 0.45) !important;
+  color: hsl(var(--chip-hue) 88% 92%) !important;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__chip:hover:not(:disabled) {
+  background: hsl(var(--chip-hue) 36% 24%) !important;
+  border-color: hsl(var(--chip-hue) 78% 72% / 0.8) !important;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__chip.is-active {
+  background: hsl(var(--chip-hue) 80% 68%) !important;
+  border-color: hsl(var(--chip-hue) 90% 82%) !important;
+  color: #0b111e !important;
+  box-shadow: 0 3px 12px hsl(var(--chip-hue) 70% 50% / 0.35);
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__chip .settings-menu__count {
+  background: rgba(255, 255, 255, 0.14);
+  color: inherit;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__chip.is-active .settings-menu__count {
+  background: rgba(11, 17, 30, 0.18);
+  color: #0b111e;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-switch {
+  background: var(--bezel-surface-elevated) !important;
+  border-color: var(--bezel-border-strong) !important;
+  color: var(--settings-ink) !important;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-switch.is-on {
+  border-color: rgba(94, 234, 212, 0.55) !important;
+  background: rgba(45, 212, 191, 0.14) !important;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__outline-key {
+  color: #cbd5e1;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__outline-aaron {
+  color: #7dd3fc;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__outline-electra {
+  color: #f9a8d4;
+}
+
+/* Anchored Reset filters footer */
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 0.65rem;
+  margin-top: 0.15rem;
+  border-top: 1px solid var(--bezel-border);
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.35rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: 0.72rem;
+  border: 1.5px solid rgba(248, 113, 113, 0.48);
+  background: rgba(248, 113, 113, 0.14);
+  color: #fecaca;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__reset-btn:hover {
+  background: rgba(248, 113, 113, 0.26);
+  border-color: #f87171;
+  color: #ffffff;
+}
+
+/* --------------------------------------------------------------------------
+   5. Games Launcher Cards, Roulette Wheel Art & Right Chevrons
+   -------------------------------------------------------------------------- */
+
+.top-frame-panels .frame-games-menu {
+  color: var(--bezel-cream);
+  padding: 0.9rem 1rem 1rem;
+}
+
+.top-frame-panels .frame-games-menu__item {
+  background: #f4efe2 !important;
+  border: 1.5px solid rgba(245, 238, 220, 0.55) !important;
+  color: #14130e !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+.top-frame-panels .frame-games-menu__item:hover {
+  background: #fffcf4 !important;
+  border-color: var(--bezel-gold) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+
+.top-frame-panels .frame-games-menu__title {
+  color: #14130e !important;
+}
+
+.top-frame-panels .frame-games-menu__desc {
+  color: #3f3b31 !important;
+}
+
+.top-frame-panels .frame-games-menu__art--wheel {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.45rem;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
+}
+
+.top-frame-panels .frame-games-menu__chevron {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: rgba(20, 19, 14, 0.56);
+  transition: transform 150ms ease, color 150ms ease;
+}
+
+.top-frame-panels .frame-games-menu__item:is(:hover, :focus-visible) .frame-games-menu__chevron {
+  transform: translateX(3px);
+  color: #14130e;
+}
+
+.top-frame-panels .frame-activities-tabs {
+  background: var(--bezel-surface-well);
+  border-color: var(--bezel-border);
+}
+
+.top-frame-panels .frame-activities-tabs__tab {
+  color: var(--bezel-muted);
+}
+
+.top-frame-panels .frame-activities-tabs__tab[aria-selected="true"] {
+  background: var(--bezel-cream);
+  color: #11151f;
+}
+
+/* Add autocomplete listbox contrast on dark slate */
+.y2k-command-dock:has(.y2k-command-dock__bar--unified) .top-frame-panels [role="listbox"] {
+  background: transparent;
+  color: var(--bezel-cream);
+}
+
+/* --------------------------------------------------------------------------
+   6. Mobile Responsive Top Bar (<= 640px, compact single row, zero overflow)
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 768px) {
+  :root[data-active-notch] .y2k-command-dock .y2k-command-dock__bar.y2k-command-dock__bar--unified:has(.y2k-library-search.is-expanded) > [data-notch-slot]:not([data-notch-slot="search"]),
+  :root .y2k-command-dock .y2k-command-dock__bar.y2k-command-dock__bar--unified:has(.y2k-library-search.is-expanded) > :not([data-notch-slot="search"]):not(.navbar-toast-viewport),
+  :root[data-active-notch] .y2k-command-dock .y2k-command-dock__bar.y2k-command-dock__bar--unified:has(.y2k-add-form.is-expanded) > [data-notch-slot]:not([data-notch-slot="add"]),
+  :root .y2k-command-dock .y2k-command-dock__bar.y2k-command-dock__bar--unified:has(.y2k-add-form.is-expanded) > :not([data-notch-slot="add"]):not(.navbar-toast-viewport) {
+    display: none !important;
+  }
+
+  :root .y2k-command-dock .y2k-command-dock__bar.y2k-command-dock__bar--unified .y2k-symbol-control.is-expanded {
+    flex: 1 1 100% !important;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+  :root {
+    --top-bar-height: 3.3rem;
+  }
+
+  .y2k-command-dock .y2k-command-dock__bar.y2k-command-dock__bar--unified {
+    gap: 0.3rem;
+    padding: 0 0.45rem;
+  }
+
+  .y2k-command-dock__bar--unified .y2k-symbol-control__trigger.y2k-symbol-control__trigger--artwork,
+  .y2k-command-dock__bar--unified .movie-wall-filters__trigger.movie-wall-filters__trigger--artwork,
+  .y2k-command-dock__bar--unified .movie-wall-filters__trigger.movie-wall-filters__trigger--artwork:not([data-watch-status]),
+  .y2k-command-dock__bar--unified .y2k-command-dock__activities .frame-games-trigger {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    min-width: 2.75rem !important;
+    height: 2.55rem !important;
+    min-height: 2.55rem !important;
+    padding: 0 0.55rem !important;
+    margin: 0 !important;
+    gap: 0.3rem !important;
+    font-size: 0.78rem !important;
+  }
+
+  .y2k-command-dock__bar--unified .y2k-command-dock__activities .frame-messages-trigger {
+    display: none !important;
+  }
+
+  .y2k-command-dock__bar--unified .frame-corner-profiles .profile-switcher-btn {
+    min-width: 2.35rem;
+    width: 2.35rem;
+    height: 2.45rem;
+  }
+
+  .y2k-command-dock:has(.y2k-command-dock__bar--unified) .top-frame-panels,
+  .y2k-command-dock:has(.y2k-command-dock__bar--unified)[data-panel-origin="games"] .top-frame-panels,
+  .y2k-command-dock:has(.y2k-command-dock__bar--unified)[data-panel-origin="picker"] .top-frame-panels,
+  .y2k-command-dock:has(.y2k-command-dock__bar--unified)[data-panel-origin="messages"] .top-frame-panels,
+  .y2k-command-dock:has(.y2k-command-dock__bar--unified)[data-panel-origin="add"] .top-frame-panels {
+    left: 0.5rem !important;
+    right: 0.5rem !important;
+    translate: none !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+
+  .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chips {
+    gap: 0.4rem;
+  }
+
+  .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chip {
+    flex-wrap: wrap;
+    padding: 0.35rem 0.35rem;
+    min-height: 3.4rem;
+    font-size: 0.82rem;
+    gap: 0.2rem 0.3rem;
+  }
+
+  .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chip .settings-menu__status-art {
+    flex: 0 0 100%;
+    width: 2.5rem;
+    height: 1.45rem;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 460px) {
+  .y2k-command-dock__bar--unified :is(
+    .frame-command-label,
+    .movie-wall-filters__trigger-label,
+    .frame-games-trigger > span
+  ) {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+  }
+
+  .y2k-command-dock__bar--unified .y2k-symbol-control__trigger.y2k-symbol-control__trigger--artwork,
+  .y2k-command-dock__bar--unified .movie-wall-filters__trigger.movie-wall-filters__trigger--artwork,
+  .y2k-command-dock__bar--unified .y2k-command-dock__activities .frame-games-trigger {
+    padding: 0 0.5rem !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   7. 10-Foot TV / Projector Viewing Scale (.is-tv-runtime)
+   -------------------------------------------------------------------------- */
+
+.is-tv-runtime {
+  --top-bar-height: 4.65rem;
+}
+
+/* Cap poster grid at 5-6 columns for comfortable couch-distance scanning */
+.is-tv-runtime .movie-library-grid__canvas {
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 22px !important;
+  padding-top: calc(var(--frame-top-edge, 0px) + var(--top-bar-height) + 22px) !important;
+  padding-inline: 28px !important;
+  padding-bottom: 36px !important;
+}
+
+@media (max-width: 1360px) {
+  .is-tv-runtime .movie-library-grid__canvas {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 20px !important;
+  }
+}
+
+/* Larger 18-20px+ top bar typography & D-pad targets */
+.is-tv-runtime .y2k-command-dock .y2k-command-dock__bar.y2k-command-dock__bar--unified {
+  gap: 0.75rem;
+  padding: 0 1.4rem;
+}
+
+.is-tv-runtime .y2k-command-dock__bar--unified .y2k-symbol-control__trigger.y2k-symbol-control__trigger--artwork,
+.is-tv-runtime .y2k-command-dock__bar--unified .movie-wall-filters__trigger.movie-wall-filters__trigger--artwork,
+.is-tv-runtime .y2k-command-dock__bar--unified .y2k-command-dock__activities :is(.frame-games-trigger, .frame-messages-trigger) {
+  min-height: 3.35rem !important;
+  height: 3.35rem !important;
+  padding: 0 1.2rem !important;
+  gap: 0.65rem !important;
+  border-radius: 0.9rem !important;
+  font-size: 1.15rem !important;
+}
+
+.is-tv-runtime .y2k-command-dock__bar--unified :is(
+  .frame-command-art,
+  .movie-wall-filters__trigger-art,
+  .frame-games-art,
+  .frame-messages-art
+) {
+  width: 1.8rem !important;
+  height: 1.8rem !important;
+}
+
+.is-tv-runtime .y2k-command-dock__bar--unified .y2k-symbol-control.is-expanded {
+  height: 3.35rem !important;
+  max-width: 34rem;
+}
+
+.is-tv-runtime .y2k-command-dock__bar--unified .y2k-symbol-control .y2k-search-capsule__input {
+  font-size: 1.2rem !important;
+}
+
+.is-tv-runtime .y2k-command-dock__bar--unified .frame-corner-profiles .profile-switcher-btn {
+  min-width: 3.35rem;
+  height: 3.35rem;
+  border-radius: 0.9rem;
+}
+
+/* Wider centered Filters drawer with stacked rows & 18-22px+ legibility */
+.is-tv-runtime .y2k-command-dock:has(.y2k-command-dock__bar--unified)[data-panel-origin="filters"] .top-frame-panels {
+  left: 50% !important;
+  right: auto !important;
+  translate: -50% 0 !important;
+  width: min(56rem, calc(100vw - 3.5rem)) !important;
+}
+
+.is-tv-runtime .y2k-command-dock:has(.y2k-command-dock__bar--unified)[data-panel-origin="games"] .top-frame-panels,
+.is-tv-runtime .y2k-command-dock:has(.y2k-command-dock__bar--unified)[data-panel-origin="picker"] .top-frame-panels,
+.is-tv-runtime .y2k-command-dock:has(.y2k-command-dock__bar--unified)[data-panel-origin="messages"] .top-frame-panels {
+  width: min(44rem, calc(100vw - 3.5rem)) !important;
+}
+
+.is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu {
+  padding: 1.35rem 1.55rem 1.5rem;
+  gap: 1.15rem;
+  font-size: 1.15rem;
+}
+
+.is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__title {
+  font-size: 1.5rem;
+}
+
+.is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__result {
+  font-size: 1.125rem;
+}
+
+.is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__tab-btn {
+  min-height: 3.25rem;
+  font-size: 1.125rem;
+  padding: 0.45rem 1.15rem;
+}
+
+.is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__label {
+  font-size: 1.02rem;
+}
+
+.is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chips {
+  gap: 0.85rem;
+}
+
+.is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chip {
+  min-height: 3.85rem;
+  padding: 0.55rem 1rem;
+  font-size: 1.2rem;
+  gap: 0.65rem;
+  border-radius: 1rem;
+}
+
+.is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chip .settings-menu__status-art {
+  width: 3.5rem;
+  height: 2.1rem;
+}
+
+.is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chip .settings-menu__count {
+  font-size: 1.1rem;
+  padding: 0.16rem 0.55rem;
+}
+
+/* Stacked Aaron & Electra rows on TV so every filter chip is big and spacious */
+.is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__people {
+  gap: 0.85rem;
+}
+
+.is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__person {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.65rem 0.9rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 0.95rem;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--bezel-border);
+}
+
+.is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__person-name {
+  font-size: 1.15rem;
+  min-height: 2.6rem;
+}
+
+.is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__person .settings-menu__seg {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  width: 100%;
+  justify-content: space-between;
+}
+
+.is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__person .settings-menu__seg > .settings-menu__opt {
+  flex: 1 1 0;
+  justify-content: center;
+}
+
+.is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu :is(.settings-menu__opt, .settings-menu__chip, .settings-switch) {
+  min-height: 3.1rem;
+  padding-inline: 1.05rem;
+  font-size: 1.125rem;
+}
+
+.is-tv-runtime .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__reset-btn {
+  min-height: 3.1rem;
+  padding: 0.5rem 1.25rem;
+  font-size: 1.1rem;
+}
+
+/* TV Games rows */
+.is-tv-runtime .top-frame-panels .frame-games-menu__item {
+  min-height: 5.25rem;
+  padding: 0.85rem 1.15rem;
+}
+
+.is-tv-runtime .top-frame-panels .frame-games-menu__title {
+  font-size: 1.3rem;
+}
+
+.is-tv-runtime .top-frame-panels .frame-games-menu__desc {
+  font-size: 1.05rem;
+}
+
+.is-tv-runtime .top-frame-panels .frame-games-menu__chevron {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/* Ultra-high-contrast TV focus ring */
+.is-tv-runtime :is(
+  .y2k-command-dock__bar--unified,
+  .top-frame-panels,
+  .account-corner-pin-sheet
+) :focus-visible {
+  outline: 4px solid #f5c451 !important;
+  outline-offset: 4px !important;
+  box-shadow:
+    0 0 0 8px #0a0e17,
+    0 0 28px rgba(245, 196, 81, 0.55) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .y2k-command-dock__bar--unified *,
+  .top-frame-panels .movie-wall-filters__panel.settings-menu *,
+  .top-frame-panels .frame-games-menu__chevron {
+    transition: none !important;
+    animation: none !important;
+  }
+}

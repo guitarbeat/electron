@@ -335,6 +335,20 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
   const viewportHeight = viewportSize.height;
 
   const { tileWidth, tileHeight, gap, dynamicColumns } = React.useMemo(() => {
+    if (isTv) {
+      const cols = viewportWidth >= 1400 ? 6 : 5;
+      const tvGap = 22;
+      const width = Math.max(
+        180,
+        Math.min(280, Math.floor((viewportWidth - tvGap * (cols + 1)) / cols)),
+      );
+      return {
+        tileWidth: width,
+        tileHeight: Math.round(width * 1.5),
+        gap: tvGap,
+        dynamicColumns: cols,
+      };
+    }
     if (isMobile || isMobileViewportDimensions(viewportWidth, viewportHeight)) {
       const shortEdge = Math.min(viewportWidth, viewportHeight);
       const width = Math.max(144, Math.min(172, Math.round(shortEdge * 0.41)));
@@ -374,7 +388,7 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
       gap: 16,
       dynamicColumns: targetCols % 2 === 0 ? targetCols : targetCols + 1,
     };
-  }, [isMobile, viewportWidth, viewportHeight]);
+  }, [isMobile, isTv, viewportWidth, viewportHeight]);
 
   const collectionState = getWorkspaceCollectionState({
     itemCount: sections.queue.length + sections.completed.length,
