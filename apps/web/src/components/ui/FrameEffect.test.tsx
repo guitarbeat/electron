@@ -4,7 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import fs from "node:fs";
 import path from "node:path";
-import { FrameEffect, ViewportFrame } from "./index";
+import { FrameEffect, OrbitLoader, ViewportFrame } from "./index";
 
 describe("FrameEffect & ViewportFrame", () => {
   it("renders viewport frame overlay with default attributes", () => {
@@ -79,5 +79,30 @@ describe("FrameEffect & ViewportFrame", () => {
     expect(dynamicCss).not.toMatch(
       /\.viewport-frame(?::not\(\.viewport-frame--compact\))?::after\s*\{\s*display:\s*none;/,
     );
+  });
+
+  it("renders OrbitLoader fullViewport with a unified difference frame mask and separate color notch badge", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(OrbitLoader, { fullViewport: true }),
+    );
+    expect(html).toContain('class="orbit-loader__frame-mask"');
+    expect(html).toContain('class="orbit-loader__viewport-frame"');
+    expect(html).toContain('class="orbit-loader__top-notch"');
+    expect(html).toContain('class="orbit-loader__notch-badge"');
+  });
+
+  it("configures equal-thickness thicker curved difference border tokens during loading and transitions all border sides back", () => {
+    const chromeCss = fs.readFileSync(
+      path.resolve(__dirname, "../../app/styles/chrome-and-notches.css"),
+      "utf8",
+    );
+    expect(chromeCss).toContain("--frame-border-top-width: var(--frame-border-width);");
+    expect(chromeCss).toContain('[data-boot-loading="true"]');
+    expect(chromeCss).toContain("--frame-border-width: 20px;");
+    expect(chromeCss).toContain("--frame-border-top-width: 20px;");
+    expect(chromeCss).toContain("--frame-border-radius: 34px;");
+    expect(chromeCss).toContain("border-right-width 760ms");
+    expect(chromeCss).toContain("border-bottom-width 760ms");
+    expect(chromeCss).toContain("border-left-width 760ms");
   });
 });

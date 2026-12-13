@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { Button, Card, MediaCardPosterWrap } from "./Primitives";
-import { CheckIcon, CrossIcon, Spinner } from "@/common/Icons";
+import {
+  CheckIcon,
+  CrossIcon,
+  Spinner,
+  StremioIcon,
+  YoutubeIcon,
+} from "@/branding";
 import { useViewport } from "@/app/providers/ViewportProvider";
 import { colors, spacing, typography } from "@/theme/tokens";
 import { getStremioUrls, type StremioMediaObject } from "@/utils";
@@ -360,28 +366,6 @@ interface StremioButtonProps {
   className?: string;
 }
 
-const StremioIcon: React.FC<{ className?: string }> = ({ className = "" }) => (
-  <svg
-    viewBox="0 0 24 24"
-    width="18"
-    height="18"
-    className={`stremio-icon ${className}`.trim()}
-    aria-hidden="true"
-  >
-    <path
-      d="M12 1.8c.52 0 1.02.2 1.4.58l8.22 8.22a1.98 1.98 0 0 1 0 2.8l-8.22 8.22a1.98 1.98 0 0 1-2.8 0L2.38 13.4a1.98 1.98 0 0 1 0-2.8l8.22-8.22c.38-.38.88-.58 1.4-.58Z"
-      fill="currentColor"
-      fillOpacity="0.24"
-      stroke="currentColor"
-      strokeWidth="1.7"
-    />
-    <path
-      d="M9.6 8.05c0-.58.63-.94 1.13-.65l6.15 3.95c.45.29.45.95 0 1.24l-6.15 3.95c-.5.29-1.13-.07-1.13-.65V8.05Z"
-      fill="currentColor"
-    />
-  </svg>
-);
-
 export const StremioButton: React.FC<StremioButtonProps> = ({
   movie,
   variant = "pill",
@@ -467,19 +451,6 @@ export const StremioButton: React.FC<StremioButtonProps> = ({
     </a>
   );
 };
-
-const YoutubeIcon: React.FC<{ className?: string }> = ({ className = "" }) => (
-  <svg
-    viewBox="0 0 24 24"
-    width="18"
-    height="18"
-    fill="currentColor"
-    className={`stremio-icon ${className}`.trim()}
-    aria-hidden="true"
-  >
-    <path d="M21.582,6.186c-0.23-0.86-0.908-1.538-1.768-1.768C18.254,4,12,4,12,4S5.746,4,4.186,4.418c-0.86,0.23-1.538,0.908-1.768,1.768 C2,7.746,2,12,2,12s0,4.254,0.418,5.814c0.23,0.86,0.908,1.538,1.768,1.768C5.746,20,12,20,12,20s6.254,0,7.814-0.418 c0.86-0.23,1.538-0.908,1.768-1.768C22,16.254,22,12,22,12S22,7.746,21.582,6.186z M10,15.464V8.536L16,12L10,15.464z" />
-  </svg>
-);
 
 export const YoutubeButton: React.FC<{
   url: string;

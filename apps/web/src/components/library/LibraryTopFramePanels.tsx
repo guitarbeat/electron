@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronRight } from "lucide-react";
+import { FEATURE_COVER_ASSETS, SpinWheelArtIcon } from "@/branding";
 import { burstConfetti } from "@/components/movies/movieWallUtils";
 import { NotchPanel } from "@/components/notches";
 import { lazyWithRetry } from "@/utils/lazyWithRetry";
@@ -26,37 +27,6 @@ export interface LibraryTopFramePanelsProps {
   ) => void;
   onSwitchToSettings?: () => void;
 }
-
-const SpinWheelArtIcon: React.FC<{ className?: string }> = ({ className }) => (
-  <svg
-    viewBox="0 0 48 48"
-    width={40}
-    height={40}
-    className={className}
-    aria-hidden="true"
-    focusable="false"
-  >
-    <rect width="48" height="48" rx="10" fill="#171226" />
-    <circle cx="24" cy="25.5" r="17.5" fill="#1e1633" stroke="#f5c451" strokeWidth="2.4" />
-    <path d="M24 25.5 L24 9.5 A16 16 0 0 1 35.3 14.2 Z" fill="#ec4899" />
-    <path d="M24 25.5 L35.3 14.2 A16 16 0 0 1 40 25.5 Z" fill="#8b5cf6" />
-    <path d="M24 25.5 L40 25.5 A16 16 0 0 1 35.3 36.8 Z" fill="#0ea5e9" />
-    <path d="M24 25.5 L35.3 36.8 A16 16 0 0 1 24 41.5 Z" fill="#f43f5e" />
-    <path d="M24 25.5 L24 41.5 A16 16 0 0 1 12.7 36.8 Z" fill="#f59e0b" />
-    <path d="M24 25.5 L12.7 36.8 A16 16 0 0 1 8 25.5 Z" fill="#10b981" />
-    <path d="M24 25.5 L8 25.5 A16 16 0 0 1 12.7 14.2 Z" fill="#6366f1" />
-    <path d="M24 25.5 L12.7 14.2 A16 16 0 0 1 24 9.5 Z" fill="#fb7185" />
-    <g stroke="#fff8e1" strokeWidth="1" strokeOpacity="0.65">
-      <line x1="24" y1="9.5" x2="24" y2="41.5" />
-      <line x1="8" y1="25.5" x2="40" y2="25.5" />
-      <line x1="12.7" y1="14.2" x2="35.3" y2="36.8" />
-      <line x1="35.3" y1="14.2" x2="12.7" y2="36.8" />
-    </g>
-    <circle cx="24" cy="25.5" r="5.2" fill="#171226" stroke="#f5c451" strokeWidth="1.8" />
-    <circle cx="24" cy="25.5" r="2.2" fill="#fef08a" />
-    <polygon points="24,13.5 19.6,5.5 28.4,5.5" fill="#fef08a" stroke="#92400e" strokeWidth="1.2" strokeLinejoin="round" />
-  </svg>
-);
 
 const ActivitiesTabSwitcher: React.FC<{
   activeTab: "games" | "messages";
@@ -134,7 +104,7 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
           >
             <img
               className="frame-games-menu__art frame-games-menu__art--cover"
-              src="/movie-quiz-cover.svg"
+              src={FEATURE_COVER_ASSETS.quiz}
               alt=""
               aria-hidden="true"
               width={400}
@@ -164,7 +134,7 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
           >
             <img
               className="frame-games-menu__art frame-games-menu__art--cover"
-              src="/movie-spin-cover.svg"
+              src={FEATURE_COVER_ASSETS.spin}
               alt=""
               aria-hidden="true"
               width={400}

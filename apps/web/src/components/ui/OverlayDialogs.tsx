@@ -24,6 +24,7 @@ import {
   zIndex,
   motion as motionToken,
 } from "@/theme/tokens";
+import { CrossIcon } from "@/branding";
 
 // ─── ConfirmDialog ────────────────────────────────────────────────────────────
 
@@ -277,20 +278,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
         if (!closeDisabled) e.currentTarget.style.transform = "scale(1.05)";
       }}
     >
-      <svg
-        width={20}
-        height={20}
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M6 18L18 6M6 6l12 12"
-        />
-      </svg>
+      <CrossIcon size={20} />
     </button>
   );
 

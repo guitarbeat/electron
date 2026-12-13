@@ -25,9 +25,9 @@ it("keeps portalled filter interactions inside the expanding frame until closed"
   fireEvent.click(screen.getByRole("button", { name: "Filters", exact: true }));
   const dialog = screen.getByRole("dialog", { name: "Filters & Settings" });
   expect(container.querySelector(".top-frame-panels")).toContainElement(dialog);
-  // The menu is housed in the unified top bar filters trigger.
+  // The menu is housed in the bottom-left dynamic notch.
   expect(dialog).toHaveAttribute("data-notch-panel", "settings");
-  expect(screen.getByRole("button", { name: "Filters", exact: true })).toHaveAttribute("data-notch-trigger", "top");
+  expect(screen.getByRole("button", { name: "Filters", exact: true })).toHaveAttribute("data-notch-trigger", "bottom");
   expect(screen.getByRole("button", { name: "Filters", exact: true })).toHaveAttribute("aria-controls", "movie-wall-filter-panel");
   fireEvent.pointerDown(dialog);
   expect(dialog).toBeInTheDocument();

@@ -9,6 +9,14 @@ import { SuggestionCard } from "./SuggestionCard";
 import { MovieCard } from "./MovieCard";
 import { SettingsSwitch } from "./shared";
 import { MovieWallFilters } from "./MovieWallFilters";
+import { WallLayoutControls } from "./WallLayoutControls";
+import {
+  applyWallLayoutToDriftMetrics,
+  clampWallColumns,
+  readStoredWallLayout,
+  writeStoredWallLayout,
+  type WallLayoutPreferences,
+} from "./wallLayout";
 import LibrarySearch from "@/components/library/LibrarySearch";
 import {
   catalogLoadFailed,
@@ -143,6 +151,10 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
     setDimWatchedState(next);
     writeStoredBoolean("movies-dim-watched", next);
   };
+  const [wallLayout, setWallLayoutState] = React.useState<WallLayoutPreferences>(() =>
+    readStoredWallLayout(),
+  );
+  const [measuredGridColumns, setMeasuredGridColumns] = React.useState<number | null>(null);
   const wallContainerRef = React.useRef<HTMLDivElement | null>(null);
   const gridContainerRef = React.useRef<HTMLDivElement | null>(null);
   const gridCanvasRef = React.useRef<HTMLDivElement | null>(null);
@@ -210,7 +222,16 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
         },
       );
     });
-  }, [openMovieIds, closingMovieIds]);
+  }, [openMovieIds, closingMovieIds, wallLayout]);
+
+  const handleWallLayoutChange = React.useCallback(
+    (next: WallLayoutPreferences) => {
+      snapshotGridPositions();
+      setWallLayoutState(next);
+      writeStoredWallLayout(next);
+    },
+    [snapshotGridPositions],
+  );
 
   const openMovieDetails = React.useCallback(
     (movie: Movie, origin?: MovieTransitionOrigin | null) => {
@@ -334,7 +355,26 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
   const viewportWidth = viewportSize.width;
   const viewportHeight = viewportSize.height;
 
+  const effectiveWallColumns = React.useMemo(
+    () => clampWallColumns(wallLayout.columns, { isMobile, isTv }),
+    [wallLayout.columns, isMobile, isTv],
+  );
+
+  React.useLayoutEffect(() => {
+    if (view !== "grid" || typeof window === "undefined") return;
+    const canvas = gridCanvasRef.current;
+    if (!canvas) return;
+    const raw = window.getComputedStyle(canvas).gridTemplateColumns;
+    if (!raw || raw === "none") return;
+    const count = raw.trim().split(/\s+/).filter(Boolean).length;
+    if (count > 0) {
+      setMeasuredGridColumns(count);
+    }
+  }, [view, wallLayout, viewportWidth, viewportHeight, isMobile, isTv, sections.queue.length, sections.completed.length]);
+
   const { tileWidth, tileHeight, gap, dynamicColumns } = React.useMemo(() => {
+    const mobileWall = isMobile || isMobileViewportDimensions(viewportWidth, viewportHeight);
+    let base: { tileWidth: number; tileHeight: number; gap: number; dynamicColumns: number };
     if (isTv) {
       const cols = viewportWidth >= 1400 ? 6 : 5;
       const tvGap = 22;
@@ -342,53 +382,57 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
         180,
         Math.min(280, Math.floor((viewportWidth - tvGap * (cols + 1)) / cols)),
       );
-      return {
+      base = {
         tileWidth: width,
         tileHeight: Math.round(width * 1.5),
         gap: tvGap,
         dynamicColumns: cols,
       };
-    }
-    if (isMobile || isMobileViewportDimensions(viewportWidth, viewportHeight)) {
+    } else if (mobileWall) {
       const shortEdge = Math.min(viewportWidth, viewportHeight);
       const width = Math.max(144, Math.min(172, Math.round(shortEdge * 0.41)));
       const cols = viewportWidth > viewportHeight ? Math.max(4, Math.min(6, Math.floor(viewportWidth / (width + 12)))) : 4;
-      return {
+      base = {
         tileWidth: width,
         tileHeight: Math.round(width * 1.5),
         gap: 12,
         dynamicColumns: cols,
       };
-    }
-    if (viewportWidth < 1024) {
+    } else if (viewportWidth < 1024) {
       const slotW = 112; // 98px card + 14px gap (6-8 cols on tablet/small screen)
       const targetCols = Math.max(6, Math.floor(viewportWidth / slotW));
-      return {
+      base = {
         tileWidth: 98,
         tileHeight: 147,
         gap: 14,
         dynamicColumns: targetCols % 2 === 0 ? targetCols : targetCols + 1,
       };
-    }
-    if (viewportWidth < 1600) {
+    } else if (viewportWidth < 1600) {
       const slotW = 126; // 112px card + 14px gap (8-10 cols on desktop)
       const targetCols = Math.max(8, Math.floor(viewportWidth / slotW));
-      return {
+      base = {
         tileWidth: 112,
         tileHeight: 168,
         gap: 14,
         dynamicColumns: targetCols % 2 === 0 ? targetCols : targetCols + 1,
       };
+    } else {
+      const slotW = 136; // 120px card + 16px gap (10-14+ cols on large displays)
+      const targetCols = Math.max(10, Math.floor(viewportWidth / slotW));
+      base = {
+        tileWidth: 120,
+        tileHeight: 180,
+        gap: 16,
+        dynamicColumns: targetCols % 2 === 0 ? targetCols : targetCols + 1,
+      };
     }
-    const slotW = 136; // 120px card + 16px gap (10-14+ cols on large displays)
-    const targetCols = Math.max(10, Math.floor(viewportWidth / slotW));
-    return {
-      tileWidth: 120,
-      tileHeight: 180,
-      gap: 16,
-      dynamicColumns: targetCols % 2 === 0 ? targetCols : targetCols + 1,
-    };
-  }, [isMobile, isTv, viewportWidth, viewportHeight]);
+    return applyWallLayoutToDriftMetrics(
+      base,
+      { ...wallLayout, columns: effectiveWallColumns },
+      viewportWidth,
+      mobileWall,
+    );
+  }, [isMobile, isTv, viewportWidth, viewportHeight, wallLayout, effectiveWallColumns]);
 
   const collectionState = getWorkspaceCollectionState({
     itemCount: sections.queue.length + sections.completed.length,
@@ -920,7 +964,24 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
         className={isMobile ? "movies-wall-container movies-wall-container--mobile" : "movies-wall-container"}
         data-show-badges={showBadges}
         data-dim-watched={dimWatched}
-        style={{ position: "relative", width: "100%", height: "100%", flex: 1, overflow: "hidden", borderRadius: 0 }}
+        data-wall-density={wallLayout.density}
+        data-wall-gap={wallLayout.gap}
+        data-wall-corners={wallLayout.corners}
+        data-wall-captions={wallLayout.captions}
+        data-wall-custom-cols={effectiveWallColumns !== null ? "true" : undefined}
+        style={
+          {
+            position: "relative",
+            width: "100%",
+            height: "100%",
+            flex: 1,
+            overflow: "hidden",
+            borderRadius: 0,
+            ...(effectiveWallColumns !== null
+              ? { "--wall-custom-cols": String(effectiveWallColumns) }
+              : {}),
+          } as React.CSSProperties
+        }
       >
         <LibrarySearch
           onOpenMovie={(movieId) => {
@@ -946,6 +1007,15 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
               onChange={setWallFilters}
               hasSearch={false}
               settingsSlot={settings}
+              wallLayoutSlot={
+                <WallLayoutControls
+                  value={wallLayout}
+                  onChange={handleWallLayoutChange}
+                  isMobile={isMobile}
+                  isTv={isTv}
+                  currentColumns={measuredGridColumns}
+                />
+              }
             />
           )}
         />

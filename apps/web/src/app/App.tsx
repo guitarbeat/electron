@@ -51,7 +51,7 @@ const focusGamesTrigger = () => {
   window.requestAnimationFrame(() => {
     const target =
       document.querySelector<HTMLElement>(".y2k-command-dock__activities .frame-games-trigger") ??
-      document.querySelector<HTMLElement>(".y2k-command-dock__filters [data-notch-trigger]");
+      document.querySelector<HTMLElement>('.y2k-command-dock__filters [data-notch-trigger="bottom"]');
     target?.focus({ preventScroll: true });
   });
 };

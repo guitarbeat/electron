@@ -121,10 +121,26 @@ p, blockquote, li, .pretty-text {
 .app-shell--viewport::after {
   content: "";
   position: fixed;
-  inset: 0;
+  top: var(--frame-top-edge, 5px);
+  right: var(--frame-right-edge, 5px);
+  bottom: var(--frame-bottom-edge, 5px);
+  left: var(--frame-left-edge, 5px);
+  border-radius: var(--frame-border-radius, 20px);
   pointer-events: none;
-  box-shadow: inset 0 0 60px 5px rgba(0, 0, 0, 0.35);
+  box-shadow: none;
+  opacity: 1;
+  transition:
+    opacity 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    top 760ms cubic-bezier(0.16, 1, 0.3, 1),
+    right 760ms cubic-bezier(0.16, 1, 0.3, 1),
+    bottom 760ms cubic-bezier(0.16, 1, 0.3, 1),
+    left 760ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-radius 760ms cubic-bezier(0.16, 1, 0.3, 1);
   z-index: 15; /* sits with vignette above background poster wall, below HUD controls & modals */
+}
+
+.app-shell--viewport:has(.viewport-frame--compact)::after {
+  opacity: 0;
 }
 
 .app-shell__canvas {
@@ -401,5 +417,9 @@ body.modal-open {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .app-shell--viewport::after {
+    transition: none;
   }
 }

@@ -1,3 +1,4 @@
+import { STREMIO_ADDON_LOGO_URL } from "../../apps/web/src/branding/assets.js";
 import type { Movie, User } from "../../apps/web/src/shared/types.js";
 import { normalizeImdbId } from "../../apps/web/src/utils/core.js";
 import { KNOWN_USERS } from "./common.js";
@@ -67,7 +68,7 @@ export const buildStremioManifest = () => ({
   name: "Electron Movie Night",
   description:
     "Aaron & Electra's shared Electron watchlist: what you're watching, the shared queue, and everything on the wall.",
-  logo: "https://electron.alw.lol/electron-app-icon.png",
+  logo: STREMIO_ADDON_LOGO_URL,
   resources: ["catalog"],
   types: ["movie", "series"],
   idPrefixes: ["tt"],

@@ -5,31 +5,16 @@ import {
   type QuizCharacter,
   type QuizResult,
 } from "@/shared/quizData";
+import {
+  FLIPBOOK_REPLAY_SYMBOL,
+  MOVIE_NIGHT_BADGE_SYMBOL,
+  QUIZ_CHARACTER_ARCHETYPES as characterArchetypes,
+  QUIZ_CHARACTER_COLORS as characterColors,
+  QUIZ_CHARACTER_EMOJIS as characterEmojis,
+} from "@/branding";
 import { copyTextToClipboard } from "@/utils/browser";
 
-export const characterEmojis: Record<string, string> = {
-  Electra: "💖",
-  Aaron: "🦉",
-  Madeleine: "👑",
-  "Nosferatu/Smeemo": "🦇",
-  Neither: "🎞️",
-};
-
-export const characterColors: Record<string, string> = {
-  Electra: "#ff7ab8",
-  Aaron: "#59c3ff",
-  Madeleine: "#f7c95c",
-  "Nosferatu/Smeemo": "#b58cff",
-  Neither: "#8ed6c5",
-};
-
-export const characterArchetypes: Record<string, string> = {
-  Electra: "The Social Spark",
-  Aaron: "The Thoughtful Curator",
-  Madeleine: "The Main Event",
-  "Nosferatu/Smeemo": "The Fearless Wildcard",
-  Neither: "The Perfect Blend",
-};
+export { characterEmojis, characterColors, characterArchetypes };
 
 export const getResultDescription = (
   result: QuizResult,
@@ -121,7 +106,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
 
             <div className="relative z-10 flex flex-col items-center w-full">
               <span className="quiz-poster-badge">
-                <span aria-hidden="true">🎬</span> Movie-Night Match
+                <span aria-hidden="true">{MOVIE_NIGHT_BADGE_SYMBOL}</span> Movie-Night Match
               </span>
 
               <div className="quiz-poster-avatar-ring" aria-hidden="true">
@@ -145,7 +130,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
               >
                 <span>Flip to View Full Mix</span>
                 <span className="quiz-poster-flip-icon" aria-hidden="true">
-                  ⟳
+                  {FLIPBOOK_REPLAY_SYMBOL}
                 </span>
               </button>
 

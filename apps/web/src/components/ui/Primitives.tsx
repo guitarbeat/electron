@@ -1,9 +1,17 @@
 import React, { useCallback, useId, useMemo, useState } from "react";
 import type { CSSProperties, FC, ReactNode } from "react";
-import { WatchStatusArtwork } from "./WatchStatusArtwork";
+import {
+  BOOT_ASSETS,
+  CheckIcon,
+  OrbitNotchEarIcon,
+  PIXEL_NOTCH_ICONS,
+  PlayIcon,
+  Spinner,
+  USER_PHOTO_FALLBACKS,
+  WatchStatusArtwork,
+} from "@/branding";
 import { Y2kPlaceholderGraphic } from "./ResilientImage";
-import { USER_PHOTOS } from "@/shared/types";
-import type { MainTab } from "@/shared/types";
+import type { MainTab, User } from "@/shared/types";
 import {
   colors,
   shadows,
@@ -17,7 +25,6 @@ import {
   shouldShowSyncBanner,
   type SyncBannerProps,
 } from "./uiUtils";
-import { Spinner } from "@/common/Icons";
 import { useCardTilt } from "@/hooks/ui/useCardTilt";
 import { useAudio } from "@/hooks/ui/useAudio";
 import {
@@ -561,28 +568,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       >
         {isLoading ? (
           <>
-            <svg
-              className="animate-spin"
-              style={{ width: "1em", height: "1em" }}
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-              aria-hidden
-            >
-              <circle
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="4"
-                opacity="0.25"
-              />
-              <path
-                fill="currentColor"
-                opacity="0.75"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              />
-            </svg>
+            <Spinner style={{ width: "1em", height: "1em" }} />
             {loadingText ? (
               <span>{loadingText}</span>
             ) : (
@@ -701,31 +687,28 @@ export function OrbitLoader({
 
       {fullViewport ? (
         <>
-          <div className="orbit-loader__viewport-frame" aria-hidden="true" />
-          <div className="orbit-loader__top-notch" aria-hidden="true">
-            <svg
-              className="orbit-loader__notch-ear orbit-loader__notch-ear--left"
-              viewBox="0 0 20 18"
-              width="20"
-              height="18"
-            >
-              <path d="M20 0H0C9.94 0 18 8.06 18 18H20V0Z" fill="#d8d4ca" />
-            </svg>
+          <div className="orbit-loader__rim-glow" aria-hidden="true" />
+          <div className="orbit-loader__frame-mask" aria-hidden="true">
+            <div className="orbit-loader__viewport-frame" />
+            <div className="orbit-loader__top-notch">
+              <OrbitNotchEarIcon
+                side="left"
+                className="orbit-loader__notch-ear orbit-loader__notch-ear--left"
+              />
+              <OrbitNotchEarIcon
+                side="right"
+                className="orbit-loader__notch-ear orbit-loader__notch-ear--right"
+              />
+            </div>
+          </div>
+          <div className="orbit-loader__notch-badge" aria-hidden="true">
             <img
               className="orbit-loader__notch-icon"
-              src="/icons/pixel-clapper.png"
+              src={PIXEL_NOTCH_ICONS.clapper}
               alt=""
               width="30"
               height="30"
             />
-            <svg
-              className="orbit-loader__notch-ear orbit-loader__notch-ear--right"
-              viewBox="0 0 20 18"
-              width="20"
-              height="18"
-            >
-              <path d="M0 0H20C10.06 0 2 8.06 2 18H0V0Z" fill="#d8d4ca" />
-            </svg>
           </div>
         </>
       ) : null}
@@ -735,7 +718,7 @@ export function OrbitLoader({
           <div className="orbit-loader__glow" />
           <img
             className="orbit-loader__duo"
-            src="/boot/watching-popcorn.webp?v=nb3"
+            src={BOOT_ASSETS.duo}
             alt=""
             width="560"
             height="267"
@@ -812,28 +795,13 @@ export const WorkspaceTabFallback: FC<WorkspaceTabFallbackProps> = ({
 
 // ─── Watcher Stack & MediaCardPosterWrap ──────────────────────────────────────
 
-const WATCHER_USER_PHOTOS: Record<string, string[]> = {
-  Aaron: [
-    USER_PHOTOS.Aaron,
-    "/avatars/aaron-avatar-eyes.png",
-    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSa2Qa_ao3GRvb5R5TyT7lET-s_0iqlHUxWMg&s",
-    "https://i.pinimg.com/236x/3e/5b/8d/3e5b8d5105f7570eac355fea06998ba0.jpg",
-    "https://preview.redd.it/rbdzmbhsxbw11.png?width=315&format=png&auto=webp&s=6282a8216d66d51684af9efc992b8b423463c941",
-  ],
-  Electra: [
-    USER_PHOTOS.Electra,
-    "/electra-button.png",
-    "/electra-avatar.png",
-    "https://i.redd.it/vkmos70wqw641.jpg",
-    "https://i.pinimg.com/236x/3e/5b/8d/3e5b8d5105f7570eac355fea06998ba0.jpg",
-    "https://preview.redd.it/rbdzmbhsxbw11.png?width=315&format=png&auto=webp&s=6282a8216d66d51684af9efc992b8b423463c941",
-  ],
-};
-
 const WatcherBadgePhoto: React.FC<{ user: string }> = ({ user }) => {
   const [index, setIndex] = React.useState(0);
   const [hasImageError, setHasImageError] = React.useState(false);
-  const sources = WATCHER_USER_PHOTOS[user] ?? [];
+  const sources =
+    user in USER_PHOTO_FALLBACKS
+      ? USER_PHOTO_FALLBACKS[user as User]
+      : [];
 
   React.useEffect(() => {
     setIndex(0);
@@ -918,27 +886,9 @@ const WatcherBadge: React.FC<WatcherBadgeProps> = ({
             aria-hidden="true"
           >
             {status === "watched" ? (
-              <svg
-                viewBox="0 0 12 12"
-                width="10"
-                height="10"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polyline points="2 6.5 4.8 9.2 10 3" />
-              </svg>
+              <CheckIcon size={10} strokeWidth={2.6} />
             ) : (
-              <svg
-                viewBox="0 0 12 12"
-                width="9"
-                height="9"
-                fill="currentColor"
-              >
-                <path d="M3 2L10.2 6L3 10V2Z" />
-              </svg>
+              <PlayIcon size={9} />
             )}
           </span>
         ) : null}

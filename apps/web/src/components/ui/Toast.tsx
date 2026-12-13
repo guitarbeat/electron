@@ -1,5 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CheckIcon } from "@/common/Icons";
+import {
+  AlertCircleIcon,
+  CheckIcon,
+  CrossIcon,
+  InfoCircleIcon,
+} from "@/branding";
 import { useAudio } from "@/hooks/ui/useAudio";
 
 export interface ToastProps {
@@ -123,40 +128,14 @@ export const Toast: React.FC<ToastProps> = ({
       case "error":
         return (
           <span className="toast-notification__icon" aria-hidden="true">
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="8" cy="8" r="6.25" />
-              <line x1="8" y1="5" x2="8" y2="8.6" />
-              <circle cx="8" cy="11.2" r="0.65" fill="currentColor" stroke="none" />
-            </svg>
+            <AlertCircleIcon size={14} strokeWidth={1.9} />
           </span>
         );
       case "info":
       default:
         return (
           <span className="toast-notification__icon" aria-hidden="true">
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="8" cy="8" r="6.25" />
-              <line x1="8" y1="7.4" x2="8" y2="11" />
-              <circle cx="8" cy="4.9" r="0.65" fill="currentColor" stroke="none" />
-            </svg>
+            <InfoCircleIcon size={14} strokeWidth={1.9} />
           </span>
         );
     }
@@ -219,19 +198,7 @@ export const Toast: React.FC<ToastProps> = ({
                 aria-label="Dismiss notification"
                 title="Dismiss notification"
               >
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 12 12"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.9"
-                  strokeLinecap="round"
-                  aria-hidden="true"
-                >
-                  <line x1="2.5" y1="2.5" x2="9.5" y2="9.5" />
-                  <line x1="9.5" y1="2.5" x2="2.5" y2="9.5" />
-                </svg>
+                <CrossIcon size={12} strokeWidth={2.2} />
               </button>
             )}
           </div>

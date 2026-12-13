@@ -27,6 +27,9 @@
       /* Boot screen: rounded stone-beige perimeter frame + sculpted top clapperboard notch +
          true 2:3 poster-wall skeleton + frameless dark-stage popcorn duo, phased from wall clock. */
       #boot-splash{
+        --boot-frame-side:20px;
+        --boot-frame-top:20px;
+        --boot-frame-radius:34px;
         position:fixed;inset:0;z-index:2147483000;
         display:flex;align-items:center;justify-content:center;
         overflow:hidden;
@@ -34,15 +37,24 @@
         color:#f4f0e6;
         font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Roboto",sans-serif;
         pointer-events:none;
-        will-change:opacity,transform;
-        transition:opacity 360ms cubic-bezier(0.22,1,0.36,1),transform 360ms cubic-bezier(0.22,1,0.36,1);
+        will-change:opacity;
+        transition:opacity 340ms cubic-bezier(0.22,1,0.36,1);
       }
-      #boot-splash.is-leaving{opacity:0;transform:scale(1.02);}
+      #boot-splash.is-leaving{
+        --boot-frame-side:5px;
+        --boot-frame-top:5px;
+        --boot-frame-radius:20px;
+        opacity:0;
+      }
       .boot-splash__wall{
         position:absolute;
-        top:calc(5px + 3.65rem);
-        left:calc(5px + 15px);
-        right:calc(5px + 15px);
+        top:calc(var(--boot-frame-top,20px) + 3.65rem);
+        left:calc(var(--boot-frame-side,20px) + 15px);
+        right:calc(var(--boot-frame-side,20px) + 15px);
+        bottom:calc(var(--boot-frame-side,20px) + 10px);
+        overflow:hidden;
+        -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 84%,transparent 100%);
+        mask-image:linear-gradient(to bottom,#000 0%,#000 84%,transparent 100%);
         display:grid;
         grid-template-columns:repeat(auto-fill,minmax(136px,1fr));
         grid-auto-rows:auto;
@@ -82,25 +94,74 @@
         position:absolute;inset:0;pointer-events:none;
         background:radial-gradient(ellipse 70% 58% at 50% 50%,rgba(7,9,18,0.94) 0%,rgba(7,9,18,0.8) 44%,rgba(7,9,18,0.34) 80%,rgba(7,9,18,0.56) 100%);
       }
-      .boot-splash__viewport-frame{
+      .boot-splash__rim-glow{
+        position:fixed;
+        top:var(--boot-frame-top,20px);
+        right:var(--boot-frame-side,20px);
+        bottom:var(--boot-frame-side,20px);
+        left:var(--boot-frame-side,20px);
+        border-radius:var(--boot-frame-radius,34px);
+        z-index:2;
+        pointer-events:none;
+        box-shadow:none;
+        transition:
+          top 760ms cubic-bezier(0.16,1,0.3,1),
+          right 760ms cubic-bezier(0.16,1,0.3,1),
+          bottom 760ms cubic-bezier(0.16,1,0.3,1),
+          left 760ms cubic-bezier(0.16,1,0.3,1),
+          border-radius 760ms cubic-bezier(0.16,1,0.3,1);
+      }
+      .boot-splash__frame-mask{
         position:fixed;inset:0;z-index:3;pointer-events:none;
-        border:5px solid #d8d4ca;box-sizing:border-box;
+        mix-blend-mode:difference;
+      }
+      .boot-splash__viewport-frame{
+        position:fixed;inset:0;pointer-events:none;
+        border:var(--boot-frame-side,20px) solid #c8c8c8;
+        border-top-width:var(--boot-frame-top,20px);
+        box-sizing:border-box;
+        transition:
+          border-width 760ms cubic-bezier(0.16,1,0.3,1),
+          border-top-width 760ms cubic-bezier(0.16,1,0.3,1);
       }
       .boot-splash__viewport-frame::after{
-        content:"";position:absolute;inset:0;border-radius:20px;
-        box-shadow:0 0 0 999px #d8d4ca;pointer-events:none;
+        content:"";position:absolute;inset:0;
+        border-radius:var(--boot-frame-radius,34px);
+        box-shadow:0 0 0 999px #c8c8c8;pointer-events:none;
+        transition:border-radius 760ms cubic-bezier(0.16,1,0.3,1);
       }
       .boot-splash__top-notch{
-        position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:4;
-        display:flex;align-items:center;justify-content:center;
-        width:4.45rem;height:3.3rem;padding-top:3px;
-        border-radius:0 0 18px 18px;background:#d8d4ca;pointer-events:none;
+        position:fixed;
+        top:calc(var(--boot-frame-top,20px) - 1px);
+        left:50%;transform:translateX(-50%) scale(1);
+        transform-origin:top center;
+        width:4.45rem;height:3.3rem;
+        border-radius:0 0 18px 18px;background:#c8c8c8;pointer-events:none;
+        transition:top 760ms cubic-bezier(0.16,1,0.3,1),transform 240ms cubic-bezier(0.32,0.72,0,1);
       }
       .boot-splash__notch-ear{
-        position:absolute;top:4px;width:20px;height:18px;display:block;pointer-events:none;
+        position:absolute;top:0;width:20px;height:18px;display:block;pointer-events:none;
       }
       .boot-splash__notch-ear--left{right:calc(100% - 2px);}
       .boot-splash__notch-ear--right{left:calc(100% - 2px);}
+      .boot-splash__notch-badge{
+        position:fixed;
+        top:calc(var(--boot-frame-top,20px) - 1px);
+        left:50%;transform:translateX(-50%) scale(1);
+        transform-origin:top center;
+        z-index:4;
+        display:flex;align-items:center;justify-content:center;
+        width:4.45rem;height:3.3rem;padding-top:3px;
+        pointer-events:none;
+        transition:top 760ms cubic-bezier(0.16,1,0.3,1),transform 220ms cubic-bezier(0.32,0.72,0,1),opacity 180ms ease;
+      }
+      #boot-splash.is-leaving .boot-splash__top-notch{
+        transform:translateX(-50%) scale(0.85,0);
+      }
+      #boot-splash.is-leaving .boot-splash__notch-badge{
+        transform:translateX(-50%) scale(0.75,0);
+        opacity:0;
+      }
       .boot-splash__notch-icon{
         width:1.9rem;height:1.9rem;object-fit:contain;image-rendering:pixelated;
         filter:drop-shadow(0 2px 3px rgba(0,0,0,0.16));user-select:none;
@@ -163,19 +224,19 @@
         .boot-splash__wall{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:14px;}
       }
       @media (max-width:640px){
-        .boot-splash__wall{top:calc(4px + 3.25rem);left:calc(4px + 12px);right:calc(4px + 12px);grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
-        .boot-splash__viewport-frame{border-width:4px;}
-        .boot-splash__viewport-frame::after{border-radius:16px;}
-        .boot-splash__top-notch{width:3.95rem;height:2.95rem;border-radius:0 0 15px 15px;}
-        .boot-splash__notch-ear{top:3px;}
+        #boot-splash{--boot-frame-side:13px;--boot-frame-top:13px;--boot-frame-radius:26px;}
+        #boot-splash.is-leaving{--boot-frame-side:4px;--boot-frame-top:4px;--boot-frame-radius:16px;}
+        .boot-splash__wall{top:calc(var(--boot-frame-top,13px) + 3.25rem);left:calc(var(--boot-frame-side,13px) + 12px);right:calc(var(--boot-frame-side,13px) + 12px);grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+        .boot-splash__top-notch,.boot-splash__notch-badge{width:3.95rem;height:2.95rem;}
+        .boot-splash__top-notch{border-radius:0 0 15px 15px;}
         .boot-splash__notch-icon{width:1.65rem;height:1.65rem;}
       }
       @media (orientation:landscape) and (max-height:500px) and (max-width:1024px){
-        .boot-splash__wall{top:calc(4px + 3.05rem);left:calc(4px + 12px);right:calc(4px + 12px);grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;}
-        .boot-splash__viewport-frame{border-width:4px;}
-        .boot-splash__viewport-frame::after{border-radius:16px;}
-        .boot-splash__top-notch{width:3.85rem;height:2.75rem;border-radius:0 0 14px 14px;}
-        .boot-splash__notch-ear{top:3px;}
+        #boot-splash{--boot-frame-side:13px;--boot-frame-top:13px;--boot-frame-radius:26px;}
+        #boot-splash.is-leaving{--boot-frame-side:4px;--boot-frame-top:4px;--boot-frame-radius:16px;}
+        .boot-splash__wall{top:calc(var(--boot-frame-top,13px) + 3.05rem);left:calc(var(--boot-frame-side,13px) + 12px);right:calc(var(--boot-frame-side,13px) + 12px);grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;}
+        .boot-splash__top-notch,.boot-splash__notch-badge{width:3.85rem;height:2.75rem;}
+        .boot-splash__top-notch{border-radius:0 0 14px 14px;}
         .boot-splash__notch-icon{width:1.55rem;height:1.55rem;}
         .boot-splash__stage{flex-direction:row;gap:1.4rem;padding:0.75rem 1.5rem;}
         .boot-splash__duo{width:10.5rem;}
@@ -187,7 +248,7 @@
         .boot-splash__poster::after{display:none;}
         .boot-splash__dots{clip-path:none;}
         .boot-splash__bar-fill{width:100%;opacity:0.5;transform:none;}
-        #boot-splash{transition:none;}
+        #boot-splash,.boot-splash__rim-glow,.boot-splash__viewport-frame,.boot-splash__viewport-frame::after,.boot-splash__top-notch,.boot-splash__notch-badge{transition:none;}
       }
     </style>
     <link rel="dns-prefetch" href="https://www.omdbapi.com" />
@@ -253,15 +314,20 @@
         <div class="boot-splash__poster" style="--poster-idx:9"></div>
       </div>
       <div class="boot-splash__scrim" aria-hidden="true"></div>
-      <div class="boot-splash__viewport-frame" aria-hidden="true"></div>
-      <div class="boot-splash__top-notch" aria-hidden="true">
-        <svg class="boot-splash__notch-ear boot-splash__notch-ear--left" viewBox="0 0 20 18" width="20" height="18">
-          <path d="M20 0H0C9.94 0 18 8.06 18 18H20V0Z" fill="#d8d4ca" />
-        </svg>
+      <div class="boot-splash__rim-glow" aria-hidden="true"></div>
+      <div class="boot-splash__frame-mask" aria-hidden="true">
+        <div class="boot-splash__viewport-frame"></div>
+        <div class="boot-splash__top-notch">
+          <svg class="boot-splash__notch-ear boot-splash__notch-ear--left" viewBox="0 0 20 18" width="20" height="18">
+            <path d="M20 0H0C9.94 0 18 8.06 18 18H20V0Z" fill="#c8c8c8" />
+          </svg>
+          <svg class="boot-splash__notch-ear boot-splash__notch-ear--right" viewBox="0 0 20 18" width="20" height="18">
+            <path d="M0 0H20C10.06 0 2 8.06 2 18H0V0Z" fill="#c8c8c8" />
+          </svg>
+        </div>
+      </div>
+      <div class="boot-splash__notch-badge" aria-hidden="true">
         <img class="boot-splash__notch-icon" src="/icons/pixel-clapper.png" alt="" width="30" height="30" />
-        <svg class="boot-splash__notch-ear boot-splash__notch-ear--right" viewBox="0 0 20 18" width="20" height="18">
-          <path d="M0 0H20C10.06 0 2 8.06 2 18H0V0Z" fill="#d8d4ca" />
-        </svg>
       </div>
       <div class="boot-splash__stage">
         <div class="boot-splash__hero" aria-hidden="true">
@@ -278,9 +344,10 @@
       </div>
     </div>
     <script>
-      // Phase every loop from the wall clock, matching OrbitLoader,
+      // Mark boot loading immediately and phase every loop from the wall clock, matching OrbitLoader,
       // so the hand-off from HTML boot to React lands on the exact same animation frame.
       (function () {
+        document.documentElement.setAttribute('data-boot-loading', 'true');
         var now = Date.now(), s = document.getElementById('boot-splash').style;
         s.setProperty('--boot-shimmer-delay', -(now % 2400) + 'ms');
         s.setProperty('--boot-bob-delay', -(now % 2600) + 'ms');

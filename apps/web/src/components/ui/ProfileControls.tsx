@@ -22,71 +22,18 @@ import {
   useProfileSelection,
 } from "@/app/providers/ProfilePinProvider";
 import { useAudio } from "@/hooks/ui/useAudio";
-import { USER_PHOTOS, type User } from "@/shared/types";
+import {
+  AlertCircleIcon,
+  BackspaceIcon,
+  CrossIcon,
+  LockIcon,
+  LogoutIcon,
+  USER_PHOTOS,
+} from "@/branding";
+import type { User } from "@/shared/types";
 import { consoleError, getErrorMessage, USER_OPTIONS } from "@/utils";
 
-// ─── Internal Icons & UserAvatar ──────────────────────────────────────────────
-
-const LockIcon: FC<{ size?: number }> = ({ size = 14 }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    aria-hidden="true"
-  >
-    <rect
-      x="5"
-      y="11"
-      width="14"
-      height="10"
-      rx="2"
-      stroke="currentColor"
-      strokeWidth="2"
-    />
-    <path
-      d="M8 11V7a4 4 0 018 0v4"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-    />
-  </svg>
-);
-
-const LogoutIcon: FC = () => (
-  <svg
-    width="15"
-    height="15"
-    viewBox="0 0 24 24"
-    fill="none"
-    aria-hidden="true"
-  >
-    <path
-      d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <polyline
-      points="16,17 21,12 16,7"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <line
-      x1="21"
-      y1="12"
-      x2="9"
-      y2="12"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
+// ─── UserAvatar ───────────────────────────────────────────────────────────────
 
 const UserAvatar: FC<{ user: User | null }> = ({ user }) => {
   const [imgFailed, setImgFailed] = useState(false);
@@ -453,19 +400,7 @@ const ProfileChooserModal: React.FC<ProfileChooserModalProps> = ({
             }}
             aria-label="Close profile selection"
           >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
+            <CrossIcon size={16} strokeWidth={2.2} />
           </button>
         </div>
 
@@ -1012,19 +947,7 @@ const PinDialog: React.FC<PinDialogProps> = ({
                   isRequiredSetup ? "Exit to guest mode" : "Close dialog"
                 }
               >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
+                <CrossIcon size={16} strokeWidth={2.2} />
               </button>
             </div>
           </div>
@@ -1066,21 +989,7 @@ const PinDialog: React.FC<PinDialogProps> = ({
 
           {flow.error ? (
             <div className="flex items-center justify-center gap-[0.4rem] min-h-[1.25rem]">
-              <svg
-                className="text-red-500 shrink-0"
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <circle cx="12" cy="12" r="10" />
-                <line x1="12" y1="8" x2="12" y2="12" />
-                <line x1="12" y1="16" x2="12.01" y2="16" />
-              </svg>
+              <AlertCircleIcon className="text-red-500 shrink-0" size={14} />
               <p
                 className="m-0 text-[0.8rem] font-medium text-red-500 text-center"
                 role="alert"
@@ -1122,20 +1031,7 @@ const PinDialog: React.FC<PinDialogProps> = ({
                     aria-label="Delete last digit"
                     disabled={isLoading || flow.digits.length === 0}
                   >
-                    <svg
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z" />
-                      <line x1="18" y1="9" x2="12" y2="15" />
-                      <line x1="12" y1="9" x2="18" y2="15" />
-                    </svg>
+                    <BackspaceIcon size={20} />
                   </button>
                 );
               }

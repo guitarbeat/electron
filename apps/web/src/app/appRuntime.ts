@@ -149,19 +149,62 @@ export const stripLaunchUrlShortcuts = (): void => {
 
 /**
  * The boot screen in index.html (#boot-splash) covers the app until the movie wall is ready,
- * so startup shows one loader instead of three. It fades out (opacity only) and is removed.
+ * so startup shows one loader instead of three. It hands off the thick curved difference border
+ * cleanly and animates back to the resting viewport frame geometry.
  */
-const BOOT_FADE_MS = 400;
+const BOOT_FADE_MS = 380;
+const BOOT_SETTLE_MS = 950;
 /** Never hold the boot screen longer than this after React mounts; the in-wall loader takes over. */
 export const BOOT_SPLASH_MAX_MS = 3_000;
 
 export function dismissBootSplash(): void {
   if (typeof document === "undefined") return;
+  const root = document.documentElement;
   const splash = document.getElementById("boot-splash");
-  if (!splash || splash.dataset.leaving === "true") return;
-  splash.dataset.leaving = "true";
-  splash.classList.add("is-leaving");
-  window.setTimeout(() => splash.remove(), BOOT_FADE_MS);
+  if (splash && splash.dataset.leaving === "true") return;
+  if (!splash && !root.hasAttribute("data-boot-loading")) return;
+
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  if (prefersReducedMotion) {
+    root.removeAttribute("data-boot-loading");
+    root.removeAttribute("data-boot-settling");
+    if (splash) {
+      splash.dataset.leaving = "true";
+      splash.remove();
+    }
+    return;
+  }
+
+  const frameEl = document.querySelector<HTMLElement>(".viewport-frame");
+  if (frameEl && typeof window !== "undefined") {
+    void window.getComputedStyle(frameEl).borderTopWidth;
+  }
+
+  if (splash) {
+    splash.dataset.leaving = "true";
+  }
+
+  const releaseToNormalFrame = () => {
+    root.setAttribute("data-boot-settling", "true");
+    root.removeAttribute("data-boot-loading");
+    if (splash) {
+      splash.classList.add("is-leaving");
+      window.setTimeout(() => splash.remove(), BOOT_FADE_MS);
+    }
+    window.setTimeout(() => {
+      root.removeAttribute("data-boot-settling");
+    }, BOOT_SETTLE_MS);
+  };
+
+  if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+    window.requestAnimationFrame(() => releaseToNormalFrame());
+  } else {
+    releaseToNormalFrame();
+  }
 }
 
 const QUIZ_COMPLETION_STORAGE_KEY = "quiz-completed-by-user";

@@ -9,6 +9,7 @@
  * are the same bytes as SND Cursor, so they are not bundled again.
  */
 
+import { AUDIO_CUE_ASSETS } from "../branding/assets.js";
 import { readStoredString, writeStoredString } from "../utils/core.ts";
 
 export type XmbCue = "cursor" | "confirm" | "cancel";
@@ -17,11 +18,7 @@ export const XMB_SOUND_STORAGE_KEY = "electron.xmbSounds.v1";
 export const XMB_CURSOR_THROTTLE_MS = 80;
 export const XMB_ACTION_THROTTLE_MS = 140;
 
-const URLS: Record<XmbCue, string> = {
-  cursor: "/xmb/cursor.mp3",
-  confirm: "/xmb/confirm.mp3",
-  cancel: "/xmb/cancel.mp3",
-};
+const URLS: Record<XmbCue, string> = AUDIO_CUE_ASSETS;
 
 const GAIN: Record<XmbCue, number> = {
   cursor: 0.38,

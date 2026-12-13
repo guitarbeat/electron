@@ -1,5 +1,6 @@
 import type { MovieAutocompleteResult } from "@/services/metadata";
 import type { Movie, Place } from "@/shared/types";
+import { PLACE_DEFAULT_SYMBOL } from "../../branding/symbols.ts";
 
 export type LibraryIntent = "movie" | "place" | "ambiguous";
 
@@ -233,7 +234,7 @@ export const matchLibraryPlaces = (
     )
     .slice(0, MAX_SAVED)
     .map((entry) => {
-      const meta = { title: entry.place.name, label: "Place", icon: "📍" };
+      const meta = { title: entry.place.name, label: "Place", icon: PLACE_DEFAULT_SYMBOL };
       return {
         id: `saved-place-${entry.place.id}`,
         group: "saved" as const,
@@ -327,7 +328,7 @@ export const buildLibraryAutocompleteRows = ({
     })
   ) {
     const name = query.trim();
-    const meta = { title: name, label: "Place", icon: "📍" };
+    const meta = { title: name, label: "Place", icon: PLACE_DEFAULT_SYMBOL };
     rows.push({
       id: `place-draft-${normalizeLibraryQuery(name)}`,
       group: "places",

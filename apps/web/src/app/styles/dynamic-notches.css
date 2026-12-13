@@ -145,6 +145,43 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
     border-radius var(--notch-close);
 }
 
+:root[data-boot-loading="true"]:not(.is-tv-runtime) .dyn-notch--frame,
+:root.is-silk-browser[data-boot-loading="true"] .dyn-notch--frame {
+  transform: scale(0);
+}
+
+:root[data-boot-loading="true"]:not(.is-tv-runtime) [data-notch-slot]:not(.dyn-notch) > :not(.dyn-notch),
+:root.is-silk-browser[data-boot-loading="true"] [data-notch-slot]:not(.dyn-notch) > :not(.dyn-notch) {
+  opacity: 0;
+  transform: scale(0.76);
+}
+
+:root[data-boot-settling="true"] .dyn-notch:not([data-repositioning="true"]) {
+  transition:
+    width var(--notch-close),
+    height var(--notch-close),
+    border-radius var(--notch-close),
+    transform 680ms cubic-bezier(0.16, 1, 0.3, 1) 60ms,
+    top 760ms cubic-bezier(0.16, 1, 0.3, 1),
+    right 760ms cubic-bezier(0.16, 1, 0.3, 1),
+    bottom 760ms cubic-bezier(0.16, 1, 0.3, 1),
+    left 760ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-boot-settling="true"] [data-notch-slot]:not(.dyn-notch):not([data-repositioning="true"]) {
+  transition:
+    top 760ms cubic-bezier(0.16, 1, 0.3, 1),
+    right 760ms cubic-bezier(0.16, 1, 0.3, 1),
+    bottom 760ms cubic-bezier(0.16, 1, 0.3, 1),
+    left 760ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-boot-settling="true"] [data-notch-slot]:not(.dyn-notch):not([data-repositioning="true"]) > :not(.dyn-notch) {
+  transition:
+    opacity 420ms cubic-bezier(0.16, 1, 0.3, 1) 160ms,
+    transform 620ms cubic-bezier(0.16, 1, 0.3, 1) 90ms;
+}
+
 /* Seamless 1px-overlapped tangent concave fillets (eliminates subpixel seams and stair-steps). */
 .dyn-notch--frame::before,
 .dyn-notch--frame::after {
@@ -191,12 +228,27 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
   translate: -50% 0;
 }
 
+.dyn-notch[data-notch-edge="top"][data-notch-align="left"],
+[data-notch-slot][data-notch-edge="top"][data-notch-align="left"] {
+  transform-origin: top left;
+}
+
 .dyn-notch[data-notch-edge="top"][data-notch-align="left"] {
   border-bottom-right-radius: var(--notch-radius);
 }
 
+.dyn-notch[data-notch-edge="top"][data-notch-align="right"],
+[data-notch-slot][data-notch-edge="top"][data-notch-align="right"] {
+  transform-origin: top right;
+}
+
 .dyn-notch[data-notch-edge="top"][data-notch-align="right"] {
   border-bottom-left-radius: var(--notch-radius);
+}
+
+.dyn-notch[data-notch-edge="top"][data-notch-align="center"],
+[data-notch-slot][data-notch-edge="top"][data-notch-align="center"] {
+  transform-origin: top center;
 }
 
 .dyn-notch[data-notch-edge="top"][data-notch-align="center"] {
@@ -204,12 +256,27 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
   border-bottom-right-radius: var(--notch-radius);
 }
 
+.dyn-notch[data-notch-edge="bottom"][data-notch-align="left"],
+[data-notch-slot][data-notch-edge="bottom"][data-notch-align="left"] {
+  transform-origin: bottom left;
+}
+
 .dyn-notch[data-notch-edge="bottom"][data-notch-align="left"] {
   border-top-right-radius: var(--notch-radius);
 }
 
+.dyn-notch[data-notch-edge="bottom"][data-notch-align="right"],
+[data-notch-slot][data-notch-edge="bottom"][data-notch-align="right"] {
+  transform-origin: bottom right;
+}
+
 .dyn-notch[data-notch-edge="bottom"][data-notch-align="right"] {
   border-top-left-radius: var(--notch-radius);
+}
+
+.dyn-notch[data-notch-edge="bottom"][data-notch-align="center"],
+[data-notch-slot][data-notch-edge="bottom"][data-notch-align="center"] {
+  transform-origin: bottom center;
 }
 
 .dyn-notch[data-notch-edge="bottom"][data-notch-align="center"] {
@@ -258,13 +325,13 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
 [data-notch-slot][data-notch-align="left"] {
   left: var(--frame-left-edge, var(--frame-border-width)) !important;
   right: auto !important;
-  translate: 0 0 !important;
+  translate: none !important;
 }
 
 [data-notch-slot][data-notch-align="right"] {
   right: var(--frame-right-edge, var(--frame-border-width)) !important;
   left: auto !important;
-  translate: 0 0 !important;
+  translate: none !important;
 }
 
 [data-notch-slot][data-notch-align="center"] {
@@ -347,7 +414,7 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
     max(var(--notch-fl), calc(100vw - var(--notch-fr) - var(--notch-cur-w)))
   ) !important;
   right: auto !important;
-  translate: 0 0 !important;
+  translate: none !important;
 }
 
 [data-notch-slot][data-notch-free="true"][data-notch-align="right"] {
@@ -357,7 +424,7 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
     max(var(--notch-fr), calc(100vw - var(--notch-fl) - var(--notch-cur-w)))
   ) !important;
   left: auto !important;
-  translate: 0 0 !important;
+  translate: none !important;
 }
 
 [data-notch-slot][data-notch-free="true"][data-notch-align="center"] {
@@ -564,17 +631,17 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
 .dyn-notch--frame[data-notch-merged="true"][data-repositioning="true"]:not([data-notch-free="true"])[data-notch-align="left"] {
   left: calc(var(--notch-fl) + var(--notch-member-offset-left, 0px)) !important;
   right: auto !important;
-  translate: 0 0 !important;
+  translate: none !important;
 }
 .dyn-notch--frame[data-notch-merged="true"][data-repositioning="true"]:not([data-notch-free="true"])[data-notch-align="right"] {
   right: calc(var(--notch-fr) + var(--notch-member-offset-right, 0px)) !important;
   left: auto !important;
-  translate: 0 0 !important;
+  translate: none !important;
 }
 .dyn-notch--frame[data-notch-merged="true"][data-repositioning="true"]:not([data-notch-free="true"])[data-notch-align="center"] {
   left: calc(50% - var(--notch-group-w) / 2 + var(--notch-member-offset-left, 0px)) !important;
   right: auto !important;
-  translate: 0 0 !important;
+  translate: none !important;
 }
 
 /* Tile foreground member hosts side-by-side inside their unified merged island */
@@ -625,19 +692,19 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
 [data-notch-slot]:not(.dyn-notch)[data-notch-merged="true"]:not([data-notch-free="true"])[data-notch-align="left"] {
   left: calc(var(--notch-fl) + var(--notch-member-offset-left, 0px)) !important;
   right: auto !important;
-  translate: 0 0 !important;
+  translate: none !important;
 }
 
 [data-notch-slot]:not(.dyn-notch)[data-notch-merged="true"]:not([data-notch-free="true"])[data-notch-align="right"] {
   right: calc(var(--notch-fr) + var(--notch-member-offset-right, 0px)) !important;
   left: auto !important;
-  translate: 0 0 !important;
+  translate: none !important;
 }
 
 [data-notch-slot]:not(.dyn-notch)[data-notch-merged="true"]:not([data-notch-free="true"])[data-notch-align="center"] {
   left: calc(50% - var(--notch-group-w) / 2 + var(--notch-member-offset-left, 0px)) !important;
   right: auto !important;
-  translate: 0 0 !important;
+  translate: none !important;
 }
 
 [data-notch-slot][data-notch-merged="true"][data-notch-free="true"][data-notch-align="left"]:not(.dyn-notch--frame[data-notch-merged-leader="true"]:not([data-repositioning="true"])) {
@@ -649,7 +716,7 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
     ) + var(--notch-member-offset-left, 0px)
   ) !important;
   right: auto !important;
-  translate: 0 0 !important;
+  translate: none !important;
 }
 
 [data-notch-slot][data-notch-merged="true"][data-notch-free="true"][data-notch-align="right"]:not(.dyn-notch--frame[data-notch-merged-leader="true"]:not([data-repositioning="true"])) {
@@ -661,7 +728,7 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
     ) + var(--notch-member-offset-right, 0px)
   ) !important;
   left: auto !important;
-  translate: 0 0 !important;
+  translate: none !important;
 }
 
 [data-notch-slot][data-notch-merged="true"][data-notch-free="true"][data-notch-align="center"]:not(.dyn-notch--frame[data-notch-merged-leader="true"]:not([data-repositioning="true"])) {
@@ -673,7 +740,7 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
     ) - var(--notch-group-w) / 2 + var(--notch-member-offset-left, 0px)
   ) !important;
   right: auto !important;
-  translate: 0 0 !important;
+  translate: none !important;
 }
 
 /* When an inline input notch (Search or Add) opens inside a merged island, it owns the full bar width */

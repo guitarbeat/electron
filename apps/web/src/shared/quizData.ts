@@ -3,6 +3,7 @@ import {
   removeStoredKey,
   writeStoredString,
 } from "../utils/core.js";
+import { getQuizPhotoUrl } from "../branding/assets.js";
 
 export type QuizCharacter =
   "Electra" | "Aaron" | "Madeleine" | "Nosferatu/Smeemo";
@@ -247,22 +248,22 @@ export const quizQuestions: QuizQuestion[] = [
     question: "Choose the place that should come before or after the movie.",
     options: [
       {
-        imageUrl: "/quiz-photos/quiz-img-6.png",
+        imageUrl: getQuizPhotoUrl(6),
         alt: "A quiet mountain retreat for a thoughtful escape",
         scores: { Aaron: 2, Electra: 0, Madeleine: 0, "Nosferatu/Smeemo": 1 },
       },
       {
-        imageUrl: "/quiz-photos/quiz-img-5.png",
+        imageUrl: getQuizPhotoUrl(5),
         alt: "A lively beach gathering with friends",
         scores: { Aaron: 0, Electra: 2, Madeleine: 1, "Nosferatu/Smeemo": 0 },
       },
       {
-        imageUrl: "/quiz-photos/quiz-img-7.png",
+        imageUrl: getQuizPhotoUrl(7),
         alt: "A bright city night with somewhere glamorous to go",
         scores: { Aaron: 0, Electra: 1, Madeleine: 2, "Nosferatu/Smeemo": 0 },
       },
       {
-        imageUrl: "/quiz-photos/quiz-img-8.png",
+        imageUrl: getQuizPhotoUrl(8),
         alt: "A remote cabin that feels a little mysterious",
         scores: { Aaron: 1, Electra: 0, Madeleine: 0, "Nosferatu/Smeemo": 2 },
       },

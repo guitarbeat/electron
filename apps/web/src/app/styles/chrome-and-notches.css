@@ -1,4 +1,11 @@
 /* === quick-controls.css === */
+:root {
+  --asset-icon-sliders: url("/icons/pixel-sliders.png");
+  --asset-icon-clapper: url("/icons/pixel-clapper.png");
+  --asset-icon-message: url("/icons/pixel-message.png");
+  --asset-artwork-seen: url("/avatars/seen-artwork-transparent.png?v=nb3");
+}
+
 /* Floating Quick Controls Cluster (Profile Logins & Attached Chat FAB) */
 /* Floating Quick Controls (Profile Logins & Attached Chat FAB - No container box) */
 .floating-dock-cluster {
@@ -6027,27 +6034,27 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 .y2k-command-dock .top-frame-panel:is([data-frame-panel="games"], [data-frame-panel="picker"], [data-frame-panel="messages"])::before {
   border-radius: 0 0 var(--notch-radius-open) var(--notch-radius-open);
 }
-.y2k-command-dock .top-frame-panel[data-frame-panel="filters"] { --book-cover-art: url("/icons/pixel-sliders.png"); --book-cover-title: "Settings"; }
+.y2k-command-dock .top-frame-panel[data-frame-panel="filters"] { --book-cover-art: var(--asset-icon-sliders); --book-cover-title: "Settings"; }
 .y2k-command-dock .top-frame-panel[data-frame-panel="games"] {
-  --book-cover-art: url("/icons/pixel-clapper.png");
+  --book-cover-art: var(--asset-icon-clapper);
   --book-cover-title: "Games";
   --book-cover-a: #f7d77a;
   --book-cover-b: #c8922f;
 }
 .y2k-command-dock .top-frame-panel[data-frame-panel="picker"] {
-  --book-cover-art: url("/icons/pixel-clapper.png");
+  --book-cover-art: var(--asset-icon-clapper);
   --book-cover-title: "Spin & Match";
   --book-cover-a: #f7d77a;
   --book-cover-b: #c8922f;
 }
 .y2k-command-dock .top-frame-panel[data-frame-panel="messages"] {
-  --book-cover-art: url("/icons/pixel-message.png");
+  --book-cover-art: var(--asset-icon-message);
   --book-cover-title: "Messages";
   --book-cover-a: #243263;
   --book-cover-b: #101a3a;
 }
 /* The profile sheet hangs from the right edge, so its cover opens to the right. */
-.frame-corner-profiles .profile-settings-menu { --book-cover-art: url("/avatars/aaron-electra-avatars-seen.png?v=nb3"); }
+.frame-corner-profiles .profile-settings-menu { --book-cover-art: var(--asset-artwork-seen); }
 .frame-corner-profiles .profile-settings-menu::before {
   border-radius: var(--notch-radius-open) 0 0 var(--notch-radius-open);
   background:
@@ -6395,8 +6402,7 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   --tv-safe-x: 0px;
   --tv-safe-y: 0px;
   --frame-border-width: 5px;
-  /* Top edge is thinner than sides so the frosted band starts close to screen edge. */
-  --frame-border-top-width: 2px;
+  --frame-border-top-width: var(--frame-border-width);
   --frame-top-edge: calc(var(--frame-border-top-width) + var(--tv-safe-y));
   --frame-left-edge: calc(var(--frame-border-width) + var(--tv-safe-x));
   --frame-right-edge: calc(var(--frame-border-width) + var(--tv-safe-x));
@@ -6416,7 +6422,7 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 @media (max-width: 768px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
   :root {
     --frame-border-width: 5px;
-    --frame-border-top-width: 2px;
+    --frame-border-top-width: var(--frame-border-width);
     --frame-border-radius: 16px;
     --loader-badge-width: min(18.5rem, calc(100vw - 2rem));
     --loader-badge-height: 12.25rem;
@@ -6441,45 +6447,38 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   border-top-width: var(--frame-border-top-width, 4.65rem);
   border-radius: 0;
   box-sizing: border-box;
+  overflow: hidden;
   z-index: var(--z-index-frame, 80);
   user-select: none;
   pointer-events: none;
   mix-blend-mode: difference;
-  will-change: top, right, bottom, left, height, border-radius;
+  will-change: top, right, bottom, left, height, border-width, border-radius;
   transition:
     top 720ms cubic-bezier(0.16, 1, 0.3, 1),
     right 720ms cubic-bezier(0.16, 1, 0.3, 1),
     bottom 720ms cubic-bezier(0.16, 1, 0.3, 1),
     left 720ms cubic-bezier(0.16, 1, 0.3, 1),
     height 720ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-top-width 260ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-radius 720ms cubic-bezier(0.16, 1, 0.3, 1);
+    border-top-width 760ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-right-width 760ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-bottom-width 760ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-left-width 760ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-radius 760ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Switch the frame + expanded notches to an opaque high-contrast surface while any sub-menu is open
-   so blurred movie posters never invert or bleed behind dark panel typography. */
-:root:is(
-  [data-active-notch],
-  [data-multi-notch-expanded],
-  :has(.account-pin-viewport[data-expanded="true"]),
-  :has(.top-frame-panels[data-expanded="true"])
-) .viewport-frame {
-  mix-blend-mode: normal;
-  --frame-color: #d8d4ca;
-}
+/* Keep .viewport-frame in mix-blend-mode: difference both at rest and when notches expand
+   so the blurred poster wall creates the signature frosted inverted glow behind open drawers. */
 
 .viewport-frame::after {
   content: "";
   position: absolute;
   inset: 0;
-  border: var(--frame-border);
+  border: 0;
   border-radius: var(--frame-border-radius, 20px) !important;
-  border-top-width: var(--frame-border-top-width, 7px);
-  margin: calc(-1 * var(--frame-border-width, 7px));
-  margin-top: calc(-1 * var(--frame-border-top-width, 7px));
+  box-shadow: 0 0 0 40px var(--frame-color, #c8c8c8);
   box-sizing: border-box;
   pointer-events: none;
-  transition: border-radius 720ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-radius 760ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Initial compact state: wraps the center arcade loading badge */
@@ -6496,8 +6495,7 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 }
 
 .viewport-frame.viewport-frame--compact::after {
-  border-top-width: var(--frame-border-width, 7px);
-  margin-top: calc(-1 * var(--frame-border-width, 7px));
+  box-shadow: none;
   border-radius: var(--loader-badge-radius) !important;
 }
 
@@ -7256,6 +7254,24 @@ body:has(.frame-corner-profiles) .viewport-frame:not(.viewport-frame--compact) .
   filter: none;
 }
 
+/* Thick curved difference border during initial boot loading and full-viewport loader fallback,
+   animating smoothly back to resting frame tokens when data-boot-loading clears. */
+:root:is([data-boot-loading="true"], :has(.orbit-loader--viewport)):not(.is-tv-runtime),
+:root.is-silk-browser:is([data-boot-loading="true"], :has(.orbit-loader--viewport)) {
+  --frame-border-width: 20px;
+  --frame-border-top-width: 20px;
+  --frame-border-radius: 34px;
+}
+
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+  :root:is([data-boot-loading="true"], :has(.orbit-loader--viewport)):not(.is-tv-runtime),
+  :root.is-silk-browser:is([data-boot-loading="true"], :has(.orbit-loader--viewport)) {
+    --frame-border-width: 13px;
+    --frame-border-top-width: 13px;
+    --frame-border-radius: 26px;
+  }
+}
+
 /* === vignette.css === */
 /* ==========================================================================
    Vignette Edge Blur & Glow Overlay
@@ -7268,17 +7284,19 @@ body:has(.frame-corner-profiles) .viewport-frame:not(.viewport-frame--compact) .
    -------------------------------------------------------------------------- */
 :root {
   /* Blur Intensity & Glow Settings */
-  --vignette-blur-strength: 18px;
-  --vignette-blur-saturation: 1.2;
+  --vignette-blur-strength: 20px;
+  --vignette-blur-saturation: 1.45;
+  --vignette-blur-brightness: 1.08;
   --vignette-blur-fallback-opacity: 0.28;
-  --vignette-blur-glow-color: rgba(255, 255, 255, 0.04);
+  --vignette-blur-glow-color: rgba(244, 241, 234, 0.18);
+  --vignette-frosted-tint: rgba(235, 240, 248, 0.085);
   --vignette-z-index: 15;
 
   /* Baseline edge parameters */
-  --vignette-edge-size-desktop: 2.1rem;
-  --vignette-edge-size-mobile: 1.75rem;
-  --vignette-edge-blur: 14px;
-  --vignette-edge-stop: 72%;
+  --vignette-edge-size-desktop: 3.1rem;
+  --vignette-edge-size-mobile: 2.35rem;
+  --vignette-edge-blur: 18px;
+  --vignette-edge-stop: 58%;
 
   /* Directional token fallbacks (preserves backwards-compatibility for external overrides) */
   --vignette-bottom-height-desktop: var(--vignette-edge-size-desktop);
@@ -7304,8 +7322,8 @@ body:has(.frame-corner-profiles) .viewport-frame:not(.viewport-frame--compact) .
   --vignette-gradient-light-start: rgba(255, 255, 255, 0);
   --vignette-gradient-light-end: rgba(255, 255, 255, 0.72);
   --vignette-gradient-dark-start: rgba(0, 0, 0, 0);
-  --vignette-gradient-dark-end: rgba(0, 0, 0, 0.78);
-  --vignette-gradient-dark-middle: rgba(0, 0, 0, 0.42);
+  --vignette-gradient-dark-end: rgba(0, 0, 0, 0.86);
+  --vignette-gradient-dark-middle: rgba(0, 0, 0, 0.44);
 }
 
 /* --------------------------------------------------------------------------
@@ -7374,9 +7392,10 @@ body:has(.frame-corner-profiles) .viewport-frame:not(.viewport-frame--compact) .
   content: "";
   position: absolute;
   inset: 0;
-  box-shadow: 0 0 20px var(--vignette-blur-glow-color);
-  -webkit-backdrop-filter: blur(var(--edge-blur, var(--vignette-edge-blur))) saturate(var(--vignette-blur-saturation));
-  backdrop-filter: blur(var(--edge-blur, var(--vignette-edge-blur))) saturate(var(--vignette-blur-saturation));
+  background-color: var(--vignette-frosted-tint);
+  box-shadow: 0 0 28px var(--vignette-blur-glow-color);
+  -webkit-backdrop-filter: blur(var(--edge-blur, var(--vignette-edge-blur))) saturate(var(--vignette-blur-saturation)) brightness(var(--vignette-blur-brightness));
+  backdrop-filter: blur(var(--edge-blur, var(--vignette-edge-blur))) saturate(var(--vignette-blur-saturation)) brightness(var(--vignette-blur-brightness));
   -webkit-mask-image: linear-gradient(
     var(--edge-dir, to bottom),
     var(--vignette-gradient-dark-start),

@@ -54,6 +54,8 @@ interface MovieWallFiltersProps {
   hasSearch?: boolean;
   /** View, Pick a movie, and sound controls shown under the filters in the same menu. */
   settingsSlot?: React.ReactNode;
+  /** Wall density, column stepper, spacing, corner, and title customization controls. */
+  wallLayoutSlot?: React.ReactNode;
 }
 
 const formatLabels: Record<MovieFormatFilter, string> = {
@@ -167,6 +169,7 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
   onChange,
   hasSearch = false,
   settingsSlot,
+  wallLayoutSlot,
 }) => {
   const { modalOpen } = useTopFrame();
   const { notifyTabChange, hasCustomPositions, resetNotchPositions } =
@@ -430,7 +433,7 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
         className={`movie-wall-filters__trigger movie-wall-filters__trigger--artwork${isActive ? " is-active" : ""}${isOpen ? " is-open" : ""}`}
         aria-expanded={isOpen}
         aria-controls="movie-wall-filter-panel"
-        data-notch-trigger="top"
+        data-notch-trigger="bottom"
         data-notch-tip={
           activeWatchStatus
             ? `Filters · ${activeWatchStatus.label}`
@@ -873,6 +876,18 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
             animate={{ opacity: 1, x: 0 }}
             transition={tabPanelTransition}
           >
+            {wallLayoutSlot ? (
+              <section
+                className="settings-menu__section"
+                data-tone="wall"
+                aria-labelledby="settings-menu-wall-layout"
+              >
+                <h3 id="settings-menu-wall-layout" className="settings-menu__label">
+                  Wall Layout
+                </h3>
+                {wallLayoutSlot}
+              </section>
+            ) : null}
             {settingsSlot ? (
               <section className="settings-menu__section" aria-labelledby="settings-menu-view">
                 <h3 id="settings-menu-view" className="settings-menu__label">Preferences &amp; Display</h3>
