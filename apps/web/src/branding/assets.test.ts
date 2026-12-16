@@ -103,7 +103,7 @@ describe("centralized branding assets registry", () => {
   });
 
   it("builds stable quiz photo URLs and symbol lookups", () => {
-    assert.equal(getQuizPhotoUrl(6), "/quiz-photos/quiz-img-6.png");
+    assert.equal(getQuizPhotoUrl(6), "/quiz-photos/quiz-img-6.png?v=nb10");
     assert.equal(PLACE_DEFAULT_SYMBOL, "📍");
     assert.deepEqual(getGenreLook("Action"), GENRE_SYMBOLS.action);
     const unknown = getGenreLook("Neo-Noir");

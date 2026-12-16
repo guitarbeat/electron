@@ -5,7 +5,7 @@ import type { User } from "../shared/types.js";
  * boot graphics, quiz photos, covers, and UI sound asset paths.
  */
 
-export const BRAND_ASSET_VERSION = "nb9";
+export const BRAND_ASSET_VERSION = "nb10";
 
 const withVersion = (path: string, version = BRAND_ASSET_VERSION): string =>
   `${path}?v=${version}`;
@@ -20,11 +20,11 @@ export type PixelNotchIconName =
   | "sliders";
 
 export const PIXEL_NOTCH_ICONS: Readonly<Record<PixelNotchIconName, string>> = {
-  search: "/icons/pixel-search.png",
-  add: "/icons/pixel-add.png",
-  clapper: "/icons/pixel-clapper.png",
-  message: "/icons/pixel-message.png",
-  sliders: "/icons/pixel-sliders.png",
+  search: withVersion("/icons/pixel-search.png"),
+  add: withVersion("/icons/pixel-add.png"),
+  clapper: withVersion("/icons/pixel-clapper.png"),
+  message: withVersion("/icons/pixel-message.png"),
+  sliders: withVersion("/icons/pixel-sliders.png"),
 };
 
 // ─── User Photos & Avatar Fallbacks ──────────────────────────────────────────
@@ -38,14 +38,14 @@ export const USER_PHOTOS: Record<User, string> = {
 export const USER_PHOTO_FALLBACKS: Readonly<Record<User, readonly string[]>> = {
   Aaron: [
     USER_PHOTOS.Aaron,
-    "/avatars/aaron-avatar-eyes.png",
-    "/boot/aaron.png",
-    "/aaron-avatar.png",
+    withVersion("/avatars/aaron-avatar-eyes.png"),
+    withVersion("/boot/aaron.png"),
+    withVersion("/aaron-avatar.png"),
   ],
   Electra: [
     USER_PHOTOS.Electra,
-    "/boot/electra.png",
-    "/electra-avatar.png",
+    withVersion("/boot/electra.png"),
+    withVersion("/electra-avatar.png"),
   ],
 };
 
@@ -95,8 +95,8 @@ export const WATCH_STATUS_ARTWORK: Readonly<
 
 export const BOOT_ASSETS = {
   duo: withVersion("/boot/watching-popcorn.webp"),
-  aaron: "/boot/aaron.png",
-  electra: "/boot/electra.png",
+  aaron: withVersion("/boot/aaron.png"),
+  electra: withVersion("/boot/electra.png"),
   notchIcon: PIXEL_NOTCH_ICONS.clapper,
 } as const;
 
@@ -113,9 +113,9 @@ export const BRAND_ICONS = {
 } as const;
 
 export const FEATURE_COVER_ASSETS = {
-  chat: "/movie-chat-cover.svg",
-  quiz: "/movie-quiz-cover.svg",
-  spin: "/movie-spin-cover.svg",
+  chat: withVersion("/movie-chat-cover.svg"),
+  quiz: withVersion("/movie-quiz-cover.svg"),
+  spin: withVersion("/movie-spin-cover.svg"),
 } as const;
 
 export const PWA_SCREENSHOT_ASSETS = {
@@ -128,7 +128,7 @@ export const PWA_SCREENSHOT_ASSETS = {
 export const QUIZ_PHOTO_COUNT = 12;
 
 export const getQuizPhotoUrl = (index: number): string =>
-  `/quiz-photos/quiz-img-${index}.png`;
+  withVersion(`/quiz-photos/quiz-img-${index}.png`);
 
 export const QUIZ_PHOTO_ASSETS: readonly string[] = Array.from(
   { length: QUIZ_PHOTO_COUNT },
@@ -178,6 +178,6 @@ export const CORE_PRECACHE_ASSETS: readonly string[] = [
   FEATURE_COVER_ASSETS.spin,
   PWA_SCREENSHOT_ASSETS.queue,
   PWA_SCREENSHOT_ASSETS.memories,
-  "/aaron-avatar.png",
-  "/electra-avatar.png",
+  withVersion("/aaron-avatar.png"),
+  withVersion("/electra-avatar.png"),
 ];
