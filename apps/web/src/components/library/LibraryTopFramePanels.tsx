@@ -99,7 +99,11 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
             type="button"
             className="frame-games-menu__item"
             data-tv-autofocus=""
-            autoFocus
+            ref={(element) => {
+              // Menu pattern: first item takes focus when the menu opens,
+              // so keyboard Enter launches it (also after reopening).
+              element?.focus({ preventScroll: true });
+            }}
             aria-haspopup="dialog"
             onClick={() => onLaunchGame("open-quiz-experience")}
           >

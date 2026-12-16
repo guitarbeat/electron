@@ -138,7 +138,7 @@ test("completing every question reaches a personality result", async ({ page }) 
   }
   // Two agree/disagree questions.
   for (let i = 0; i < 2; i++) {
-    await quiz.getByRole("button", { name: /Mostly me/ }).click();
+    await quiz.getByRole("button", { name: /Mostly me/ }).filter({ visible: true }).first().click();
   }
   // Image choice: the mountain retreat, then the result should appear.
   const mountain = quiz.getByRole("button", { name: /quiet mountain retreat/i });

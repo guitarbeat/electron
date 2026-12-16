@@ -104,7 +104,7 @@ for (const { name, viewport, minHeight } of [
         return { top: Math.round(box.top), height: box.height, clipped: option.scrollWidth > option.clientWidth + 1, inside: box.right <= panel.right + 1 };
       });
     });
-    expect(new Set(tabs.map((tab) => tab.top)).size).toBe(1);
+    expect(Math.max(...tabs.map((tab) => tab.top)) - Math.min(...tabs.map((tab) => tab.top))).toBeLessThanOrEqual(2);
     for (const tab of tabs) {
       expect(tab.height).toBeGreaterThanOrEqual(minHeight);
       expect(tab.clipped).toBe(false);

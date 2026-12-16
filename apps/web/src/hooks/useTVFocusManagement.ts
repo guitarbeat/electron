@@ -780,13 +780,19 @@ function centerGridItem(element: HTMLElement, behavior: ScrollBehavior) {
   grid.style.setProperty("--grid-viewport-width", `${grid.clientWidth}px`);
   grid.style.setProperty("--grid-viewport-height", `${grid.clientHeight}px`);
   grid.dataset.centeredNavigation = "true";
-  const box = item.getBoundingClientRect();
-  const viewport = grid.getBoundingClientRect();
-  grid.scrollTo({
-    left: grid.scrollLeft + box.left + box.width / 2 - viewport.left - grid.clientWidth / 2,
-    top: grid.scrollTop + box.top + box.height / 2 - viewport.top - grid.clientHeight / 2,
-    behavior,
-  });
+  const scrollToCenter = () => {
+    const box = item.getBoundingClientRect();
+    const viewport = grid.getBoundingClientRect();
+    grid.scrollTo({
+      left: grid.scrollLeft + box.left + box.width / 2 - viewport.left - grid.clientWidth / 2,
+      top: grid.scrollTop + box.top + box.height / 2 - viewport.top - grid.clientHeight / 2,
+      behavior,
+    });
+  };
+  scrollToCenter();
+  // The centered-navigation padding lands with the dataset flip; re-center
+  // on the next frame once that layout is in place.
+  requestAnimationFrame(scrollToCenter);
   return true;
 }
 
