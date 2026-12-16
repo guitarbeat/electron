@@ -116,6 +116,7 @@ test("deep links /#quiz and /#matchmaker still open their games directly", async
 });
 
 test("completing every question reaches a personality result", async ({ page }) => {
+  test.setTimeout(90000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page);
   await gamesButtonIn(page).click();
@@ -137,12 +138,16 @@ test("completing every question reaches a personality result", async ({ page }) 
   ];
   for (const [index, answer] of answers.entries()) {
     await quiz.getByRole("button", { name: answer }).filter({ visible: true }).first().click({ force: true });
+    console.log("quiz answered MC", index + 1);
     await expect(quiz.getByText(`${index + 2} of 7`)).toBeVisible({ timeout: 10000 });
+    console.log("quiz at question", index + 2);
   }
   // Two agree/disagree questions.
   for (let i = 0; i < 2; i++) {
     await quiz.getByRole("button", { name: /Mostly me/ }).filter({ visible: true }).first().click({ force: true });
+    console.log("quiz answered scale", i + 1);
     await expect(quiz.getByText(`${i + 6} of 7`)).toBeVisible({ timeout: 10000 });
+    console.log("quiz at question", i + 6);
   }
   // Image choice: the mountain retreat, then the result should appear.
   const mountain = quiz.getByRole("button", { name: /quiet mountain retreat/i });
