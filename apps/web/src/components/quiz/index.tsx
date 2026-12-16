@@ -161,15 +161,23 @@ export const QuizExperience: FC<QuizExperienceProps> = ({
   const { quizData, isLoading } = useQuiz();
   useFeatureFonts();
 
-  if (isLoading || !quizData) {
+  if (isLoading && !quizData) {
     return <WorkspaceFeatureSectionLoading label="Loading personality quiz…" />;
   }
+
+  // Guests and degraded sync can leave the synced scope empty; the quiz is
+  // playable from the bundled defaults instead of loading forever.
+  const effectiveQuizData: QuizData = quizData ?? {
+    questions: quizQuestions,
+    characterDescriptions,
+    neitherDescription,
+  };
 
   return (
     <QuizFlow
       key={`${currentUser ?? "guest"}-${quizCompleted ? "completed" : "fresh"}`}
       sessionKey={currentUser ?? "guest"}
-      quizData={quizData}
+      quizData={effectiveQuizData}
       onComplete={onComplete}
       onRetake={onRetake}
       onEdit={onEdit}
@@ -395,6 +403,10 @@ export const QuizFlow: React.FC<QuizFlowProps> = ({
         updatedAnswers = [...filtered, nextAnswer];
         return updatedAnswers;
       });
+
+      // XY placement fires continuously while dragging; let the user
+      // adjust and confirm with Next instead of auto-advancing away.
+      if (xyPosition) return;
 
       // Auto-advance
       setTimeout(() => {

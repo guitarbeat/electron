@@ -114,3 +114,39 @@ test("deep links /#quiz and /#matchmaker still open their games directly", async
   await page.goto("/#matchmaker", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("dialog", { name: "Matchmaker" })).toBeVisible();
 });
+
+test("completing every question reaches a personality result", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  await gamesButtonIn(page).click();
+  const gamesMenu = page.getByRole("dialog", { name: "Games", exact: true });
+  await expect(gamesMenu).toBeVisible();
+  await gamesMenu.getByRole("button", { name: /Compatibility Quiz/i }).click();
+
+  const quiz = page.getByRole("dialog", { name: "Personality quiz" });
+  await expect(quiz).toBeVisible();
+  await quiz.getByRole("button", { name: "Start Quiz", exact: true }).click();
+
+  // Four multiple-choice questions: take the first option each time.
+  for (const answer of [
+    /Shortlist three great options/,
+    /Quiet, beautifully made/,
+    /The thoughtful lineup/,
+    /Start quietly assembling a theory/,
+  ]) {
+    await quiz.getByRole("button", { name: answer }).click();
+  }
+  // Two agree/disagree questions.
+  for (let i = 0; i < 2; i++) {
+    await quiz.getByRole("button", { name: /Mostly me/ }).click();
+  }
+  // Image choice: the mountain retreat, then the result should appear.
+  const mountain = quiz.getByRole("button", { name: /quiet mountain retreat/i });
+  await expect(mountain).toBeVisible();
+  const photo = mountain.locator("img");
+  await expect(photo).toHaveAttribute("src", /quiz-img-6\.png\?v=nb10/);
+  await mountain.click();
+
+  await expect(quiz.getByText(/Personality Match/i).first()).toBeVisible({ timeout: 10000 });
+  await expect(quiz.getByRole("button", { name: /Back to movie night/i })).toBeVisible();
+});

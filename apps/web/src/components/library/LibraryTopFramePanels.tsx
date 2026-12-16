@@ -99,6 +99,7 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
             type="button"
             className="frame-games-menu__item"
             data-tv-autofocus=""
+            autoFocus
             aria-haspopup="dialog"
             onClick={() => onLaunchGame("open-quiz-experience")}
           >

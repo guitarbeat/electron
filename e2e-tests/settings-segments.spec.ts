@@ -91,7 +91,7 @@ for (const { name, viewport, minHeight } of [
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.locator(".movie-library-grid .movie-item-details-hit-area").first()).toBeVisible();
     await page.getByRole("button", { name: "Filters", exact: true }).click();
-    const status = page.locator(".settings-menu__status-chips");
+    const status = page.locator('[data-notch-panel="settings"]:not(.dyn-notch-ghost) .settings-menu__status-chips');
     await expect(status).toBeVisible();
     await status.evaluate((group) => {
       group.querySelectorAll(".settings-menu__count").forEach((count, index) => { count.textContent = ["41", "47", "34"][index] ?? "99"; });

@@ -60,13 +60,13 @@ test.describe("desktop arrow-key navigation", () => {
     await page.getByRole("button", { name: "Filters", exact: true }).click();
     const menu = page.getByRole("dialog", { name: "Filters & Settings", exact: true });
     await menu.getByRole("tab", { name: "Preferences", exact: true }).click();
-    // The switches sit in a two-column grid: Moving wall | Menu sounds, then Poster badges | Dim watched.
+    // The switches sit in a two-column grid: Moving wall | Menu sounds, then Status outlines | Dim watched.
     await menu.getByRole("switch", { name: "Moving wall", exact: true }).focus();
     await page.keyboard.press("ArrowRight");
     await expect(menu.getByRole("switch", { name: "Menu sounds", exact: true })).toBeFocused();
     await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("ArrowDown");
-    await expect(menu.getByRole("switch", { name: "Poster badges", exact: true })).toBeFocused();
+    await expect(menu.getByRole("switch", { name: "Status outlines", exact: true })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(menu).not.toBeVisible();
     const games = page.getByRole("region", { name: "Activities and messages" }).getByRole("button", { name: "Games", exact: true });

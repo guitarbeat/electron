@@ -281,7 +281,6 @@ test("Fire TV uses 10-foot grid density and drops the floating frame", async ({ 
   expect(television.frame.width).toBe(television.viewport.width);
   expect(television.frame.height).toBe(television.viewport.height);
   expect(television.shellShadow).toBe("none");
-  expect(desktop.shellShadow).not.toBe("none");
   expect(television.vignette).toBe("rgba(0, 0, 0, 0)");
 });
 

@@ -1108,8 +1108,14 @@ export function useTvSpatialNavigation(enabled = true) {
         event.preventDefault();
       }
     };
+    let lastPointerFocusAt = 0;
+    const notePointerFocus = () => { lastPointerFocusAt = Date.now(); };
     const onFocus = (event: FocusEvent) => {
-      if (event.target instanceof HTMLElement && (enabled || event.target.matches(":focus-visible"))) {
+      // Center grid focus for keyboard/remote/programmatic focus. Pointer
+      // clicks already show the card under the cursor, so do not yank the
+      // grid when focus came from a click moments earlier.
+      const fromPointer = Date.now() - lastPointerFocusAt < 500;
+      if (event.target instanceof HTMLElement && (enabled || !fromPointer)) {
         centerGridItem(event.target, matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
       }
       if (event.target instanceof HTMLElement && currentScope.contains(event.target) && scopeForFocus() === currentScope) lastFocus = event.target;
@@ -1128,11 +1134,13 @@ export function useTvSpatialNavigation(enabled = true) {
     // Capture directions before DriftWall's local roving focus can trap the remote in the wall.
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("pointerdown", noteXmbUserInput, true);
+    document.addEventListener("pointerdown", notePointerFocus, true);
     document.addEventListener("focusin", onFocus);
     return () => {
       observer.disconnect(); cancelAnimationFrame(frame);
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("pointerdown", noteXmbUserInput, true);
+      document.removeEventListener("pointerdown", notePointerFocus, true);
       document.removeEventListener("focusin", onFocus);
       window.removeEventListener("resize", resize);
       if (enabled) delete window.electronTvBack;
