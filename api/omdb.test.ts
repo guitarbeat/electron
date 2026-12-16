@@ -756,16 +756,18 @@ describe("omdbHandler", () => {
   it("should catch fetch errors with default dependencies, log them, and return 500 Internal Server Error", async (t) => {
     const consoleErrorMock = t.mock.method(console, "error", () => {});
     const fetchError = new Error("Network connection failed");
-    t.mock.method(globalThis, "fetch", async () => {
-      throw fetchError;
-    });
+    const originalFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = (async () => {
+        throw fetchError;
+      }) as typeof fetch;
 
-    const req = new Request("http://localhost/api/omdb?s=default-fetch-error", { method: "GET" });
-    const res = await omdbHandler(req);
+      const req = new Request("http://localhost/api/omdb?s=default-fetch-error", { method: "GET" });
+      const res = await omdbHandler(req);
 
-    assert.strictEqual(res.status, 500);
-    const data = await res.json();
-    assert.strictEqual(data.error, "Internal server error.");
+      assert.strictEqual(res.status, 500);
+      const data = await res.json();
+      assert.strictEqual(data.error, "Internal server error.");
 
     assert.ok(consoleErrorMock.mock.calls.length >= 1);
     const lastCall = consoleErrorMock.mock.calls[consoleErrorMock.mock.calls.length - 1];
