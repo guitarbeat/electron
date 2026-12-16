@@ -137,14 +137,14 @@ test("completing every question reaches a personality result", async ({ page }) 
     /Start quietly assembling a theory/,
   ];
   for (const [index, answer] of answers.entries()) {
-    await quiz.getByRole("button", { name: answer }).filter({ visible: true }).first().click({ force: true });
+    await quiz.getByRole("button", { name: answer }).filter({ visible: true }).first().click();
     console.log("quiz answered MC", index + 1);
     await expect(quiz.getByText(`${index + 2} of 7`)).toBeVisible({ timeout: 10000 });
     console.log("quiz at question", index + 2);
   }
   // Two agree/disagree questions.
   for (let i = 0; i < 2; i++) {
-    await quiz.getByRole("button", { name: /Mostly me/ }).filter({ visible: true }).first().click({ force: true });
+    await quiz.getByRole("button", { name: /Mostly me/ }).filter({ visible: true }).first().click();
     console.log("quiz answered scale", i + 1);
     await expect(quiz.getByText(`${i + 6} of 7`)).toBeVisible({ timeout: 10000 });
     console.log("quiz at question", i + 6);
@@ -154,7 +154,7 @@ test("completing every question reaches a personality result", async ({ page }) 
   await expect(mountain).toBeVisible();
   const photo = mountain.locator("img");
   await expect(photo).toHaveAttribute("src", /quiz-img-6\.png\?v=nb10/);
-  await mountain.click({ force: true });
+  await mountain.click();
 
   await expect(quiz.getByText(/Personality Match/i).first()).toBeVisible({ timeout: 10000 });
   await expect(quiz.getByRole("button", { name: /Back to movie night/i })).toBeVisible();
