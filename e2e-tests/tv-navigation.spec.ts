@@ -297,14 +297,31 @@ test("grid follows the focused poster at its center for both desktop arrows and 
     const cards = page.locator(".movie-library-grid__item .movie-item-details-hit-area");
     await expect(cards.first()).toBeVisible();
     const centered = async () => {
-      await expect.poll(() => page.evaluate(() => {
-        const item = document.activeElement?.closest(".movie-library-grid__item");
-        if (!item) return Infinity;
-        const box = item.getBoundingClientRect();
-        const grid = item.closest(".movie-library-grid") as HTMLElement;
-        const viewport = grid.getBoundingClientRect();
-        return Math.max(Math.abs(box.left + box.width / 2 - viewport.left - grid.clientWidth / 2), Math.abs(box.top + box.height / 2 - viewport.top - grid.clientHeight / 2));
-      })).toBeLessThan(2);
+      await expect.poll(async () => {
+        const diag = await page.evaluate(() => {
+          const item = document.activeElement?.closest(".movie-library-grid__item");
+          if (!item) return { offset: Infinity };
+          const box = item.getBoundingClientRect();
+          const grid = item.closest(".movie-library-grid") as HTMLElement;
+          const canvas = grid.querySelector(".movie-library-grid__canvas") as HTMLElement;
+          const viewport = grid.getBoundingClientRect();
+          return {
+            offset: Math.max(Math.abs(box.left + box.width / 2 - viewport.left - grid.clientWidth / 2), Math.abs(box.top + box.height / 2 - viewport.top - grid.clientHeight / 2)),
+            centered: grid.dataset.centeredNavigation,
+            scrollLeft: grid.scrollLeft,
+            scrollTop: grid.scrollTop,
+            scrollWidth: grid.scrollWidth,
+            clientWidth: grid.clientWidth,
+            padLeft: getComputedStyle(canvas).paddingLeft,
+            padTop: getComputedStyle(canvas).paddingTop,
+            boxLeft: box.left,
+            boxTop: box.top,
+            active: document.activeElement?.className,
+          };
+        });
+        if (diag.offset >= 2) console.log("centering diag", JSON.stringify(diag));
+        return diag.offset;
+      }).toBeLessThan(2);
     };
     // Padding permits even the first and last card to reach the viewport center.
     await cards.first().focus();

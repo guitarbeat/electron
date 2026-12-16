@@ -127,18 +127,22 @@ test("completing every question reaches a personality result", async ({ page }) 
   await expect(quiz).toBeVisible();
   await quiz.getByRole("button", { name: "Start Quiz", exact: true }).click();
 
-  // Four multiple-choice questions: take the first option each time.
-  for (const answer of [
+  // Four multiple-choice questions: take the first option each time,
+  // waiting for the page turn to land on the next question.
+  const answers = [
     /Shortlist three great options/,
     /Quiet, beautifully made/,
     /The thoughtful lineup/,
     /Start quietly assembling a theory/,
-  ]) {
-    await quiz.getByRole("button", { name: answer }).click();
+  ];
+  for (const [index, answer] of answers.entries()) {
+    await quiz.getByRole("button", { name: answer }).filter({ visible: true }).first().click();
+    await expect(quiz.getByText(`${index + 2} of 7`)).toBeVisible({ timeout: 10000 });
   }
   // Two agree/disagree questions.
   for (let i = 0; i < 2; i++) {
     await quiz.getByRole("button", { name: /Mostly me/ }).filter({ visible: true }).first().click();
+    await expect(quiz.getByText(`${i + 6} of 7`)).toBeVisible({ timeout: 10000 });
   }
   // Image choice: the mountain retreat, then the result should appear.
   const mountain = quiz.getByRole("button", { name: /quiet mountain retreat/i });
