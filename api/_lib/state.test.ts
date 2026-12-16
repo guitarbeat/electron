@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import { STATE_SCOPES } from "../../apps/web/src/services/state.js";
 import {
   bootstrapMissingScopeFiles,
+  buildFallbackScopeData,
+  computeVersion,
   getScopeDefinition,
   getScopeWarning,
   readScopeStoredData,
