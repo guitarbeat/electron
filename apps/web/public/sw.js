@@ -1,5 +1,5 @@
 /* Electron PWA service worker — app-shell, movie queue & offline caching strategy */
-const CACHE_VERSION = 'v21';
+const CACHE_VERSION = 'v22';
 const STATIC_CACHE = `electron-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `electron-runtime-${CACHE_VERSION}`;
 const DATA_CACHE = `electron-data-${CACHE_VERSION}`;
@@ -25,12 +25,12 @@ const SHELL_ASSETS = [
   '/icons/pixel-clapper.png',
   '/icons/pixel-message.png',
   '/icons/pixel-sliders.png',
-  '/avatars/aaron-pixel-avatar.png?v=nb8',
-  '/avatars/electra-pixel-avatar.png?v=nb8',
-  '/avatars/queue-artwork-transparent.png?v=nb8',
-  '/avatars/watching-artwork-transparent.png?v=nb8',
-  '/avatars/seen-artwork-transparent.png?v=nb8',
-  '/boot/watching-popcorn.webp?v=nb8',
+  '/avatars/aaron-pixel-avatar.png?v=nb9',
+  '/avatars/electra-pixel-avatar.png?v=nb9',
+  '/avatars/queue-artwork-transparent.png?v=nb9',
+  '/avatars/watching-artwork-transparent.png?v=nb9',
+  '/avatars/seen-artwork-transparent.png?v=nb9',
+  '/boot/watching-popcorn.webp?v=nb9',
   '/boot/aaron.png',
   '/boot/electra.png',
   '/aaron-avatar.png',
