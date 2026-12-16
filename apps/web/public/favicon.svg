@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Electron">
-  <rect width="128" height="128" rx="28" fill="#07091a"/>
-  <ellipse cx="64" cy="66" rx="48" ry="20" fill="none" stroke="#f2b544" stroke-width="6" stroke-linecap="round" transform="rotate(-18 64 66)"/>
-  <circle cx="62" cy="64" r="34" fill="#fff4d6"/><circle cx="80" cy="52" r="30" fill="#07091a"/>
-  <path d="M88 42l3.5 9 9 3.5-9 3.5-3.5 9-3.5-9-9-3.5 9-3.5z" fill="#f2b544"/>
-  <circle cx="108" cy="50" r="7" fill="#f2b544"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" aria-label="Electron" role="img" viewBox="0 0 128 128"><rect width="128" height="128" fill="#07091a" rx="28"/><ellipse cx="64" cy="66" fill="none" stroke="#f2b544" stroke-linecap="round" stroke-width="6" rx="48" ry="20" transform="rotate(-18 64 66)"/><circle cx="62" cy="64" r="34" fill="#fff4d6"/><circle cx="80" cy="52" r="30" fill="#07091a"/><path fill="#f2b544" d="M88 42l3.5 9 9 3.5-9 3.5-3.5 9-3.5-9-9-3.5 9-3.5z"/><circle cx="108" cy="50" r="7" fill="#f2b544"/></svg>
