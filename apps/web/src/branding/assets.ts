@@ -5,7 +5,7 @@ import type { User } from "../shared/types.js";
  * boot graphics, quiz photos, covers, and UI sound asset paths.
  */
 
-export const BRAND_ASSET_VERSION = "nb6";
+export const BRAND_ASSET_VERSION = "nb7";
 
 const withVersion = (path: string, version = BRAND_ASSET_VERSION): string =>
   `${path}?v=${version}`;
