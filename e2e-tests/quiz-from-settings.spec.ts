@@ -144,7 +144,7 @@ test("completing every question reaches a personality result", async ({ page }) 
   }
   // Two agree/disagree questions.
   for (let i = 0; i < 2; i++) {
-    await quiz.getByRole("button", { name: /Mostly me/ }).filter({ visible: true }).first().click();
+    await quiz.locator("button.quiz-retro-scale-option[aria-pressed=\"false\"]", { hasText: "Mostly me" }).filter({ visible: true }).first().click();
     console.log("quiz answered scale", i + 1);
     await expect(quiz.getByText(`${i + 6} of 7`)).toBeVisible({ timeout: 10000 });
     console.log("quiz at question", i + 6);
