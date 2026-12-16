@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
 import { diagnosticsHandler, sanitizeDiagnosticContext } from "./diagnostics.js";
+import { buildProfileCookie } from "./_lib/session.js";
 
 describe("diagnosticsHandler", () => {
   it("should respond to OPTIONS with 204", async () => {
@@ -98,8 +99,12 @@ describe("diagnosticsHandler", () => {
     assert.strictEqual(data.ok, true);
   });
 
-  it("should expose non-secret runtime and capability telemetry on GET", async () => {
-    const req = new Request("http://localhost/api/diagnostics", { method: "GET" });
+  it("should expose non-secret runtime and capability telemetry on authenticated GET", async () => {
+    const cookie = buildProfileCookie(new Request("http://localhost/"), "Aaron").split(";")[0];
+    const req = new Request("http://localhost/api/diagnostics", {
+      method: "GET",
+      headers: { cookie },
+    });
     const res = await diagnosticsHandler(req);
     assert.strictEqual(res.status, 200);
     const data = await res.json();

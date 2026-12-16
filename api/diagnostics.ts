@@ -14,6 +14,7 @@ import {
   isSharedStateConfigured,
   isSharedStateWriteConfigured,
 } from "./_lib/sharedStateStore.js";
+import { hasAccessSession } from "./_lib/session.js";
 import { withWebHandler } from "./_lib/webHandler.js";
 
 export interface DiagnosticLogPayload {
@@ -119,6 +120,22 @@ export async function diagnosticsHandler(req: Request): Promise<Response> {
   }
 
   if (req.method === "GET") {
+    let authenticated = false;
+    try {
+      authenticated = hasAccessSession(req);
+    } catch {
+      authenticated = false;
+    }
+    if (!authenticated) {
+      // Unauthenticated callers only get a liveness signal. Runtime details,
+      // capability flags and recent server logs are household-only.
+      return jsonResponse({
+        ok: true,
+        service: "diagnostics",
+        status: "healthy",
+        timestamp: new Date().toISOString(),
+      });
+    }
     const mem = process.memoryUsage();
     return jsonResponse({
       ok: true,

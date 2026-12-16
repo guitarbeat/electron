@@ -35,7 +35,15 @@ const clean = (value: string | undefined): string =>
 
 let ephemeralDefaultSecret: string | null = null;
 
-const getSessionSigningSecret = (): string => {
+export const SESSION_SECRET_MISSING_MESSAGE =
+  "SESSION_SIGNING_SECRET is not configured.";
+
+const isProductionRuntime = (): boolean =>
+  process.env.NODE_ENV === "production" ||
+  process.env.VERCEL_ENV === "production" ||
+  process.env.VERCEL_ENV === "preview";
+
+export const getSessionSigningSecret = (): string => {
   const configured = clean(
     process.env.SESSION_SIGNING_SECRET || process.env.SESSION_SECRET,
   );
@@ -45,6 +53,13 @@ const getSessionSigningSecret = (): string => {
   if (process.env.NODE_ENV === "test") {
     return "test-session-signing-secret";
   }
+  if (isProductionRuntime()) {
+    // Fail closed: never sign sessions with a guessable or DATABASE_URL-derived
+    // key in a deployed environment.
+    throw new Error(SESSION_SECRET_MISSING_MESSAGE);
+  }
+  // Local development only: derive a stable per-machine key so dev restarts
+  // keep sessions. This path is unreachable in production.
   if (!ephemeralDefaultSecret) {
     const fallbackSeed = clean(process.env.DATABASE_URL) || "electron-default-session-secret";
     ephemeralDefaultSecret = createHmac("sha256", "electron-session-signing-key")

@@ -9,6 +9,7 @@ import React, {
   useState,
   type ReactNode,
 } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import type { User } from "@/shared/types";
 import {
   getStoredSessionToken,
@@ -173,6 +174,17 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({
       isMountedRef.current = false;
     };
   }, []);
+
+  // /api/state/* reads require a profile session. When a guest signs in,
+  // refetch every synced scope right away instead of waiting for polling.
+  const queryClient = useContext(QueryClientContext);
+  const previousHasAccessRef = useRef(false);
+  useEffect(() => {
+    if (hasAccess && !previousHasAccessRef.current) {
+      void queryClient?.invalidateQueries();
+    }
+    previousHasAccessRef.current = hasAccess;
+  }, [hasAccess, queryClient]);
 
   const applySessionState = useCallback((nextState: SessionState) => {
     if (typeof nextState.token === "string" && nextState.token.trim()) {

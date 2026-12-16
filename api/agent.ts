@@ -220,8 +220,8 @@ interface CatalogPlaceItem {
   id: string;
   name: string;
   notes?: string;
-  lat?: number;
-  lng?: number;
+  // lat/lng are intentionally omitted: this catalog is public and must not
+  // expose household location coordinates.
   category?: string;
   rating?: string;
   description?: string;
@@ -329,8 +329,6 @@ const publicCatalog = async (
           id,
           name,
           notes,
-          lat,
-          lng,
           category,
           rating,
           description,
@@ -340,8 +338,6 @@ const publicCatalog = async (
           id,
           name,
           notes,
-          lat,
-          lng,
           category,
           rating,
           description,

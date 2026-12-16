@@ -123,6 +123,81 @@ export const recordPinFailure = async (
   }
 };
 
+export interface PinFailurePolicy {
+  maxAttempts: number;
+  lockoutMs: number;
+  /** Restart the counter when the last failure is older than this (0 = never). */
+  decayMs?: number;
+}
+
+/** Per-client-IP limit, layered on top of the per-user lockout. */
+export const PIN_IP_POLICY: PinFailurePolicy = {
+  maxAttempts: 10,
+  lockoutMs: 15 * 60 * 1000,
+  decayMs: 15 * 60 * 1000,
+};
+
+/**
+ * Storage key for per-IP PIN attempt tracking. Uses the right-most
+ * x-forwarded-for entry (appended by the platform proxy), then x-real-ip.
+ */
+export const pinAttemptIpKey = (req: Request): string | null => {
+  const forwarded = (req.headers.get("x-forwarded-for") || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const ip = forwarded[forwarded.length - 1] || req.headers.get("x-real-ip")?.trim();
+  return ip ? `ip:${ip.slice(0, 128)}` : null;
+};
+
+/**
+ * Atomically increments the failure counter for `key` and applies the lockout
+ * in a single statement, so concurrent guesses cannot race past the limit.
+ * Fails closed (reports a lockout) if the write fails.
+ */
+export const registerPinFailure = async (
+  key: string,
+  policy: PinFailurePolicy,
+): Promise<PinAttemptRecord> => {
+  if (!getDatabaseUrl()) {
+    return { failures: 1, lockedUntil: null };
+  }
+
+  const nextFailures = `CASE
+      WHEN $4::double precision > 0
+        AND pin_attempts.updated_at < now() - ($4::double precision * interval '1 millisecond')
+        AND (pin_attempts.locked_until IS NULL OR pin_attempts.locked_until <= now())
+      THEN 1
+      ELSE pin_attempts.failures + 1
+    END`;
+  const lockExpr = "now() + ($3::double precision * interval '1 millisecond')";
+
+  try {
+    await ensureSchema();
+    const rows = await query<{ failures: number; locked_until: string | null }>(
+      `INSERT INTO pin_attempts (user_name, failures, locked_until, updated_at)
+       VALUES ($1, 1, CASE WHEN 1 >= $2::int THEN ${lockExpr} ELSE NULL END, now())
+       ON CONFLICT (user_name) DO UPDATE SET
+         failures     = ${nextFailures},
+         locked_until = CASE WHEN ${nextFailures} >= $2::int THEN ${lockExpr} ELSE NULL END,
+         updated_at   = now()
+       RETURNING failures, locked_until`,
+      [key, policy.maxAttempts, policy.lockoutMs, policy.decayMs ?? 0],
+    );
+    const row = rows[0];
+    return {
+      failures: row ? Number(row.failures) : 1,
+      lockedUntil: row?.locked_until ? new Date(row.locked_until).getTime() : null,
+    };
+  } catch (error) {
+    console.error("[pinAttemptStore] Failed to register pin failure:", error);
+    return {
+      failures: policy.maxAttempts,
+      lockedUntil: Date.now() + policy.lockoutMs,
+    };
+  }
+};
+
 /**
  * Resets the failure counter and clears any active lockout for a user.
  * Called after a successful PIN verification.
