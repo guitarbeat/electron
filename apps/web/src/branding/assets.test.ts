@@ -32,27 +32,62 @@ const toPublicDiskPath = (assetUrl: string): string => {
   return path.join(PUBLIC_DIR, clean.replace(/^\/+/, ""));
 };
 
+const registeredAssetPaths = (): string[] => [
+  ...Object.values(PIXEL_NOTCH_ICONS),
+  ...Object.values(USER_PHOTOS),
+  ...Object.values(USER_PHOTO_FALLBACKS).flat(),
+  ...Object.values(WATCH_STATUS_ARTWORK).map((item) => item.src),
+  ...Object.values(BOOT_ASSETS),
+  ...Object.values(BRAND_ICONS),
+  ...Object.values(FEATURE_COVER_ASSETS),
+  ...Object.values(PWA_SCREENSHOT_ASSETS),
+  ...QUIZ_PHOTO_ASSETS,
+  ...Object.values(AUDIO_CUE_ASSETS),
+  ...CORE_PRECACHE_ASSETS,
+];
+
+const hasValidImageSignature = (assetPath: string, bytes: Buffer): boolean => {
+  const clean = assetPath.split("?")[0].toLowerCase();
+  if (clean.endsWith(".png")) {
+    return bytes
+      .subarray(0, 8)
+      .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  }
+  if (clean.endsWith(".jpg") || clean.endsWith(".jpeg")) {
+    return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (clean.endsWith(".webp")) {
+    return (
+      bytes.subarray(0, 4).toString("ascii") === "RIFF" &&
+      bytes.subarray(8, 12).toString("ascii") === "WEBP"
+    );
+  }
+  if (clean.endsWith(".ico")) {
+    return bytes[0] === 0 && bytes[1] === 0 && bytes[2] === 1 && bytes[3] === 0;
+  }
+  if (clean.endsWith(".svg")) {
+    return bytes.subarray(0, 512).toString("utf8").includes("<svg");
+  }
+  return true;
+};
+
 describe("centralized branding assets registry", () => {
   it("resolves every registered local asset to an existing file in apps/web/public", () => {
-    const allPaths = [
-      ...Object.values(PIXEL_NOTCH_ICONS),
-      ...Object.values(USER_PHOTOS),
-      ...Object.values(USER_PHOTO_FALLBACKS).flat(),
-      ...Object.values(WATCH_STATUS_ARTWORK).map((item) => item.src),
-      ...Object.values(BOOT_ASSETS),
-      ...Object.values(BRAND_ICONS),
-      ...Object.values(FEATURE_COVER_ASSETS),
-      ...Object.values(PWA_SCREENSHOT_ASSETS),
-      ...QUIZ_PHOTO_ASSETS,
-      ...Object.values(AUDIO_CUE_ASSETS),
-      ...CORE_PRECACHE_ASSETS,
-    ];
-
-    for (const assetPath of new Set(allPaths)) {
+    for (const assetPath of new Set(registeredAssetPaths())) {
       const diskPath = toPublicDiskPath(assetPath);
       assert.ok(
         existsSync(diskPath),
         `Missing registered asset on disk: ${assetPath} -> ${diskPath}`,
+      );
+    }
+  });
+
+  it("keeps every registered image decodable by signature, not just present", () => {
+    for (const assetPath of new Set(registeredAssetPaths())) {
+      const bytes = readFileSync(toPublicDiskPath(assetPath));
+      assert.ok(
+        hasValidImageSignature(assetPath, bytes),
+        `Registered image has a corrupt or mismatched file signature: ${assetPath}`,
       );
     }
   });
