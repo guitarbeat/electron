@@ -1,6 +1,6 @@
 {
-  "name": "Immersive Workspace Applet",
-  "description": "An immersive cinema, places, quiz, and multimedia workspace applet.",
+  "name": "Electron: Movie Night",
+  "description": "Aaron and Electra's collaborative movie night, watchlist, places, quiz, and chat app.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

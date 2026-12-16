@@ -33,6 +33,12 @@
       "sizes": "1280x720",
       "type": "image/svg+xml",
       "label": "Movie queue with poster-driven expansion flow"
+    },
+    {
+      "src": "/pwa-screenshot-memories.svg",
+      "sizes": "1280x720",
+      "type": "image/svg+xml",
+      "label": "Movie memories for Aaron and Electra"
     }
   ],
   "icons": [
@@ -53,6 +59,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/electron-app-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
