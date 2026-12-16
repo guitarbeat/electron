@@ -46,10 +46,10 @@ test.describe("Fire TV remote navigation", () => {
   });
 
   test("view menu, picker, filter dialog, and text entry support the remote", async ({ page }) => {
-    const menu = page.getByRole("button", { name: "Settings", exact: true });
+    const menu = page.getByRole("button", { name: "Filters", exact: true });
     await menu.focus();
     await page.keyboard.press("Enter");
-    const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+    const settings = page.getByRole("dialog", { name: "Filters & Settings", exact: true });
     await expect(settings).toBeVisible();
     await expect(settings.getByRole("button", { name: /Queue:/ })).toBeFocused();
     // The view switches live on the Preferences tab; Games lives in the activities dock.
@@ -98,7 +98,7 @@ test.describe("Fire TV remote navigation", () => {
     await expect(games).toBeFocused();
     await menu.focus();
     await page.keyboard.press("Enter");
-    const filters = page.getByRole("dialog", { name: "Settings", exact: true });
+    const filters = page.getByRole("dialog", { name: "Filters & Settings", exact: true });
     await expect(filters).toBeVisible();
     // The sheet reopens on the last tab used (Preferences), so step back to Filters.
     await filters.getByRole("tab", { name: "Filters", exact: true }).focus();
@@ -107,7 +107,7 @@ test.describe("Fire TV remote navigation", () => {
     await page.keyboard.press("ArrowRight");
     await expect(filters.getByRole("button", { name: /Watching:/ })).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("button", { name: "Settings, Watching" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Filters, Watching" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(filters).not.toBeVisible();
     await expect(page.locator(".y2k-command-dock .movie-wall-status-buttons")).toHaveCount(0);
@@ -134,9 +134,9 @@ test.describe("Fire TV remote navigation", () => {
     await expect(suggestion.locator(".suggestion-poster-details")).toBeVisible();
     expect(await page.evaluate(() => window.electronTvBack?.())).toBe(true);
     await expect(suggestion.locator(".suggestion-poster-details")).not.toBeVisible();
-    await page.getByRole("button", { name: "Settings", exact: true }).focus();
+    await page.getByRole("button", { name: "Filters", exact: true }).focus();
     await page.keyboard.press("Enter");
-    const settingsSheet = page.getByRole("dialog", { name: "Settings", exact: true });
+    const settingsSheet = page.getByRole("dialog", { name: "Filters & Settings", exact: true });
     await settingsSheet.getByRole("tab", { name: "Preferences", exact: true }).click();
     const wallSwitch = settingsSheet.getByRole("switch", { name: "Moving wall", exact: true });
     await wallSwitch.focus();
@@ -204,7 +204,7 @@ test.describe("Fire TV remote navigation", () => {
 
 });
 
-test("Fire TV keeps desktop grid density and drops the floating frame", async ({ browser }) => {
+test("Fire TV uses 10-foot grid density and drops the floating frame", async ({ browser }) => {
   const layouts: Array<{
     columns: string;
     gap: string;
@@ -261,8 +261,10 @@ test("Fire TV keeps desktop grid density and drops the floating frame", async ({
     await context.close();
   }
   const [desktop, television] = layouts;
-  expect(television.columns.split(" ").length).toBe(desktop.columns.split(" ").length);
-  expect(television.gap).toBe(desktop.gap);
+  // 10-foot TV scale: six large posters across at 1080p, wider gaps than desktop.
+  expect(television.columns.split(" ").length).toBe(6);
+  expect(desktop.columns.split(" ").length).toBeGreaterThan(6);
+  expect(television.gap).toBe("22px");
   expect(television.searchWidth).toBe(desktop.searchWidth);
   expect(television.searchHeight).toBe(desktop.searchHeight);
   expect(desktop.borderTop).toBeGreaterThan(0);

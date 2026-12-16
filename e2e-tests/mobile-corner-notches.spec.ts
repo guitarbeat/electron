@@ -44,7 +44,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 800 }, { 
 
     test("Settings opens from its corner and fits the screen", async ({ page }) => {
       await openWall(page);
-      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await page.getByRole("button", { name: "Filters", exact: true }).click();
       const content = page.locator(".y2k-command-dock .top-frame-panels__content");
       await expect(page.locator('[data-notch-panel="settings"]:not(.dyn-notch-ghost)')).toBeVisible();
       await expect.poll(async () => (await content.evaluate((element) => element.getBoundingClientRect().top))).toBeGreaterThan(0);

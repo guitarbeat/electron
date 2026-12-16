@@ -1,19 +1,21 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import {
   DEFAULT_WALL_LAYOUT,
   applyWallLayoutToDriftMetrics,
   clampWallColumns,
   isCustomWallLayout,
   parseWallLayout,
-} from "./wallLayout";
+} from "./wallLayout.ts";
 
 describe("wallLayout preferences", () => {
   it("falls back cleanly to defaults for missing or invalid JSON", () => {
-    expect(parseWallLayout(null)).toEqual(DEFAULT_WALL_LAYOUT);
-    expect(parseWallLayout("not-json")).toEqual(DEFAULT_WALL_LAYOUT);
-    expect(
+    assert.deepStrictEqual(parseWallLayout(null), DEFAULT_WALL_LAYOUT);
+    assert.deepStrictEqual(parseWallLayout("not-json"), DEFAULT_WALL_LAYOUT);
+    assert.deepStrictEqual(
       parseWallLayout(JSON.stringify({ density: "invalid", columns: 99, gap: "nope" })),
-    ).toEqual(DEFAULT_WALL_LAYOUT);
+      DEFAULT_WALL_LAYOUT,
+    );
   });
 
   it("parses valid saved wall layout settings", () => {
@@ -26,24 +28,24 @@ describe("wallLayout preferences", () => {
         captions: "always",
       }),
     );
-    expect(parsed).toEqual({
+    assert.deepStrictEqual(parsed, {
       density: "compact",
       columns: 10,
       gap: "flush",
       corners: "sharp",
       captions: "always",
     });
-    expect(isCustomWallLayout(parsed)).toBe(true);
-    expect(isCustomWallLayout(DEFAULT_WALL_LAYOUT)).toBe(false);
+    assert.strictEqual(isCustomWallLayout(parsed), true);
+    assert.strictEqual(isCustomWallLayout(DEFAULT_WALL_LAYOUT), false);
   });
 
   it("clamps custom columns per viewport class", () => {
-    expect(clampWallColumns(10, { isMobile: true, isTv: false })).toBe(5);
-    expect(clampWallColumns(1, { isMobile: true, isTv: false })).toBe(2);
-    expect(clampWallColumns(12, { isMobile: false, isTv: true })).toBe(8);
-    expect(clampWallColumns(2, { isMobile: false, isTv: true })).toBe(3);
-    expect(clampWallColumns(9, { isMobile: false, isTv: false })).toBe(9);
-    expect(clampWallColumns(null, { isMobile: false, isTv: false })).toBeNull();
+    assert.strictEqual(clampWallColumns(10, { isMobile: true, isTv: false }), 5);
+    assert.strictEqual(clampWallColumns(1, { isMobile: true, isTv: false }), 2);
+    assert.strictEqual(clampWallColumns(12, { isMobile: false, isTv: true }), 8);
+    assert.strictEqual(clampWallColumns(2, { isMobile: false, isTv: true }), 3);
+    assert.strictEqual(clampWallColumns(9, { isMobile: false, isTv: false }), 9);
+    assert.strictEqual(clampWallColumns(null, { isMobile: false, isTv: false }), null);
   });
 
   it("scales DriftWall metrics according to density, gap, and explicit columns", () => {
@@ -60,9 +62,9 @@ describe("wallLayout preferences", () => {
       1280,
       false,
     );
-    expect(compact.tileWidth).toBeLessThan(base.tileWidth);
-    expect(compact.gap).toBe(4);
-    expect(cinema.tileWidth).toBeGreaterThan(base.tileWidth);
-    expect(cinema.gap).toBe(26);
+    assert.ok(compact.tileWidth < base.tileWidth);
+    assert.strictEqual(compact.gap, 4);
+    assert.ok(cinema.tileWidth > base.tileWidth);
+    assert.strictEqual(cinema.gap, 26);
   });
 });

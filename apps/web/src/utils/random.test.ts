@@ -6,7 +6,7 @@ import {
   shallowCloneArray,
   shuffleArray,
   randomUtils,
-} from "./random.ts";
+} from "./core.ts";
 
 describe("random utilities", () => {
   describe("getSecureRandom", () => {

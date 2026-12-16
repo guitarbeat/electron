@@ -22,7 +22,7 @@ for (const viewport of [{ width: 1024, height: 640 }, { width: 390, height: 844 
       await expect(dock.getByRole("button", { name: "Movie quiz", exact: true })).toHaveCount(0);
       await expect(dock.getByRole("button", { name: "Pick a movie", exact: true })).toHaveCount(0);
 
-      const settings = page.getByRole("button", { name: "Settings", exact: true });
+      const settings = page.getByRole("button", { name: "Filters", exact: true });
       await settings.click();
       const panel = page.locator('[data-notch-panel="settings"]');
       await expect(panel).toBeVisible();

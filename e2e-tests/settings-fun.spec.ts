@@ -6,7 +6,7 @@ async function openSettings(page: Page) {
   await page.route("**/api/session", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ hasAccess: true, currentUser: "Aaron", activeUsers: ["Aaron"], pinProtectedUsers: [], usersMissingPins: [] }) }));
   await page.goto("/#movies", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".movie-library-grid .movie-item-details-hit-area").first()).toBeVisible();
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   const panel = page.locator('[data-notch-panel="settings"]:not(.dyn-notch-ghost)');
   await expect(panel).toBeVisible();
   return panel;
@@ -35,13 +35,13 @@ test.describe("playful Settings sheet", () => {
 
   test("the status highlight takes the chosen shelf's colour and still works from the keyboard", async ({ page }) => {
     const panel = await openSettings(page);
-    const status = panel.locator(".settings-menu__seg--status");
+    const status = panel.locator(".settings-menu__status-chips");
     await status.getByRole("button", { name: /^Seen/ }).focus();
     await page.keyboard.press("Enter");
-    await expect(status).toHaveAttribute("data-active-tone", "seen");
+    await expect(status.locator('.settings-menu__status-chip[data-status-tone="seen"]')).toHaveClass(/is-active/);
     await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("Enter");
-    await expect(status).toHaveAttribute("data-active-tone", "watching");
+    await expect(status.locator('.settings-menu__status-chip[data-status-tone="watching"]')).toHaveClass(/is-active/);
   });
 
   // Spin & Match moved inside the Games menu in the top activities dock.

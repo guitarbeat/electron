@@ -7,7 +7,7 @@ async function readSegments(page: Page) {
   return page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".movie-wall-filters__panel .settings-menu__seg")]
     .filter((group) => group.getBoundingClientRect().width > 0)
     .map((group) => {
-      const options = [...group.querySelectorAll<HTMLElement>(".settings-menu__opt")];
+      const options = [...group.querySelectorAll<HTMLElement>(".settings-menu__status-chip")];
       const active = group.querySelector<HTMLElement>('[data-segment-active="true"]');
       const pill = group.querySelector<HTMLElement>(".settings-menu__pill");
       const box = (element: Element | null) => {
@@ -59,7 +59,7 @@ for (const { name, ...use } of viewports) {
       await page.route("**/api/session", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ hasAccess: true, currentUser: "Aaron", activeUsers: ["Aaron"], pinProtectedUsers: ["Aaron", "Electra"], usersMissingPins: [] }) }));
       await page.goto("/", { waitUntil: "domcontentloaded" });
       await expect(page.locator(".movie-library-grid .movie-item-details-hit-area").first()).toBeVisible();
-      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await page.getByRole("button", { name: "Filters", exact: true }).click();
       const panel = page.locator(".movie-wall-filters__panel");
       await expect(panel).toBeVisible();
       await expectTidySegments(page);
@@ -90,16 +90,16 @@ for (const { name, viewport, minHeight } of [
     await page.route("**/api/session", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ hasAccess: true, currentUser: "Aaron", activeUsers: ["Aaron"], pinProtectedUsers: [], usersMissingPins: [] }) }));
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.locator(".movie-library-grid .movie-item-details-hit-area").first()).toBeVisible();
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
-    const status = page.locator(".settings-menu__seg--status");
+    await page.getByRole("button", { name: "Filters", exact: true }).click();
+    const status = page.locator(".settings-menu__status-chips");
     await expect(status).toBeVisible();
     await status.evaluate((group) => {
       group.querySelectorAll(".settings-menu__count").forEach((count, index) => { count.textContent = ["41", "47", "34"][index] ?? "99"; });
     });
-    await status.locator(".settings-menu__opt").first().click();
+    await status.locator(".settings-menu__status-chip").first().click();
     const tabs = await status.evaluate((group) => {
       const panel = group.closest(".movie-wall-filters__panel")!.getBoundingClientRect();
-      return [...group.querySelectorAll<HTMLElement>(".settings-menu__opt")].map((option) => {
+      return [...group.querySelectorAll<HTMLElement>(".settings-menu__status-chip")].map((option) => {
         const box = option.getBoundingClientRect();
         return { top: Math.round(box.top), height: box.height, clipped: option.scrollWidth > option.clientWidth + 1, inside: box.right <= panel.right + 1 };
       });

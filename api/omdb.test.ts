@@ -1,6 +1,6 @@
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert";
-import defaultHandler, { LRURateLimiter, omdbHandler, validateSameOriginRequest, isRateLimited, resetRateLimitsForTests } from "./omdb.js";
+import defaultHandler, { LRURateLimiter, omdbHandler, validateSameOriginRequest, isRateLimited, resetRateLimitsForTests, ipRequestCounts, RATE_LIMIT_WINDOW_MS } from "./omdb.js";
 
 describe("validateSameOriginRequest", () => {
   const originalAllowedOrigins = process.env.ALLOWED_ORIGINS;
@@ -573,8 +573,8 @@ describe("omdbHandler", () => {
     assert.strictEqual(consoleErrorMock.mock.calls.length, 1);
     assert.strictEqual(
       consoleErrorMock.mock.calls[0].arguments[0],
-      "Error handling GET " + req.url + ":",
-    );
+        "Error handling GET " + req.url + ":",
+      );
     assert.strictEqual(consoleErrorMock.mock.calls[0].arguments[1], expectedError);
   });
 
@@ -606,8 +606,8 @@ describe("omdbHandler", () => {
     assert.strictEqual(consoleErrorMock.mock.calls.length, 1);
     assert.strictEqual(
       consoleErrorMock.mock.calls[0].arguments[0],
-      "Error handling GET " + req.url + ":",
-    );
+        "Error handling GET " + req.url + ":",
+      );
     assert.strictEqual(consoleErrorMock.mock.calls[0].arguments[1], bodyError);
   });
 
@@ -654,8 +654,8 @@ describe("omdbHandler", () => {
     assert.strictEqual(consoleErrorMock.mock.calls.length, 1);
     assert.strictEqual(
       consoleErrorMock.mock.calls[0].arguments[0],
-      "Error handling GET " + req.url + ":",
-    );
+        "Error handling GET " + req.url + ":",
+      );
     assert.strictEqual(consoleErrorMock.mock.calls[0].arguments[1], thrownValue);
   });
 
@@ -832,13 +832,17 @@ describe("omdbHandler", () => {
       const data = await res.json();
       assert.strictEqual(data.error, "Internal server error.");
 
-    assert.ok(consoleErrorMock.mock.calls.length >= 1);
-    const lastCall = consoleErrorMock.mock.calls[consoleErrorMock.mock.calls.length - 1];
-    assert.strictEqual(
-      lastCall.arguments[0],
-      "Error handling GET " + req.url + ":",
-    );
-    assert.strictEqual(lastCall.arguments[1], fetchError);
+      assert.ok(consoleErrorMock.mock.calls.length >= 1);
+      const lastCall = consoleErrorMock.mock.calls[consoleErrorMock.mock.calls.length - 1];
+      assert.strictEqual(
+        lastCall.arguments[0],
+        "Error handling GET " + req.url + ":",
+      );
+      assert.strictEqual(lastCall.arguments[1], fetchError);
+    } finally {
+      globalThis.fetch = originalFetch;
+      consoleErrorMock.mock.restore();
+    }
   });
 });
 

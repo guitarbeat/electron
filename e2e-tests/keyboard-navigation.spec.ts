@@ -32,10 +32,10 @@ test.describe("desktop arrow-key navigation", () => {
   });
 
   test("Settings menu traps arrows and Escape or Backspace returns to its notch", async ({ page }) => {
-    const settings = page.getByRole("button", { name: "Settings", exact: true });
+    const settings = page.getByRole("button", { name: "Filters", exact: true });
     await settings.focus();
     await page.keyboard.press("Enter");
-    const menu = page.getByRole("dialog", { name: "Settings", exact: true });
+    const menu = page.getByRole("dialog", { name: "Filters & Settings", exact: true });
     await expect(menu).toBeVisible();
     await expect.poll(() => activeInside(page, '[role="dialog"]')).toBe(true);
     await menu.getByRole("button", { name: /Queue:/ }).focus();
@@ -57,8 +57,8 @@ test.describe("desktop arrow-key navigation", () => {
 
   // Display switches live on Settings' Preferences tab; Spin & Match moved inside the Games menu.
   test("Preferences switches are one arrow apart and Games opens Spin & Match from the keyboard", async ({ page }) => {
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
-    const menu = page.getByRole("dialog", { name: "Settings", exact: true });
+    await page.getByRole("button", { name: "Filters", exact: true }).click();
+    const menu = page.getByRole("dialog", { name: "Filters & Settings", exact: true });
     await menu.getByRole("tab", { name: "Preferences", exact: true }).click();
     // The switches sit in a two-column grid: Moving wall | Menu sounds, then Poster badges | Dim watched.
     await menu.getByRole("switch", { name: "Moving wall", exact: true }).focus();

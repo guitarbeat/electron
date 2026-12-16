@@ -21,7 +21,7 @@ test.describe("notch sheets open like the movie book", () => {
 
   test("Settings swings its cover open, then the sheet is fully usable from the keyboard", async ({ page }) => {
     await openWall(page);
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("button", { name: "Filters", exact: true }).click();
     await expect.poll(() => cover(page, SETTINGS)).toMatchObject({ name: "bookCoverOpen", display: "flex" });
     // Once open the cover is gone and never blocks the controls.
     await expect.poll(async () => (await cover(page, SETTINGS)).visibility, { timeout: 3000 }).toBe("hidden");
@@ -57,7 +57,7 @@ test.describe("reduced motion", () => {
 
   test("draws no cover at all", async ({ page }) => {
     await openWall(page);
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("button", { name: "Filters", exact: true }).click();
     await expect(page.locator('[data-notch-panel="settings"]:not(.dyn-notch-ghost)')).toBeVisible();
     expect((await cover(page, SETTINGS)).display).toBe("none");
   });

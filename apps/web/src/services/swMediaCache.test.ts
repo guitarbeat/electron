@@ -1,6 +1,6 @@
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { warmServiceWorkerMedia } from "./swMediaCache.js";
+import { warmServiceWorkerMedia } from "./posterCache.ts";
 
 describe("swMediaCache", () => {
   let originalWindow: any;

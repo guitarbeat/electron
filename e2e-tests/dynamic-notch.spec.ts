@@ -20,7 +20,7 @@ test.describe("dynamic notches", () => {
   test("Settings grows out of its corner notch, stays in the viewport, and only one notch is open", async ({ page }) => {
     await open(page);
     const collapsed = await notchBox(page, "settings");
-    const trigger = page.getByRole("button", { name: "Settings", exact: true });
+    const trigger = page.getByRole("button", { name: "Filters", exact: true });
     await trigger.click();
     const panel = page.locator('[data-notch-panel="settings"]');
     await expect(panel).toBeVisible();
@@ -45,7 +45,7 @@ test.describe("dynamic notches", () => {
 
   test("Down opens a bottom notch from the keyboard and Escape returns focus to it", async ({ page }) => {
     await open(page);
-    const trigger = page.getByRole("button", { name: "Settings", exact: true });
+    const trigger = page.getByRole("button", { name: "Filters", exact: true });
     await trigger.focus();
     await page.keyboard.press("ArrowDown");
     const panel = page.locator('[data-notch-panel="settings"]');
