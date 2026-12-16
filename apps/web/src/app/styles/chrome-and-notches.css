@@ -4712,8 +4712,10 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 /* Extra space lets the first/last row and column reach the same central focus point. */
 .movie-library-grid[data-centered-navigation="true"] .movie-library-grid__canvas {
   box-sizing: content-box; width: calc(100% - 40px);
+  /* !important so the TV canvas padding-inline (28px) cannot defeat
+     horizontal centering once centered navigation is active. */
   padding: max(0px, calc((var(--grid-viewport-height) - var(--grid-focus-height)) / 2))
-    max(0px, calc((var(--grid-viewport-width) - var(--grid-focus-width)) / 2));
+    max(0px, calc((var(--grid-viewport-width) - var(--grid-focus-width)) / 2)) !important;
 }
 .movie-library-grid__item { min-width: 0; aspect-ratio: 2 / 3; }
 .movie-library-grid__item > *, .movie-library-grid .movie-item-card,
