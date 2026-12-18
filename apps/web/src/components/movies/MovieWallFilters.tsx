@@ -14,11 +14,13 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Dices,
   Eye,
   Film,
   Layers,
   RotateCcw,
   Settings,
+  Shuffle,
   SlidersHorizontal,
   Star,
   Tag,
@@ -33,6 +35,7 @@ import { USER_PHOTOS, type Movie, type User } from "@/shared/types";
 import { PixelNotchIcon } from "@/components/ui/PixelNotchIcons";
 import { StremioSyncSection } from "./StremioSyncSection";
 import {
+  burstConfetti,
   cycleProgressFilter,
   DEFAULT_MOVIE_WALL_FILTERS,
   getMovieWallGenreCounts,
@@ -51,6 +54,8 @@ interface MovieWallFiltersProps {
   filters: MovieWallFilterState;
   resultCount: number;
   onChange: (filters: MovieWallFilterState) => void;
+  /** Opens a random title directly from the current view (prefers unwatched queue). */
+  onPickRandom?: () => void;
   hasSearch?: boolean;
   /** View, Pick a movie, and sound controls shown under the filters in the same menu. */
   settingsSlot?: React.ReactNode;
@@ -167,6 +172,7 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
   filters,
   resultCount,
   onChange,
+  onPickRandom,
   hasSearch = false,
   settingsSlot,
   wallLayoutSlot,
@@ -353,6 +359,43 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
   const handleToggleAddedBy = (user: User) => {
     const nextAddedBy = filters.addedBy === user ? "all" : user;
     update("addedBy", nextAddedBy);
+  };
+
+  const duoQueueCounts = React.useMemo(() => {
+    const counts: Record<User, number> = { Aaron: 0, Electra: 0 };
+    for (const movie of movies) {
+      const isQueued =
+        movie.watchedBy.length === 0 && (movie.watchingBy?.length ?? 0) === 0;
+      if (!isQueued) continue;
+      if (movie.addedBy === "Aaron") counts.Aaron += 1;
+      if (movie.addedBy === "Electra") counts.Electra += 1;
+    }
+    return counts;
+  }, [movies]);
+
+  const handleToggleDuoQueue = (user: User) => {
+    const isSelected =
+      filters.statusPreset === "queue" &&
+      filters.addedBy === user &&
+      filters.Aaron === "all" &&
+      filters.Electra === "all";
+    if (isSelected) {
+      onChange({
+        ...filters,
+        statusPreset: "all",
+        addedBy: "all",
+        Aaron: "all",
+        Electra: "all",
+      });
+      return;
+    }
+    onChange({
+      ...filters,
+      statusPreset: "queue",
+      addedBy: user,
+      Aaron: "all",
+      Electra: "all",
+    });
   };
 
   // Build active filter tags for quick 1-click removal
@@ -681,6 +724,42 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
                   );
                 })}
               </div>
+              {movies.length > 0 &&
+              (duoQueueCounts.Aaron > 0 || duoQueueCounts.Electra > 0) ? (
+                <div
+                  className="settings-menu__duo-shortcuts"
+                  role="group"
+                  aria-label="Quick duo queues"
+                >
+                  {(["Aaron", "Electra"] as const).map((user) => {
+                    const count = duoQueueCounts[user];
+                    if (count === 0) return null;
+                    const active =
+                      filters.statusPreset === "queue" &&
+                      filters.addedBy === user &&
+                      filters.Aaron === "all" &&
+                      filters.Electra === "all";
+                    return (
+                      <button
+                        key={user}
+                        type="button"
+                        className={`settings-menu__duo-btn is-${user.toLowerCase()}${active ? " is-active" : ""}`}
+                        aria-pressed={active}
+                        onClick={() => handleToggleDuoQueue(user)}
+                      >
+                        <img
+                          src={PARTNER_CONFIG[user].avatarSrc}
+                          alt=""
+                          aria-hidden="true"
+                          className="settings-menu__duo-avatar"
+                        />
+                        <span>{user}&rsquo;s queue</span>
+                        <span className="settings-menu__count">{count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
             </section>
 
             <section className="settings-menu__section" data-tone="people" aria-labelledby="settings-menu-people">
@@ -768,6 +847,55 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
                 }))}
               />
             </section>
+
+            {movies.length > 0 ? (
+              <section
+                className="settings-menu__section settings-menu__tonight-section"
+                data-tone="tonight"
+                aria-labelledby="settings-menu-tonight"
+              >
+                <div className="settings-menu__tonight-head">
+                  <h3 id="settings-menu-tonight" className="settings-menu__label">
+                    Tonight&rsquo;s pick
+                  </h3>
+                  <span className="settings-menu__tonight-meta">
+                    {optionCounts.presets.queue} ready in queue
+                  </span>
+                </div>
+                <div className="settings-menu__tonight-actions">
+                  {onPickRandom ? (
+                    <button
+                      type="button"
+                      className="settings-menu__tonight-btn settings-menu__tonight-btn--primary"
+                      data-closes-settings=""
+                      onClick={(event) => {
+                        burstConfetti(event.currentTarget);
+                        onPickRandom();
+                      }}
+                    >
+                      <Shuffle size={15} aria-hidden="true" />
+                      <span>Surprise me</span>
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="settings-menu__tonight-btn"
+                    data-closes-settings=""
+                    onClick={(event) => {
+                      burstConfetti(event.currentTarget);
+                      if (typeof window !== "undefined") {
+                        window.dispatchEvent(
+                          new CustomEvent("open-picker-experience"),
+                        );
+                      }
+                    }}
+                  >
+                    <Dices size={15} aria-hidden="true" />
+                    <span>Spin wheel</span>
+                  </button>
+                </div>
+              </section>
+            ) : null}
           </motion.div>
           ) : null}
 

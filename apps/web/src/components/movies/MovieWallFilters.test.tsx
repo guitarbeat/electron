@@ -139,3 +139,62 @@ it("moves the spring tab pill and emits dynamic-notch:tab-change on keyboard tab
   }
 });
 
+it("filters duo queues in one tap and exposes Tonight's pick actions", () => {
+  let pickedRandom = 0;
+  let openedPicker = 0;
+  const onOpenPicker = () => {
+    openedPicker += 1;
+  };
+  window.addEventListener("open-picker-experience", onOpenPicker);
+
+  const duoMovies: Movie[] = [
+    { id: "a1", title: "Aaron Queued", addedBy: "Aaron", watchedBy: [], createdAt: "2026-01-01" },
+    { id: "e1", title: "Electra Queued", addedBy: "Electra", watchedBy: [], createdAt: "2026-01-02" },
+    { id: "e2", title: "Electra Seen", addedBy: "Electra", watchedBy: ["Aaron", "Electra"], createdAt: "2026-01-03" },
+  ];
+
+  function DuoFilters() {
+    const [filters, setFilters] = useState(DEFAULT_MOVIE_WALL_FILTERS);
+    const visible = filterMovieWall(duoMovies, filters);
+    return (
+      <>
+        <MovieWallFilters
+          movies={duoMovies}
+          filters={filters}
+          onChange={setFilters}
+          onPickRandom={() => {
+            pickedRandom += 1;
+          }}
+          resultCount={visible.length}
+        />
+        <output aria-label="Visible titles">{visible.map((m) => m.title).join(", ")}</output>
+      </>
+    );
+  }
+
+  try {
+    render(<DuoFilters />);
+    fireEvent.click(screen.getByRole("button", { name: "Filters", exact: true }));
+    const aaronQueueBtn = screen.getByRole("button", { name: /Aaron.s queue/i });
+    const electraQueueBtn = screen.getByRole("button", { name: /Electra.s queue/i });
+    expect(aaronQueueBtn).toHaveTextContent("1");
+    expect(electraQueueBtn).toHaveTextContent("1");
+
+    fireEvent.click(electraQueueBtn);
+    expect(electraQueueBtn).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Visible titles")).toHaveTextContent(/^Electra Queued$/);
+
+    fireEvent.click(electraQueueBtn);
+    expect(electraQueueBtn).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByLabelText("Visible titles")).toHaveTextContent("Aaron Queued");
+
+    expect(screen.getByText("2 ready in queue")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Surprise me" }));
+    expect(pickedRandom).toBe(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Spin wheel" }));
+    expect(openedPicker).toBe(1);
+  } finally {
+    window.removeEventListener("open-picker-experience", onOpenPicker);
+  }
+});

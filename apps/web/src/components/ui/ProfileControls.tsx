@@ -50,7 +50,7 @@ const preloadAvatarExpressions = (user: User) => {
   }
 };
 
-const UserAvatar: FC<{
+export const UserAvatar: FC<{
   user: User | null;
   happy?: boolean;
   animate?: boolean;
@@ -991,7 +991,10 @@ const PinDialog: React.FC<PinDialogProps> = ({
         >
           <div className="flex items-start justify-between gap-2.5">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="pin-dialog-avatar-wrap shrink-0 w-11 h-11 overflow-visible flex items-center justify-center bg-transparent">
+              <div
+                className="pin-dialog-avatar-wrap shrink-0 w-11 h-11 overflow-visible flex items-center justify-center bg-transparent"
+                data-user={user.toLowerCase()}
+              >
                 <UserAvatar
                   user={user}
                   happy={!flow.error && flow.digits.length === PIN_LENGTH}

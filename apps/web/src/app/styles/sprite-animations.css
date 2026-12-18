@@ -1,8 +1,7 @@
-/* ── Dynamic sprite animations, main screen presentation only ─────────────
-   Aaron scoped this to the main screen first: account corner avatars,
-   main duo/notch presentation, and the loading duo at entry. Boot, quiz,
-   settings, PIN, empty states, and movie detail surfaces are intentionally
-   untouched for now. All three styles live here so widening later is easy.
+/* ── Dynamic sprite animations across app surfaces ────────────────────────
+   Covers main screen account corner avatars, filter trigger pips, loading duo,
+   PIN dialog & profile chooser, guest sign-in welcome screen, empty state
+   illustration, and settings panel avatars & duo watch-status artwork.
    Transforms only, on inner sprite elements so interactive parents keep a
    stable box (no layout shift, e2e locators unaffected). */
 
@@ -17,7 +16,7 @@
   50% { transform: translateY(1px) rotate(-1.4deg) scale(1.01, 0.98); }
 }
 
-/* 2. Playful: hop with squash and stretch / wiggle (loading duo entry) */
+/* 2. Playful: hop with squash and stretch / wiggle (loading duo & hovers) */
 @keyframes spritePlayfulHop {
   0%, 55%, 100% { transform: translateY(0) scale(1, 1); }
   65% { transform: translateY(3px) scale(1.06, 0.9); }
@@ -31,7 +30,7 @@
   75% { transform: rotate(3deg) translateY(-2px); }
 }
 
-/* 3. Cinematic duo: gentle sway for duo art, lean + stars when widened */
+/* 3. Cinematic duo: gentle sway for duo art, lean + stars */
 @keyframes spriteLeanRight {
   0%, 100% { transform: rotate(0) translateX(0); }
   50% { transform: rotate(3.5deg) translateX(3px) translateY(-2px); }
@@ -44,12 +43,16 @@
   0%, 100% { transform: rotate(-1.2deg) translateY(0); }
   50% { transform: rotate(1.2deg) translateY(-3px); }
 }
+@keyframes spriteEmptyFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
 @keyframes spriteStarTwinkle {
   0%, 100% { opacity: 0.15; transform: scale(0.7) rotate(0deg); }
   50% { opacity: 1; transform: scale(1.25) rotate(20deg); }
 }
 
-/* Poke reaction for interactive main-screen sprites */
+/* Poke reaction for interactive sprites */
 @keyframes spritePoke {
   0% { transform: translateY(0) scale(1, 1); }
   30% { transform: translateY(2px) scale(1.1, 0.86); }
@@ -60,24 +63,55 @@
 .profile-switcher-btn img,
 .movie-wall-filters__trigger-avatar,
 .movie-wall-filters__trigger-art,
-.orbit-loader__duo {
+.orbit-loader__duo,
+.pin-dialog-avatar-wrap img,
+.profile-chooser-card__avatar img,
+.guest-signin__avatar img,
+.settings-menu__avatar,
+.settings-menu__duo-avatar,
+.settings-menu__status-art {
   transform-origin: 50% 100%;
   will-change: transform;
 }
 
-/* Alive idle: account corner avatars + main filter trigger pips */
+.poster-wall-empty .y2k-illustration {
+  transform-origin: 50% 50%;
+  will-change: transform;
+  animation: spriteEmptyFloat 4.8s ease-in-out infinite;
+}
+
+/* Alive idle: account corner, filter pips, PIN dialog, chooser, guest welcome, settings */
 .profile-switcher-btn--aaron img,
-.movie-wall-filters__trigger-avatar.is-aaron {
+.movie-wall-filters__trigger-avatar.is-aaron,
+.pin-dialog-avatar-wrap[data-user="aaron"] img,
+.pin-dialog-avatar-wrap:not([data-user="electra"]) img,
+.profile-chooser-card--aaron .profile-chooser-card__avatar img,
+.guest-signin__card--aaron .guest-signin__avatar img,
+.settings-menu__person.is-aaron .settings-menu__avatar,
+.settings-menu__duo-btn.is-aaron .settings-menu__duo-avatar {
   animation: spriteAliveAaron 2.6s ease-in-out infinite;
 }
+
 .profile-switcher-btn--electra img,
-.movie-wall-filters__trigger-avatar.is-electra {
+.movie-wall-filters__trigger-avatar.is-electra,
+.pin-dialog-avatar-wrap[data-user="electra"] img,
+.profile-chooser-card--electra .profile-chooser-card__avatar img,
+.guest-signin__card--electra .guest-signin__avatar img,
+.settings-menu__person.is-electra .settings-menu__avatar,
+.settings-menu__duo-btn.is-electra .settings-menu__duo-avatar {
   animation: spriteAliveElectra 3.1s ease-in-out infinite;
 }
 
-/* Cinematic duo: main notch duo presentation (watch-status trigger art) */
-.movie-wall-filters__trigger-art {
+/* Cinematic duo: main notch trigger art + settings watch-status duo artwork */
+.movie-wall-filters__trigger-art,
+.settings-menu__status-chip:not(.is-active) .settings-menu__status-art {
   animation: spriteDuoSway 4s ease-in-out infinite;
+}
+.settings-menu__status-chip:nth-child(2):not(.is-active) .settings-menu__status-art {
+  animation-delay: -1.3s;
+}
+.settings-menu__status-chip:nth-child(3):not(.is-active) .settings-menu__status-art {
+  animation-delay: -2.6s;
 }
 
 /* Playful: loading duo at main screen entry */
@@ -85,13 +119,34 @@
   animation: spritePlayfulHop 2.4s ease-in-out infinite;
 }
 
-/* Poke: hover / tap squash-and-hop on account corner avatars */
+/* Poke: hover / keyboard-TV focus / tap squash-and-hop reactions */
 @media (hover: hover) and (pointer: fine) {
-  .profile-switcher-btn:hover img {
+  .profile-switcher-btn:hover img,
+  .profile-chooser-card:hover .profile-chooser-card__avatar img,
+  .guest-signin__card:hover .guest-signin__avatar img,
+  .settings-menu__person-name:hover .settings-menu__avatar,
+  .settings-menu__duo-btn:hover .settings-menu__duo-avatar,
+  .settings-menu__status-chip:hover .settings-menu__status-art,
+  .pin-dialog-avatar-wrap:hover img {
     animation: spritePoke 0.5s ease-in-out;
   }
 }
-.profile-switcher-btn:active img {
+
+.profile-chooser-card:focus-visible .profile-chooser-card__avatar img,
+.guest-signin__card:focus-visible .guest-signin__avatar img,
+.settings-menu__person-name:focus-visible .settings-menu__avatar,
+.settings-menu__duo-btn:focus-visible .settings-menu__duo-avatar,
+.settings-menu__status-chip:focus-visible .settings-menu__status-art {
+  animation: spritePlayfulWiggle 0.55s ease-in-out;
+}
+
+.profile-switcher-btn:active img,
+.profile-chooser-card:active .profile-chooser-card__avatar img,
+.guest-signin__card:active .guest-signin__avatar img,
+.settings-menu__person-name:active .settings-menu__avatar,
+.settings-menu__duo-btn:active .settings-menu__duo-avatar,
+.settings-menu__status-chip:active .settings-menu__status-art,
+.settings-menu__status-chip.is-active .settings-menu__status-art {
   animation: spritePoke 0.45s ease-in-out;
 }
 
@@ -99,7 +154,16 @@
   .profile-switcher-btn img,
   .movie-wall-filters__trigger-avatar,
   .movie-wall-filters__trigger-art,
-  .orbit-loader__duo {
+  .orbit-loader__duo,
+  .pin-dialog-avatar-wrap img,
+  .profile-chooser-card__avatar img,
+  .guest-signin__avatar img,
+  .settings-menu__avatar,
+  .settings-menu__duo-avatar,
+  .settings-menu__status-art,
+  .poster-wall-empty .y2k-illustration,
+  .poster-wall-empty .y2k-disc,
+  .poster-wall-empty .y2k-sparkle {
     animation: none !important;
   }
 }

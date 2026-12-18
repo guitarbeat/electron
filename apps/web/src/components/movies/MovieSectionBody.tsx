@@ -9,6 +9,7 @@ import { SuggestionCard } from "./SuggestionCard";
 import { MovieCard } from "./MovieCard";
 import { SettingsSwitch } from "./shared";
 import { MovieWallFilters } from "./MovieWallFilters";
+import { GuestSignInCard } from "./GuestSignInCard";
 import { WallLayoutControls } from "./WallLayoutControls";
 import {
   applyWallLayoutToDriftMetrics,
@@ -38,6 +39,7 @@ import type {
 } from "@/shared/types";
 
 import { useViewport } from "@/app/providerContexts";
+import { UserContext } from "@/app/providers/UserProvider";
 import {
   isMobileViewportDimensions,
   mediaBreakpoints,
@@ -118,6 +120,7 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
   actions,
 }) => {
   const { isTv } = useViewport();
+  const userContext = React.useContext(UserContext);
   const shouldReduceMotion = useReducedMotion();
   const soundsOn = React.useSyncExternalStore(
     subscribeXmbSounds,
@@ -493,6 +496,32 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
   }, [collectionState]);
 
   const hasLoggedInUser = Boolean(currentUser || activeUsers.length > 0);
+  const showGuestSignIn = Boolean(
+    userContext &&
+      !userContext.isSessionLoading &&
+      !userContext.hasAccess &&
+      allMovies.length === 0 &&
+      !hasActiveFilters,
+  );
+
+  const handlePickRandomMovie = React.useCallback(() => {
+    const isQueued = (m: Movie) =>
+      m.watchedBy.length === 0 && (m.watchingBy?.length ?? 0) === 0;
+    const filteredQueue = filteredMovies.filter(isQueued);
+    const allQueue = allMovies.filter(isQueued);
+    const pool =
+      filteredQueue.length > 0
+        ? filteredQueue
+        : filteredMovies.length > 0
+          ? filteredMovies
+          : allQueue.length > 0
+            ? allQueue
+            : allMovies;
+    if (pool.length === 0) return;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    playXmbCue("confirm");
+    openMovieDetails(picked);
+  }, [allMovies, filteredMovies, openMovieDetails]);
 
   const handleToggleMovieWatch = React.useCallback(
     async (movieId: string, targetUser?: User | "Both") => {
@@ -1005,6 +1034,7 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
               filters={wallFilters}
               resultCount={filteredMovies.length}
               onChange={setWallFilters}
+              onPickRandom={allMovies.length > 0 ? handlePickRandomMovie : undefined}
               hasSearch={false}
               settingsSlot={settings}
               wallLayoutSlot={
@@ -1135,6 +1165,8 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
               ) : null}
             </>
           )
+        ) : showGuestSignIn ? (
+          <GuestSignInCard isMobile={isMobile} isTv={isTv} />
         ) : (
           <CollectionEmptyState
             padding={isMobile ? spacing.md : spacing["3xl"]}
