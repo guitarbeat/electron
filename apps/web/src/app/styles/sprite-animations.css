@@ -1,0 +1,181 @@
+/* ── Dynamic sprite animations ─────────────────────────────────────────────
+   Three styles, each where it fits. Transforms only, on inner sprite
+   elements so interactive parents keep a stable box (no layout shift,
+   e2e locators unaffected). transform-origin bottom center everywhere. */
+
+/* 1. Alive idle: gentle bob + breathing squash, offset per character */
+@keyframes spriteAliveAaron {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  30% { transform: translateY(-3px) scale(0.99, 1.02); }
+  55% { transform: translateY(0) scale(1.02, 0.97); }
+}
+@keyframes spriteAliveElectra {
+  0%, 100% { transform: translateY(-2px) rotate(1.4deg); }
+  50% { transform: translateY(1px) rotate(-1.4deg) scale(1.01, 0.98); }
+}
+
+/* 2. Playful: hop with squash and stretch / wiggle */
+@keyframes spritePlayfulHop {
+  0%, 55%, 100% { transform: translateY(0) scale(1, 1); }
+  65% { transform: translateY(3px) scale(1.06, 0.9); }
+  78% { transform: translateY(-16px) rotate(-3deg) scale(0.96, 1.05); }
+  90% { transform: translateY(0) scale(1.05, 0.92); }
+}
+@keyframes spritePlayfulWiggle {
+  0%, 100% { transform: rotate(0) translateY(0); }
+  25% { transform: rotate(5deg) translateY(-4px); }
+  50% { transform: rotate(-5deg) translateY(0); }
+  75% { transform: rotate(3deg) translateY(-2px); }
+}
+
+/* 3. Cinematic duo: lean toward each other / gentle sway for duo art */
+@keyframes spriteLeanRight {
+  0%, 100% { transform: rotate(0) translateX(0); }
+  50% { transform: rotate(3.5deg) translateX(3px) translateY(-2px); }
+}
+@keyframes spriteLeanLeft {
+  0%, 100% { transform: rotate(0) translateX(0); }
+  50% { transform: rotate(-3.5deg) translateX(-3px) translateY(-2px); }
+}
+@keyframes spriteDuoSway {
+  0%, 100% { transform: rotate(-1.2deg) translateY(0); }
+  50% { transform: rotate(1.2deg) translateY(-3px); }
+}
+@keyframes spriteStarTwinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.7) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.25) rotate(20deg); }
+}
+
+/* Poke reaction for interactive sprites */
+@keyframes spritePoke {
+  0% { transform: translateY(0) scale(1, 1); }
+  30% { transform: translateY(2px) scale(1.1, 0.86); }
+  60% { transform: translateY(-9px) rotate(-4deg) scale(0.94, 1.08); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+.profile-switcher-btn img,
+.pin-dialog-avatar-wrap img,
+.profile-chooser-card__avatar img,
+.settings-menu__avatar,
+.movie-wall-filters__trigger-avatar,
+.orbit-loader__duo,
+.quiz-poster-avatar-ring,
+.poster-wall-empty .y2k-illustration,
+.settings-menu__status-art,
+.movie-wall-filters__trigger-art,
+.watch-expression-art {
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+
+/* Alive idle surfaces: account corner, PIN dialog, profile chooser,
+   settings people, filter trigger pips */
+.profile-switcher-btn--aaron img,
+.profile-chooser-card--aaron .profile-chooser-card__avatar img,
+.settings-menu__person.is-aaron .settings-menu__avatar,
+.movie-wall-filters__trigger-avatar.is-aaron {
+  animation: spriteAliveAaron 2.6s ease-in-out infinite;
+}
+.profile-switcher-btn--electra img,
+.profile-chooser-card--electra .profile-chooser-card__avatar img,
+.settings-menu__person.is-electra .settings-menu__avatar,
+.movie-wall-filters__trigger-avatar.is-electra {
+  animation: spriteAliveElectra 3.1s ease-in-out infinite;
+}
+.pin-dialog-avatar-wrap img {
+  animation: spriteAliveAaron 2.8s ease-in-out infinite;
+}
+
+/* Playful surfaces: boot / loading duo, quiz result, empty state */
+.orbit-loader__duo {
+  animation: spritePlayfulHop 2.4s ease-in-out infinite;
+}
+.quiz-poster-avatar-ring {
+  animation: spritePlayfulWiggle 1.9s ease-in-out infinite;
+}
+.poster-wall-empty .y2k-illustration {
+  animation: spritePlayfulHop 3s ease-in-out infinite;
+}
+
+/* Cinematic surfaces: queue / watching / seen duo artwork */
+.settings-menu__status-art,
+.movie-wall-filters__trigger-art,
+.watch-expression-art--both {
+  animation: spriteDuoSway 4s ease-in-out infinite;
+}
+.flipbook-avatar-btn--aaron .watch-expression-art,
+.book-person-card--aaron .watch-expression-art {
+  animation: spriteLeanRight 4s ease-in-out infinite;
+}
+.flipbook-avatar-btn--electra .watch-expression-art,
+.book-person-card--electra .watch-expression-art {
+  animation: spriteLeanLeft 4s ease-in-out infinite;
+}
+
+/* Twinkling stars over duo surfaces */
+.settings-menu__status-chip,
+.flipbook-avatar-btn__face--both {
+  position: relative;
+}
+.settings-menu__status-chip::before,
+.flipbook-avatar-btn__face--both::after {
+  content: "✦";
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  font-size: 0.6rem;
+  line-height: 1;
+  color: #ffd873;
+  pointer-events: none;
+  animation: spriteStarTwinkle 1.8s ease-in-out infinite;
+}
+.settings-menu__status-chip::after {
+  content: "✦";
+  position: absolute;
+  bottom: 3px;
+  left: 6px;
+  font-size: 0.5rem;
+  line-height: 1;
+  color: #9be7ff;
+  pointer-events: none;
+  animation: spriteStarTwinkle 2.3s ease-in-out 0.6s infinite;
+}
+
+/* Poke: hover / tap squash-and-hop on interactive sprites */
+@media (hover: hover) and (pointer: fine) {
+  .profile-switcher-btn:hover img,
+  .profile-chooser-card:hover .profile-chooser-card__avatar img,
+  .settings-menu__person-name:hover .settings-menu__avatar,
+  .flipbook-avatar-btn:hover .watch-expression-art,
+  .book-person-card:hover .watch-expression-art {
+    animation: spritePoke 0.5s ease-in-out;
+  }
+}
+.profile-switcher-btn:active img,
+.profile-chooser-card:active .profile-chooser-card__avatar img,
+.settings-menu__person-name:active .settings-menu__avatar,
+.flipbook-avatar-btn:active .watch-expression-art,
+.book-person-card:active .watch-expression-art,
+.quiz-poster-avatar-ring:active {
+  animation: spritePoke 0.45s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-switcher-btn img,
+  .pin-dialog-avatar-wrap img,
+  .profile-chooser-card__avatar img,
+  .settings-menu__avatar,
+  .movie-wall-filters__trigger-avatar,
+  .orbit-loader__duo,
+  .quiz-poster-avatar-ring,
+  .poster-wall-empty .y2k-illustration,
+  .settings-menu__status-art,
+  .movie-wall-filters__trigger-art,
+  .watch-expression-art,
+  .settings-menu__status-chip::before,
+  .settings-menu__status-chip::after,
+  .flipbook-avatar-btn__face--both::after {
+    animation: none !important;
+  }
+}
