@@ -1,7 +1,8 @@
 import React, { useCallback, useId, useMemo, useState } from "react";
 import type { CSSProperties, FC, ReactNode } from "react";
 import {
-  BOOT_ASSETS,
+  MAIN_SCREEN_ELECTRA_EXPRESSIONS,
+  USER_PHOTOS,
   CheckIcon,
   OrbitNotchEarIcon,
   PIXEL_NOTCH_ICONS,
@@ -716,14 +717,31 @@ export function OrbitLoader({
       <div className="orbit-loader__stage">
         <div className="orbit-loader__hero" aria-hidden="true">
           <div className="orbit-loader__glow" />
-          <img
-            className="orbit-loader__duo"
-            src={BOOT_ASSETS.duo}
-            alt=""
-            width="560"
-            height="267"
-            referrerPolicy="no-referrer"
-          />
+          <div className="orbit-loader__duo">
+            {(
+              [
+                ["aaron", USER_PHOTOS.Aaron],
+                ["electra", MAIN_SCREEN_ELECTRA_EXPRESSIONS.idle],
+              ] as const
+            ).map(([who, src]) => (
+              <span
+                key={who}
+                className={`orbit-loader__character orbit-loader__character--${who}`}
+              >
+                <img src={src} alt="" width="280" height="280" />
+                <span className="orbit-loader__popcorn">
+                  <i className="orbit-loader__kernel" />
+                  <i className="orbit-loader__kernel" />
+                  <i className="orbit-loader__kernel" />
+                  <i className="orbit-loader__kernel" />
+                </span>
+              </span>
+            ))}
+            <span className="orbit-loader__star orbit-loader__star--1">✦</span>
+            <span className="orbit-loader__star orbit-loader__star--2">✦</span>
+            <span className="orbit-loader__star orbit-loader__star--3">✦</span>
+            <span className="orbit-loader__star orbit-loader__star--4">☾</span>
+          </div>
         </div>
 
         <div className="orbit-loader__copy">
@@ -737,7 +755,9 @@ export function OrbitLoader({
             </span>
           </p>
           <div className="orbit-loader__bar" aria-hidden="true">
-            <div className="orbit-loader__bar-fill" />
+            <div className="orbit-loader__bar-fill">
+              <span className="orbit-loader__bar-star">✦</span>
+            </div>
           </div>
         </div>
       </div>

@@ -149,7 +149,7 @@ test("completing every question reaches a personality result", async ({ page }) 
   const mountain = quiz.getByRole("button", { name: /quiet mountain retreat/i });
   await expect(mountain).toBeVisible();
   const photo = mountain.locator("img");
-  await expect(photo).toHaveAttribute("src", /quiz-img-6\.png\?v=nb10/);
+  await expect(photo).toHaveAttribute("src", /quiz-img-6\.png\?v=nb\d+/);
   await mountain.click();
 
   await expect(quiz.getByText(/Personality Match/i).first()).toBeVisible({ timeout: 10000 });

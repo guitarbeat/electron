@@ -20,7 +20,8 @@
     <meta name="twitter:description" content="Aaron and Electra's collaborative movie night, watchlist, places, quiz, and chat app." />
     <meta name="twitter:image" content="/opengraph.jpg" />
     <title>Electron: Movie Night</title>
-    <link rel="preload" as="image" href="/boot/watching-popcorn.webp?v=nb12" />
+    <link rel="preload" as="image" href="/avatars/aaron-pixel-avatar.png?v=nb12" />
+    <link rel="preload" as="image" href="/avatars/electra-main-avatar.png?v=nb12" />
     <link rel="preload" as="image" href="/icons/pixel-clapper.png" />
     <style>
       body{background:#070912;margin:0;overflow:hidden;}
@@ -243,8 +244,40 @@
         .boot-splash__copy{align-items:flex-start;text-align:left;}
         .boot-splash__bar{width:11rem;margin-top:0.65rem;}
       }
+
+      .boot-splash__duo{display:flex;align-items:flex-end;justify-content:center;gap:.35rem;animation:none;}
+      .boot-splash__character{position:relative;display:block;width:49%;transform-origin:50% 100%;will-change:transform;}
+      .boot-splash__character img{display:block;width:100%;height:auto;image-rendering:pixelated;filter:drop-shadow(0 10px 18px rgba(0,0,0,.65));}
+      .boot-splash__character--aaron{animation:bootHop 2.2s ease-in-out infinite;}
+      .boot-splash__character--electra{animation:bootWiggle 1.9s ease-in-out -.55s infinite;}
+      .boot-splash__character--electra img{animation:bootGalaxyGlow 3.4s ease-in-out infinite;}
+      .boot-splash__popcorn{position:absolute;left:50%;bottom:1%;width:46%;height:19%;transform:translateX(-50%);background:radial-gradient(circle at 22% 8%,#fff3cf 0 16%,transparent 17%),radial-gradient(circle at 50% 2%,#ffedb8 0 19%,transparent 20%),radial-gradient(circle at 78% 8%,#fff3cf 0 16%,transparent 17%),repeating-linear-gradient(90deg,#d63a3a 0 18%,#f7f2e4 18% 36%);background-position:0 0,0 0,0 0,0 38%;background-size:100% 46%,100% 46%,100% 46%,100% 62%;background-repeat:no-repeat;clip-path:polygon(0 30%,100% 30%,90% 100%,10% 100%);filter:drop-shadow(0 3px 4px rgba(0,0,0,.55));}
+      .boot-splash__kernel{position:absolute;left:46%;top:6%;width:9px;height:9px;border-radius:42% 58% 55% 45%;background:radial-gradient(circle at 38% 34%,#fff8dd 0 34%,#f5c65c 72%,#d99a2b 100%);opacity:0;animation:bootKernelPop 1.7s ease-out infinite;pointer-events:none;}
+      .boot-splash__kernel:nth-child(1){--kernel-x:-13px;animation-delay:0s;}
+      .boot-splash__kernel:nth-child(2){--kernel-x:9px;animation-delay:.42s;}
+      .boot-splash__kernel:nth-child(3){--kernel-x:-5px;animation-delay:.85s;}
+      .boot-splash__kernel:nth-child(4){--kernel-x:15px;animation-delay:1.27s;}
+      .boot-splash__character--electra .boot-splash__kernel{animation-delay:calc(var(--kernel-delay,0s) + .3s);}
+      .boot-splash__character--electra .boot-splash__kernel:nth-child(1){--kernel-delay:0s;}
+      .boot-splash__character--electra .boot-splash__kernel:nth-child(2){--kernel-delay:.42s;}
+      .boot-splash__character--electra .boot-splash__kernel:nth-child(3){--kernel-delay:.85s;}
+      .boot-splash__character--electra .boot-splash__kernel:nth-child(4){--kernel-delay:1.27s;}
+      .boot-splash__star{position:absolute;color:#ffd873;font-size:.85rem;line-height:1;text-shadow:0 0 8px rgba(255,205,92,.8);animation:bootTwinkle 1.8s ease-in-out infinite;pointer-events:none;}
+      .boot-splash__star--1{left:2%;top:6%;}
+      .boot-splash__star--2{left:47%;top:-3%;animation-delay:.5s;font-size:.65rem;}
+      .boot-splash__star--3{right:3%;top:10%;animation-delay:1s;}
+      .boot-splash__star--4{right:16%;top:-5%;animation-delay:.25s;color:#f4f0e6;}
+      .boot-splash__bar{overflow:visible;}
+      .boot-splash__bar-fill{background:linear-gradient(90deg,rgba(147,92,246,.35),#f5b953 55%,#fff3cf 100%);}
+      .boot-splash__bar-star{position:absolute;right:-.35rem;top:50%;transform:translateY(-56%);color:#ffd873;font-size:.7rem;line-height:1;text-shadow:0 0 7px rgba(255,205,92,.95);animation:bootTwinkle 1.1s ease-in-out infinite;}
+      @keyframes bootHop{0%,55%,100%{transform:translateY(0) scale(1,1)}65%{transform:translateY(3px) scale(1.06,.9)}78%{transform:translateY(-16px) rotate(-3deg) scale(.96,1.05)}90%{transform:translateY(0) scale(1.05,.92)}}
+      @keyframes bootWiggle{0%,100%{transform:rotate(0) translateY(0)}25%{transform:rotate(5deg) translateY(-4px)}50%{transform:rotate(-5deg)}75%{transform:rotate(3deg) translateY(-2px)}}
+      @keyframes bootGalaxyGlow{0%,100%{filter:drop-shadow(0 0 3px rgba(147,92,246,.55)) drop-shadow(0 0 7px rgba(64,224,208,.3))}50%{filter:drop-shadow(0 0 6px rgba(255,205,92,.75)) drop-shadow(0 0 11px rgba(147,92,246,.5))}}
+      @keyframes bootKernelPop{0%{transform:translate(0,0) scale(.4) rotate(0deg);opacity:0}18%{opacity:1}45%{transform:translate(var(--kernel-x,6px),-34px) scale(1) rotate(140deg);opacity:1}75%{transform:translate(calc(var(--kernel-x,6px)*1.7),-8px) scale(.95) rotate(260deg);opacity:1}100%{transform:translate(calc(var(--kernel-x,6px)*2),6px) scale(.7) rotate(340deg);opacity:0}}
+      @keyframes bootTwinkle{0%,100%{opacity:.15;transform:scale(.7) rotate(0deg)}50%{opacity:1;transform:scale(1.25) rotate(20deg)}}
       @media (prefers-reduced-motion: reduce){
-        .boot-splash__poster::after,.boot-splash__duo,.boot-splash__glow,.boot-splash__bar-fill,.boot-splash__dots{animation:none;}
+        .boot-splash__poster::after,.boot-splash__duo,.boot-splash__glow,.boot-splash__bar-fill,.boot-splash__dots,.boot-splash__character,.boot-splash__character img,.boot-splash__kernel,.boot-splash__star,.boot-splash__bar-star{animation:none !important;}
+        .boot-splash__kernel,.boot-splash__star{display:none;}
         .boot-splash__poster::after{display:none;}
         .boot-splash__dots{clip-path:none;}
         .boot-splash__bar-fill{width:100%;opacity:0.5;transform:none;}
@@ -332,13 +365,13 @@
       <div class="boot-splash__stage">
         <div class="boot-splash__hero" aria-hidden="true">
           <div class="boot-splash__glow"></div>
-          <img class="boot-splash__duo" src="/boot/watching-popcorn.webp?v=nb12" alt="" width="560" height="267" referrerpolicy="no-referrer" />
+          <div class="boot-splash__duo"><span class="boot-splash__character boot-splash__character--aaron"><img src="/avatars/aaron-pixel-avatar.png?v=nb12" alt="" width="280" height="280" /><span class="boot-splash__popcorn"><i class="boot-splash__kernel"></i><i class="boot-splash__kernel"></i><i class="boot-splash__kernel"></i><i class="boot-splash__kernel"></i></span></span><span class="boot-splash__character boot-splash__character--electra"><img src="/avatars/electra-main-avatar.png?v=nb12" alt="" width="280" height="280" /><span class="boot-splash__popcorn"><i class="boot-splash__kernel"></i><i class="boot-splash__kernel"></i><i class="boot-splash__kernel"></i><i class="boot-splash__kernel"></i></span></span><span class="boot-splash__star boot-splash__star--1">✦</span><span class="boot-splash__star boot-splash__star--2">✦</span><span class="boot-splash__star boot-splash__star--3">✦</span><span class="boot-splash__star boot-splash__star--4">☾</span></div>
         </div>
         <div class="boot-splash__copy">
           <p class="boot-splash__names" aria-hidden="true">Aaron &amp; Electra</p>
           <p class="boot-splash__label" aria-hidden="true">Loading movie night<span class="boot-splash__dots">...</span></p>
           <div class="boot-splash__bar" aria-hidden="true">
-            <div class="boot-splash__bar-fill"></div>
+            <div class="boot-splash__bar-fill"><span class="boot-splash__bar-star">✦</span></div>
           </div>
         </div>
       </div>
