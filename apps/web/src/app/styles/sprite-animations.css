@@ -343,3 +343,59 @@
     animation: none !important;
   }
 }
+
+/* ── Electra everywhere (Aaron, Dec 18 2026) ─────────────────────────────
+   Galaxy glow and star sparkle follow Electra on every surface, quiz
+   result ring gets the playful wiggle, empty illustration keeps floating
+   with twinkling sparkles. */
+.pin-dialog-avatar-wrap[data-user="electra"] img,
+.profile-chooser-card--electra .profile-chooser-card__avatar img,
+.guest-signin__card--electra .guest-signin__avatar img,
+.settings-menu__person.is-electra .settings-menu__avatar,
+.settings-menu__duo-btn.is-electra .settings-menu__duo-avatar {
+  animation:
+    spriteAliveElectra 3.1s ease-in-out infinite,
+    spriteGalaxyGlow 3.4s ease-in-out infinite;
+}
+.profile-chooser-card--electra .profile-chooser-card__avatar,
+.pin-dialog-avatar-wrap[data-user="electra"] {
+  position: relative;
+}
+.profile-chooser-card--electra .profile-chooser-card__avatar::after,
+.pin-dialog-avatar-wrap[data-user="electra"]::after {
+  content: "✦";
+  position: absolute;
+  right: -2px;
+  top: -4px;
+  color: #ffd873;
+  font-size: 0.8rem;
+  line-height: 1;
+  text-shadow: 0 0 7px rgba(255, 205, 92, 0.95);
+  animation: spriteStarTwinkle 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+.quiz-poster-avatar-ring {
+  transform-origin: 50% 100%;
+  animation: spritePlayfulWiggle 2.6s ease-in-out infinite;
+}
+.poster-wall-empty .y2k-sparkle {
+  transform-origin: center;
+  animation: spriteStarTwinkle 2.2s ease-in-out infinite;
+}
+@media (hover: hover) and (pointer: fine) {
+  .quiz-poster-avatar-ring:hover {
+    animation: spritePoke 0.5s ease-in-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pin-dialog-avatar-wrap[data-user="electra"] img,
+  .profile-chooser-card--electra .profile-chooser-card__avatar img,
+  .guest-signin__card--electra .guest-signin__avatar img,
+  .settings-menu__person.is-electra .settings-menu__avatar,
+  .settings-menu__duo-btn.is-electra .settings-menu__duo-avatar,
+  .profile-chooser-card--electra .profile-chooser-card__avatar::after,
+  .pin-dialog-avatar-wrap[data-user="electra"]::after,
+  .quiz-poster-avatar-ring {
+    animation: none !important;
+  }
+}

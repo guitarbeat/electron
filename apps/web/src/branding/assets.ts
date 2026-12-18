@@ -5,7 +5,7 @@ import type { User } from "../shared/types.js";
  * boot graphics, quiz photos, covers, and UI sound asset paths.
  */
 
-export const BRAND_ASSET_VERSION = "nb12";
+export const BRAND_ASSET_VERSION = "nb13";
 
 const withVersion = (path: string, version = BRAND_ASSET_VERSION): string =>
   `${path}?v=${version}`;
@@ -52,18 +52,10 @@ export const USER_PHOTO_EXPRESSIONS: Readonly<
 };
 
 /**
- * Main-screen presentation only (Aaron, Dec 18 2026): Electra's navy moon
- * scarf styling lives here and is used only by the account corner avatar
- * and the main filter trigger pip. Every other surface keeps USER_PHOTOS.
+ * Electra's navy moon scarf styling (Aaron, Dec 18 2026) is the artwork
+ * behind USER_PHOTOS.Electra and her blink/happy expressions, so every
+ * surface shows the same Electra.
  */
-export const MAIN_SCREEN_ELECTRA_EXPRESSIONS: Readonly<
-  Record<AvatarExpression, string>
-> = {
-  idle: withVersion("/avatars/electra-main-avatar.png"),
-  blink: withVersion("/avatars/electra-main-avatar-blink.png"),
-  happy: withVersion("/avatars/electra-main-avatar-happy.png"),
-};
-
 /** Ordered local-first avatar fallback chain used when rendering watcher badges. */
 export const USER_PHOTO_FALLBACKS: Readonly<Record<User, readonly string[]>> = {
   Aaron: [
@@ -201,9 +193,6 @@ export const CORE_PRECACHE_ASSETS: readonly string[] = [
   USER_PHOTOS.Electra,
   USER_PHOTO_EXPRESSIONS.Electra.blink,
   USER_PHOTO_EXPRESSIONS.Electra.happy,
-  MAIN_SCREEN_ELECTRA_EXPRESSIONS.idle,
-  MAIN_SCREEN_ELECTRA_EXPRESSIONS.blink,
-  MAIN_SCREEN_ELECTRA_EXPRESSIONS.happy,
   WATCH_STATUS_ARTWORK.queue.src,
   WATCH_STATUS_ARTWORK.watching.src,
   WATCH_STATUS_ARTWORK.seen.src,

@@ -32,7 +32,6 @@ import { WatchStatusArtwork } from "./shared";
 import { SlidingSegments } from "./shared";
 import { getGenreLook } from "./movieWallUtils";
 import { USER_PHOTOS, type Movie, type User } from "@/shared/types";
-import { MAIN_SCREEN_ELECTRA_EXPRESSIONS } from "@/branding";
 import { PixelNotchIcon } from "@/components/ui/PixelNotchIcons";
 import { StremioSyncSection } from "./StremioSyncSection";
 import {
@@ -113,20 +112,17 @@ const PARTNER_CONFIG: Record<
   {
     playerTag: string;
     avatarSrc: string;
-    mainAvatarSrc: string;
     toneClass: string;
   }
 > = {
   Aaron: {
     playerTag: "P1",
     avatarSrc: USER_PHOTOS.Aaron,
-    mainAvatarSrc: USER_PHOTOS.Aaron,
     toneClass: "is-aaron",
   },
   Electra: {
     playerTag: "P2",
     avatarSrc: USER_PHOTOS.Electra,
-    mainAvatarSrc: MAIN_SCREEN_ELECTRA_EXPRESSIONS.idle,
     toneClass: "is-electra",
   },
 };
@@ -425,7 +421,7 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
       id: "Aaron",
       label: `Aaron: ${progressLabels[filters.Aaron]}`,
       tone: "aaron",
-      avatarSrc: PARTNER_CONFIG.Aaron.mainAvatarSrc,
+      avatarSrc: PARTNER_CONFIG.Aaron.avatarSrc,
       onRemove: () => update("Aaron", "all"),
     });
   }
@@ -435,7 +431,7 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
       id: "Electra",
       label: `Electra: ${progressLabels[filters.Electra]}`,
       tone: "electra",
-      avatarSrc: PARTNER_CONFIG.Electra.mainAvatarSrc,
+      avatarSrc: PARTNER_CONFIG.Electra.avatarSrc,
       onRemove: () => update("Electra", "all"),
     });
   }
@@ -446,7 +442,7 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
       id: "addedBy",
       label: `Picked by ${addedUser}`,
       tone: addedUser === "Aaron" ? "aaron" : "electra",
-      avatarSrc: PARTNER_CONFIG[addedUser].mainAvatarSrc,
+      avatarSrc: PARTNER_CONFIG[addedUser].avatarSrc,
       onRemove: () => update("addedBy", "all"),
     });
   }
@@ -533,14 +529,14 @@ export const MovieWallFilters: React.FC<MovieWallFiltersProps> = ({
           >
             {isAaronFiltered ? (
               <img
-                src={PARTNER_CONFIG.Aaron.mainAvatarSrc}
+                src={PARTNER_CONFIG.Aaron.avatarSrc}
                 alt=""
                 className="movie-wall-filters__trigger-avatar is-aaron"
               />
             ) : null}
             {isElectraFiltered ? (
               <img
-                src={PARTNER_CONFIG.Electra.mainAvatarSrc}
+                src={PARTNER_CONFIG.Electra.avatarSrc}
                 alt=""
                 className="movie-wall-filters__trigger-avatar is-electra"
               />

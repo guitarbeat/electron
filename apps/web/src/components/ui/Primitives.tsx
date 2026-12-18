@@ -1,7 +1,6 @@
 import React, { useCallback, useId, useMemo, useState } from "react";
 import type { CSSProperties, FC, ReactNode } from "react";
 import {
-  MAIN_SCREEN_ELECTRA_EXPRESSIONS,
   USER_PHOTOS,
   CheckIcon,
   OrbitNotchEarIcon,
@@ -721,7 +720,7 @@ export function OrbitLoader({
             {(
               [
                 ["aaron", USER_PHOTOS.Aaron],
-                ["electra", MAIN_SCREEN_ELECTRA_EXPRESSIONS.idle],
+                ["electra", USER_PHOTOS.Electra],
               ] as const
             ).map(([who, src]) => (
               <span
