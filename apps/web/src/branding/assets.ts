@@ -5,7 +5,7 @@ import type { User } from "../shared/types.js";
  * boot graphics, quiz photos, covers, and UI sound asset paths.
  */
 
-export const BRAND_ASSET_VERSION = "nb10";
+export const BRAND_ASSET_VERSION = "nb11";
 
 const withVersion = (path: string, version = BRAND_ASSET_VERSION): string =>
   `${path}?v=${version}`;
@@ -32,6 +32,23 @@ export const PIXEL_NOTCH_ICONS: Readonly<Record<PixelNotchIconName, string>> = {
 export const USER_PHOTOS: Record<User, string> = {
   Aaron: withVersion("/avatars/aaron-pixel-avatar.png"),
   Electra: withVersion("/avatars/electra-pixel-avatar.png"),
+};
+
+export type AvatarExpression = "idle" | "blink" | "happy";
+
+export const USER_PHOTO_EXPRESSIONS: Readonly<
+  Record<User, Readonly<Record<AvatarExpression, string>>>
+> = {
+  Aaron: {
+    idle: USER_PHOTOS.Aaron,
+    blink: withVersion("/avatars/aaron-pixel-avatar-blink.png"),
+    happy: withVersion("/avatars/aaron-pixel-avatar-happy.png"),
+  },
+  Electra: {
+    idle: USER_PHOTOS.Electra,
+    blink: withVersion("/avatars/electra-pixel-avatar-blink.png"),
+    happy: withVersion("/avatars/electra-pixel-avatar-happy.png"),
+  },
 };
 
 /** Ordered local-first avatar fallback chain used when rendering watcher badges. */
@@ -166,7 +183,11 @@ export const CORE_PRECACHE_ASSETS: readonly string[] = [
   PIXEL_NOTCH_ICONS.message,
   PIXEL_NOTCH_ICONS.sliders,
   USER_PHOTOS.Aaron,
+  USER_PHOTO_EXPRESSIONS.Aaron.blink,
+  USER_PHOTO_EXPRESSIONS.Aaron.happy,
   USER_PHOTOS.Electra,
+  USER_PHOTO_EXPRESSIONS.Electra.blink,
+  USER_PHOTO_EXPRESSIONS.Electra.happy,
   WATCH_STATUS_ARTWORK.queue.src,
   WATCH_STATUS_ARTWORK.watching.src,
   WATCH_STATUS_ARTWORK.seen.src,

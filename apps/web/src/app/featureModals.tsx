@@ -83,7 +83,6 @@ export const preloadCriticalAppModules = (): Promise<void> => {
 
     return Promise.allSettled([
       fetchWithTimeout("/api/session"),
-      fetchWithTimeout(`/api/state/${tab === "messages" ? "messages" : "movies"}`),
     ]);
   };
 

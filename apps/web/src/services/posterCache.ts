@@ -246,6 +246,16 @@ export const getCachedPosterUrl = async (url?: string | null): Promise<string | 
   return null;
 };
 
+const NON_CORS_POSTER_HOSTS = new Set<string>(["cdn2.thecatapi.com"]);
+
+const getUrlHostname = (url: string): string | null => {
+  try {
+    return new URL(url, "http://localhost").hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+};
+
 /**
  * Caches a single movie poster image locally.
  * Fetches the image with CORS, saves to IndexedDB and CacheStorage,
@@ -271,33 +281,40 @@ export const cachePosterLocally = async (url?: string | null): Promise<string | 
     try {
       if (typeof fetch === "undefined") return null;
 
-      // 1. Try CORS fetch so we can obtain a Blob for IndexedDB
-      try {
-        const response = await fetch(url, { mode: "cors" });
-        if (response.ok) {
-          const blob = await response.blob();
-          // Store in CacheStorage for Service Worker matching
-          const synthResponse = new Response(blob, {
-            status: 200,
-            headers: {
-              "Content-Type": blob.type || "image/jpeg",
-              "Cache-Control": "public, max-age=31536000",
-            },
-          });
-          await saveToCacheStorage(url, synthResponse);
+      const hostname = getUrlHostname(url);
+      const skipCorsFetch = Boolean(hostname && NON_CORS_POSTER_HOSTS.has(hostname));
 
-          // Store in IndexedDB
-          await saveToIDB(url, blob);
+      // 1. Try CORS fetch so we can obtain a Blob for IndexedDB (skip hosts known not to send ACAO headers)
+      if (!skipCorsFetch) {
+        try {
+          const response = await fetch(url, { mode: "cors" });
+          if (response.ok) {
+            const blob = await response.blob();
+            // Store in CacheStorage for Service Worker matching
+            const synthResponse = new Response(blob, {
+              status: 200,
+              headers: {
+                "Content-Type": blob.type || "image/jpeg",
+                "Cache-Control": "public, max-age=31536000",
+              },
+            });
+            await saveToCacheStorage(url, synthResponse);
 
-          const objectUrl = createSafeObjectUrl(blob);
-          if (objectUrl) {
-            rememberObjectUrl(url, objectUrl);
-            return objectUrl;
+            // Store in IndexedDB
+            await saveToIDB(url, blob);
+
+            const objectUrl = createSafeObjectUrl(blob);
+            if (objectUrl) {
+              rememberObjectUrl(url, objectUrl);
+              return objectUrl;
+            }
+            return url;
           }
-          return url;
+        } catch {
+          if (hostname) {
+            NON_CORS_POSTER_HOSTS.add(hostname);
+          }
         }
-      } catch {
-        // CORS failed (e.g. cross-origin restrictions or network issue)
       }
 
       // 2. Fallback: try no-cors fetch to preserve in Cache Storage

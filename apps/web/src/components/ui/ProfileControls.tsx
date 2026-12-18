@@ -29,20 +29,89 @@ import {
   LockIcon,
   LogoutIcon,
   USER_PHOTOS,
+  USER_PHOTO_EXPRESSIONS,
 } from "@/branding";
 import type { User } from "@/shared/types";
 import { consoleError, getErrorMessage, USER_OPTIONS } from "@/utils";
 
 // ─── UserAvatar ───────────────────────────────────────────────────────────────
 
-const UserAvatar: FC<{ user: User | null }> = ({ user }) => {
+const preloadedAvatarSrcs = new Set<string>();
+
+const preloadAvatarExpressions = (user: User) => {
+  if (typeof Image === "undefined") return;
+  const expressions = USER_PHOTO_EXPRESSIONS[user];
+  for (const src of [expressions.blink, expressions.happy]) {
+    if (preloadedAvatarSrcs.has(src)) continue;
+    preloadedAvatarSrcs.add(src);
+    const img = new Image();
+    img.decoding = "async";
+    img.src = src;
+  }
+};
+
+const UserAvatar: FC<{
+  user: User | null;
+  happy?: boolean;
+  animate?: boolean;
+}> = ({ user, happy = false, animate = true }) => {
   const [imgFailed, setImgFailed] = useState(false);
+  const [isBlinking, setIsBlinking] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    preloadAvatarExpressions(user);
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || !animate || happy) {
+      setIsBlinking(false);
+      return;
+    }
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const initialDelay = user === "Aaron" ? 1800 : 3100;
+    const cycleInterval = user === "Aaron" ? 4200 : 4700;
+    const blinkDuration = 150;
+
+    let cycleTimer: number | undefined;
+    let closeTimer: number | undefined;
+
+    const triggerBlink = () => {
+      setIsBlinking(true);
+      closeTimer = window.setTimeout(() => {
+        setIsBlinking(false);
+      }, blinkDuration);
+    };
+
+    const startTimer = window.setTimeout(() => {
+      triggerBlink();
+      cycleTimer = window.setInterval(triggerBlink, cycleInterval);
+    }, initialDelay);
+
+    return () => {
+      window.clearTimeout(startTimer);
+      if (cycleTimer !== undefined) window.clearInterval(cycleTimer);
+      if (closeTimer !== undefined) window.clearTimeout(closeTimer);
+    };
+  }, [animate, happy, user]);
 
   if (!user) {
     return <span className="app-header__avatar-placeholder"></span>;
   }
 
-  const photoUrl = USER_PHOTOS[user];
+  const expression = happy ? "happy" : isBlinking ? "blink" : "idle";
+  const photoUrl =
+    USER_PHOTO_EXPRESSIONS[user]?.[expression] ?? USER_PHOTOS[user];
 
   if (photoUrl && !imgFailed) {
     return (
@@ -52,6 +121,7 @@ const UserAvatar: FC<{ user: User | null }> = ({ user }) => {
         width={56}
         height={56}
         className="app-header__avatar-image"
+        data-expression={expression}
         draggable="false"
         onError={() => setImgFailed(true)}
       />
@@ -86,6 +156,7 @@ export const ProfileMenu: FC<ProfileMenuProps> = ({ onOpenChange }) => {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [activeSettingsProfile, setActiveSettingsProfile] =
     useState<User | null>(null);
+  const [hoveredProfile, setHoveredProfile] = useState<User | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -170,6 +241,14 @@ export const ProfileMenu: FC<ProfileMenuProps> = ({ onOpenChange }) => {
               type="button"
               className={`profile-switcher-btn profile-switcher-btn--${profile.toLowerCase()}${isProfileLoggedIn ? " is-active is-logged-in" : " is-logged-out"}${isMenuTarget ? " is-menu-open" : ""}`}
               onClick={() => handleProfileClick(profile)}
+              onMouseEnter={() => setHoveredProfile(profile)}
+              onMouseLeave={() =>
+                setHoveredProfile((prev) => (prev === profile ? null : prev))
+              }
+              onFocus={() => setHoveredProfile(profile)}
+              onBlur={() =>
+                setHoveredProfile((prev) => (prev === profile ? null : prev))
+              }
               disabled={isDisabled}
               data-current={currentUser === profile}
               aria-expanded={isProfileLoggedIn ? isMenuTarget : undefined}
@@ -203,7 +282,10 @@ export const ProfileMenu: FC<ProfileMenuProps> = ({ onOpenChange }) => {
               }
             >
               <div className="profile-switcher-face-wrap">
-                <UserAvatar user={profile} />
+                <UserAvatar
+                  user={profile}
+                  happy={isMenuTarget || hoveredProfile === profile}
+                />
               </div>
               <span className="profile-switcher-name sr-only">{profile}</span>
               <span className="profile-switcher-label" aria-hidden="true">
@@ -291,6 +373,7 @@ const ProfileChooserModal: React.FC<ProfileChooserModalProps> = ({
 }) => {
   const { accountTarget: frameTarget, setModalOpen } = useTopFrame();
   const { playClick, playPop } = useAudio();
+  const [hoveredProfile, setHoveredProfile] = useState<User | null>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const firstButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -420,13 +503,21 @@ const ProfileChooserModal: React.FC<ProfileChooserModalProps> = ({
                 playClick();
                 onSelect(user);
               }}
+              onMouseEnter={() => setHoveredProfile(user)}
+              onMouseLeave={() =>
+                setHoveredProfile((prev) => (prev === user ? null : prev))
+              }
+              onFocus={() => setHoveredProfile(user)}
+              onBlur={() =>
+                setHoveredProfile((prev) => (prev === user ? null : prev))
+              }
               aria-label={`Sign in as ${user}`}
             >
               <kbd className="profile-chooser-card__kbd" aria-hidden="true">
                 {idx + 1}
               </kbd>
               <div className="profile-chooser-card__avatar w-12 h-12 rounded-full overflow-hidden mb-1.5 border-2 border-white/10 group-hover:border-indigo-400/60 transition-colors flex items-center justify-center bg-slate-800">
-                <UserAvatar user={user} />
+                <UserAvatar user={user} happy={hoveredProfile === user} />
               </div>
               <span className="profile-chooser-card__name text-[0.92rem] font-extrabold text-slate-100 group-hover:text-white">
                 {user}
@@ -901,7 +992,10 @@ const PinDialog: React.FC<PinDialogProps> = ({
           <div className="flex items-start justify-between gap-2.5">
             <div className="flex items-center gap-3 min-w-0">
               <div className="pin-dialog-avatar-wrap shrink-0 w-11 h-11 overflow-visible flex items-center justify-center bg-transparent">
-                <UserAvatar user={user} />
+                <UserAvatar
+                  user={user}
+                  happy={!flow.error && flow.digits.length === PIN_LENGTH}
+                />
               </div>
               <div className="min-w-0 flex flex-col gap-[0.15rem]">
                 <h2

@@ -3378,8 +3378,11 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   transition: filter 200ms ease, opacity 200ms ease;
 }
 
-/* Specific pixel-art rendering for Aaron */
-.profile-switcher-btn--aaron img {
+/* Crisp pixel-art rendering for Aaron & Electra */
+.profile-switcher-btn--aaron img,
+.profile-switcher-btn--electra img,
+.profile-chooser-card__avatar img,
+.pin-dialog-avatar-wrap img {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
@@ -4172,11 +4175,32 @@ body:has(.frame-corner-profiles) .movies-wall-container {
   transform: scale(1.06);
 }
 
+@keyframes profileAvatarIdleStep {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1px);
+  }
+}
+
 .y2k-command-dock__profiles .profile-switcher-btn[data-current="true"] .profile-switcher-face-wrap img {
   filter:
     drop-shadow(0 1px 1px rgba(12, 16, 28, 0.85))
     drop-shadow(0 0 6px rgba(245, 183, 43, 0.55))
     drop-shadow(0 2px 5px rgba(0, 0, 0, 0.42));
+  animation: profileAvatarIdleStep 1.6s steps(2, end) infinite;
+}
+
+.y2k-command-dock__profiles .profile-switcher-btn[data-current="true"]:is(:hover, .is-menu-open) .profile-switcher-face-wrap img {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .y2k-command-dock__profiles .profile-switcher-btn[data-current="true"] .profile-switcher-face-wrap img {
+    animation: none;
+  }
 }
 
 .y2k-command-dock__profiles .profile-switcher-btn[data-current="true"]::after {

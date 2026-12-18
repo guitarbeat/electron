@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import {
   AUDIO_CUE_ASSETS,
   BOOT_ASSETS,
+  BRAND_ASSET_VERSION,
   BRAND_ICONS,
   CORE_PRECACHE_ASSETS,
   FEATURE_COVER_ASSETS,
@@ -12,6 +13,7 @@ import {
   PWA_SCREENSHOT_ASSETS,
   QUIZ_PHOTO_ASSETS,
   USER_PHOTOS,
+  USER_PHOTO_EXPRESSIONS,
   USER_PHOTO_FALLBACKS,
   WATCH_STATUS_ARTWORK,
   getQuizPhotoUrl,
@@ -35,6 +37,9 @@ const toPublicDiskPath = (assetUrl: string): string => {
 const registeredAssetPaths = (): string[] => [
   ...Object.values(PIXEL_NOTCH_ICONS),
   ...Object.values(USER_PHOTOS),
+  ...Object.values(USER_PHOTO_EXPRESSIONS).flatMap((expr) =>
+    Object.values(expr),
+  ),
   ...Object.values(USER_PHOTO_FALLBACKS).flat(),
   ...Object.values(WATCH_STATUS_ARTWORK).map((item) => item.src),
   ...Object.values(BOOT_ASSETS),
@@ -103,7 +108,10 @@ describe("centralized branding assets registry", () => {
   });
 
   it("builds stable quiz photo URLs and symbol lookups", () => {
-    assert.equal(getQuizPhotoUrl(6), "/quiz-photos/quiz-img-6.png?v=nb10");
+    assert.equal(
+      getQuizPhotoUrl(6),
+      `/quiz-photos/quiz-img-6.png?v=${BRAND_ASSET_VERSION}`,
+    );
     assert.equal(PLACE_DEFAULT_SYMBOL, "📍");
     assert.deepEqual(getGenreLook("Action"), GENRE_SYMBOLS.action);
     const unknown = getGenreLook("Neo-Noir");

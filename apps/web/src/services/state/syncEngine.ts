@@ -1,4 +1,4 @@
-import { consoleError, deepClone } from "../../utils/core.js";
+import { deepClone } from "../../utils/core.js";
 import { getDefaultScopeData } from "./normalizers.js";
 import { isMockMode } from "./mocks.js";
 import { getStoredSessionToken, notifySessionInvalid } from "./session.js";
@@ -61,6 +61,21 @@ const parseJsonResponse = async <T>(response: Response): Promise<T> => {
 
 const STATE_READ_TIMEOUT_MS = 10_000;
 const STATE_MUTATION_TIMEOUT_MS = 12_000;
+const STATE_RETRY_DELAY_MS = 400;
+
+const waitMs = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
+
+const isJsonResponse = (response: Response): boolean => {
+  const contentType = response.headers?.get?.("content-type") ?? "";
+  return !contentType || contentType.toLowerCase().includes("json");
+};
+
+const isTransientStatus = (status: number): boolean =>
+  status === 502 || status === 503 || status === 504;
+
+const isClientOnline = (): boolean =>
+  typeof navigator === "undefined" || navigator.onLine !== false;
 
 const fetchWithTimeout = async (
   input: string,
@@ -86,25 +101,62 @@ const fetchStateFromServer = async <TScope extends StateScope>(
   scope: TScope,
   snapshot?: StoredSnapshot<StateScopeDataMap[TScope]> | null,
 ): Promise<Response> => {
-  const headers = new Headers();
-  if (snapshot?.version && !snapshot.degraded && !snapshot.warning) {
-    headers.set("If-None-Match", `"${snapshot.version}"`);
-  }
-  const sessionToken = getStoredSessionToken();
-  if (sessionToken) {
-    headers.set("Authorization", `Bearer ${sessionToken}`);
+  const requestOnce = () => {
+    const headers = new Headers();
+    if (snapshot?.version && !snapshot.degraded && !snapshot.warning) {
+      headers.set("If-None-Match", `"${snapshot.version}"`);
+    }
+    const sessionToken = getStoredSessionToken();
+    if (sessionToken) {
+      headers.set("Authorization", `Bearer ${sessionToken}`);
+    }
+
+    return fetchWithTimeout(
+      buildStateUrl(scope),
+      {
+        method: "GET",
+        headers,
+        credentials: "include",
+        cache: "no-store",
+      },
+      STATE_READ_TIMEOUT_MS,
+    );
+  };
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let response: Response;
+    try {
+      response = await requestOnce();
+    } catch (error) {
+      const isAbort =
+        error instanceof DOMException
+          ? error.name === "AbortError"
+          : error instanceof Error && error.name === "AbortError";
+      if (attempt === 0 && !isAbort && isClientOnline()) {
+        await waitMs(STATE_RETRY_DELAY_MS);
+        continue;
+      }
+      throw error;
+    }
+
+    const shouldRetry =
+      attempt === 0 &&
+      isClientOnline() &&
+      (isTransientStatus(response.status) ||
+        (response.ok &&
+          response.status !== 204 &&
+          response.status !== 304 &&
+          !isJsonResponse(response)));
+
+    if (shouldRetry) {
+      await waitMs(STATE_RETRY_DELAY_MS);
+      continue;
+    }
+
+    return response;
   }
 
-  return fetchWithTimeout(
-    buildStateUrl(scope),
-    {
-      method: "GET",
-      headers,
-      credentials: "include",
-      cache: "no-store",
-    },
-    STATE_READ_TIMEOUT_MS,
-  );
+  return requestOnce();
 };
 
 const postMutation = async <TScope extends StateScope>(
@@ -373,6 +425,7 @@ export const readScope = async <TScope extends StateScope>(
     );
 
     if (response.status === 401 || response.status === 403) {
+      notifySessionInvalid();
       throw new StateClientError(
         "Unauthorized.",
         response.status,
@@ -381,6 +434,7 @@ export const readScope = async <TScope extends StateScope>(
     }
 
     if (response.status === 304 && stored) {
+      degradedReadScopes.delete(scope);
       if (outbox?.pendingOps.length) {
         return replayOutbox(scope, {
           data: stored.data,
@@ -412,11 +466,8 @@ export const readScope = async <TScope extends StateScope>(
           method: "GET",
         },
       );
-      if (response.status >= 500) {
-        consoleError(`Failed to sync "${scope}" state from server:`, err, {
-          module: "stateSync",
-          scope,
-        });
+      if (response.status >= 500 && !degradedReadScopes.has(scope)) {
+        console.warn(`State sync degraded for "${scope}" (HTTP ${response.status}).`);
       }
       throw err;
     }
@@ -541,21 +592,8 @@ export const mutateScope = async <TScope extends StateScope>(
     }
 
     if (response.status >= 500) {
-      const requestId = response.headers?.get?.("x-request-id") || undefined;
-      consoleError(
-        `Server mutation error on "${scope}" (${options.op}) — queuing locally:`,
-        new StateClientError(
-          `State mutation failed for "${scope}" (HTTP ${response.status}).`,
-          response.status,
-          "server",
-          undefined,
-          {
-            requestId,
-            endpoint: buildStateUrl(scope, true),
-            method: "POST",
-          },
-        ),
-        { module: "stateSync", scope, op: options.op },
+      console.warn(
+        `Server mutation unavailable for "${scope}" (${options.op}, HTTP ${response.status}) — queueing locally.`,
       );
       return queueMutation(
         scope,

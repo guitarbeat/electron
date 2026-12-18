@@ -1,5 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback, useContext, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { UserContext } from "@/app/providers/UserProvider";
+import { isMockMode } from "@/services/state/mocks";
 import { getStoredScopeSnapshot } from "@/services/state/storage";
 import {
   mutateScope,
@@ -24,17 +26,25 @@ export const useSyncedScope = <TScope extends StateScope>(
   options: SyncedScopeOptions = {},
 ) => {
   const { pollingInterval = 15000, isPaused = false } = options;
+  const userContext = useContext(UserContext);
+  const isSessionLoading = userContext?.isSessionLoading ?? false;
+  const hasSessionAccess = userContext ? userContext.hasAccess : true;
+  const canSync = !isSessionLoading && hasSessionAccess;
+  const allowLocalSnapshot = hasSessionAccess || isMockMode();
+
   const queryClient = useQueryClient();
   const [mutationsInFlight, setMutationsInFlight] = useState(0);
   const query = useQuery({
     queryKey: [scope],
     queryFn: () => readScope(scope),
-    initialData: () => getStoredScopeSnapshot(scope),
+    enabled: canSync,
+    initialData: () =>
+      allowLocalSnapshot ? getStoredScopeSnapshot(scope) : undefined,
     // Saved snapshot renders immediately, while remaining stale so the first
     // mount always triggers a fresh network read.
     initialDataUpdatedAt: 0,
-    refetchInterval: isPaused ? false : pollingInterval,
-    refetchOnWindowFocus: !isPaused,
+    refetchInterval: isPaused || !canSync ? false : pollingInterval,
+    refetchOnWindowFocus: !isPaused && canSync,
     structuralSharing: false,
   });
 
@@ -53,16 +63,21 @@ export const useSyncedScope = <TScope extends StateScope>(
   );
 
   const retrySync = useCallback(async () => {
+    if (!canSync) {
+      await userContext?.refreshSession();
+      return;
+    }
     await retryScopeSync(scope);
     void query.refetch();
-  }, [query, scope]);
+  }, [canSync, query, scope, userContext]);
 
-  const snapshot = query.data;
+  const snapshot = allowLocalSnapshot ? query.data : undefined;
   return {
     data: snapshot?.data as StateScopeDataMap[TScope] | undefined,
     snapshot,
-    error: query.error instanceof Error ? query.error : null,
-    isLoading: query.isLoading,
+    error: allowLocalSnapshot && query.error instanceof Error ? query.error : null,
+    isLoading:
+      isSessionLoading || (canSync ? query.isLoading : false),
     isMutating: mutationsInFlight > 0,
     isDegraded: snapshot?.degraded ?? false,
     isSyncBlocked: snapshot?.blocked ?? false,

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { usePwaInstall } from "@/app/providers";
+import { UserContext } from "@/app/providers/UserProvider";
 import { useToast } from "@/app/providerContexts";
 import {
   getOutboxStatusSummary,
@@ -22,6 +23,12 @@ export interface PwaRuntimeResult {
 export function usePwaRuntime(): PwaRuntimeResult {
   const { showToast, dismissToast } = useToast();
   const { canInstall, isStandalone, openInstallDialog } = usePwaInstall();
+  const userContext = useContext(UserContext);
+  const canSync = userContext
+    ? !userContext.isSessionLoading && userContext.hasAccess
+    : true;
+  const canSyncRef = useRef(canSync);
+  canSyncRef.current = canSync;
 
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator === "undefined" ? true : navigator.onLine,
@@ -115,9 +122,11 @@ export function usePwaRuntime(): PwaRuntimeResult {
         dismissToast(offlineToastIdRef.current);
         offlineToastIdRef.current = null;
       }
-      void flushPendingSync()
-        .then(setOutboxStatus)
-        .catch(() => undefined);
+      if (canSyncRef.current) {
+        void flushPendingSync()
+          .then(setOutboxStatus)
+          .catch(() => undefined);
+      }
       updateRegistrationRef.current?.update().catch(() => undefined);
       showToast({
         type: "success",
@@ -148,9 +157,11 @@ export function usePwaRuntime(): PwaRuntimeResult {
       );
     const onVisibility = () => {
       if (document.visibilityState === "visible" && navigator.onLine) {
-        void flushPendingSync()
-          .then(setOutboxStatus)
-          .catch(() => undefined);
+        if (canSyncRef.current) {
+          void flushPendingSync()
+            .then(setOutboxStatus)
+            .catch(() => undefined);
+        }
         updateRegistrationRef.current?.update().catch(() => undefined);
       }
     };
@@ -160,7 +171,7 @@ export function usePwaRuntime(): PwaRuntimeResult {
     window.addEventListener("focus", onVisibility);
     document.addEventListener("visibilitychange", onVisibility);
     const interval = window.setInterval(() => {
-      if (navigator.onLine)
+      if (navigator.onLine && canSyncRef.current)
         void flushPendingSync()
           .then(setOutboxStatus)
           .catch(() => undefined);
