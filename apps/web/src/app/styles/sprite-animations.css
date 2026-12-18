@@ -167,3 +167,28 @@
     animation: none !important;
   }
 }
+
+/* Galaxy flare glow behind Electra's main-screen avatar (scarf styling) */
+@keyframes spriteGalaxyGlow {
+  0%, 100% {
+    filter: drop-shadow(0 0 3px rgba(147, 92, 246, 0.55))
+      drop-shadow(0 0 7px rgba(64, 224, 208, 0.3));
+  }
+  50% {
+    filter: drop-shadow(0 0 6px rgba(255, 205, 92, 0.75))
+      drop-shadow(0 0 11px rgba(147, 92, 246, 0.5));
+  }
+}
+.profile-switcher-btn--electra img,
+.movie-wall-filters__trigger-avatar.is-electra {
+  animation:
+    spriteAliveElectra 3.1s ease-in-out infinite,
+    spriteGalaxyGlow 3.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-switcher-btn--electra img,
+  .movie-wall-filters__trigger-avatar.is-electra {
+    animation: none !important;
+    filter: drop-shadow(0 0 4px rgba(147, 92, 246, 0.45));
+  }
+}

@@ -28,6 +28,7 @@ import {
   CrossIcon,
   LockIcon,
   LogoutIcon,
+  MAIN_SCREEN_ELECTRA_EXPRESSIONS,
   USER_PHOTOS,
   USER_PHOTO_EXPRESSIONS,
 } from "@/branding";
@@ -38,9 +39,12 @@ import { consoleError, getErrorMessage, USER_OPTIONS } from "@/utils";
 
 const preloadedAvatarSrcs = new Set<string>();
 
-const preloadAvatarExpressions = (user: User) => {
+const preloadAvatarExpressions = (user: User, mainScreen = false) => {
   if (typeof Image === "undefined") return;
-  const expressions = USER_PHOTO_EXPRESSIONS[user];
+  const expressions =
+    mainScreen && user === "Electra"
+      ? MAIN_SCREEN_ELECTRA_EXPRESSIONS
+      : USER_PHOTO_EXPRESSIONS[user];
   for (const src of [expressions.blink, expressions.happy]) {
     if (preloadedAvatarSrcs.has(src)) continue;
     preloadedAvatarSrcs.add(src);
@@ -54,7 +58,8 @@ export const UserAvatar: FC<{
   user: User | null;
   happy?: boolean;
   animate?: boolean;
-}> = ({ user, happy = false, animate = true }) => {
+  mainScreen?: boolean;
+}> = ({ user, happy = false, animate = true, mainScreen = false }) => {
   const [imgFailed, setImgFailed] = useState(false);
   const [isBlinking, setIsBlinking] = useState(false);
 
@@ -64,8 +69,8 @@ export const UserAvatar: FC<{
 
   useEffect(() => {
     if (!user) return;
-    preloadAvatarExpressions(user);
-  }, [user]);
+    preloadAvatarExpressions(user, mainScreen);
+  }, [mainScreen, user]);
 
   useEffect(() => {
     if (!user || !animate || happy) {
@@ -110,8 +115,11 @@ export const UserAvatar: FC<{
   }
 
   const expression = happy ? "happy" : isBlinking ? "blink" : "idle";
-  const photoUrl =
-    USER_PHOTO_EXPRESSIONS[user]?.[expression] ?? USER_PHOTOS[user];
+  const expressions =
+    mainScreen && user === "Electra"
+      ? MAIN_SCREEN_ELECTRA_EXPRESSIONS
+      : USER_PHOTO_EXPRESSIONS[user];
+  const photoUrl = expressions?.[expression] ?? USER_PHOTOS[user];
 
   if (photoUrl && !imgFailed) {
     return (
@@ -285,6 +293,7 @@ export const ProfileMenu: FC<ProfileMenuProps> = ({ onOpenChange }) => {
                 <UserAvatar
                   user={profile}
                   happy={isMenuTarget || hoveredProfile === profile}
+                  mainScreen
                 />
               </div>
               <span className="profile-switcher-name sr-only">{profile}</span>
