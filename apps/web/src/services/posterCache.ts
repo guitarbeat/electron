@@ -441,7 +441,19 @@ export const clearPosterCache = async (): Promise<void> => {
  */
 
 export const warmServiceWorkerMedia = (urls: (string | undefined | null)[]): void => {
-  if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  let swContainer: ServiceWorkerContainer | undefined;
+  try {
+    if ("serviceWorker" in navigator) {
+      swContainer = navigator.serviceWorker;
+    }
+  } catch {
+    return;
+  }
+  if (!swContainer) {
     return;
   }
 
@@ -456,26 +468,26 @@ export const warmServiceWorkerMedia = (urls: (string | undefined | null)[]): voi
 
   if (validUrls.length === 0) return;
 
-  if (navigator.serviceWorker.controller) {
-    try {
-      navigator.serviceWorker.controller.postMessage({
+  try {
+    if (swContainer.controller) {
+      swContainer.controller.postMessage({
         type: "CACHE_URLS",
         urls: validUrls,
       });
-    } catch {
-      // Non-fatal if messaging is unavailable
+    } else {
+      // Controller might not be ready yet on initial boot; listen on ready
+      swContainer.ready
+        .then((registration) => {
+          if (registration.active) {
+            registration.active.postMessage({
+              type: "CACHE_URLS",
+              urls: validUrls,
+            });
+          }
+        })
+        .catch(() => undefined);
     }
-  } else {
-    // Controller might not be ready yet on initial boot; listen on ready
-    navigator.serviceWorker.ready
-      .then((registration) => {
-        if (registration.active) {
-          registration.active.postMessage({
-            type: "CACHE_URLS",
-            urls: validUrls,
-          });
-        }
-      })
-      .catch(() => undefined);
+  } catch {
+    // Non-fatal if service worker messaging is unavailable or restricted
   }
 };

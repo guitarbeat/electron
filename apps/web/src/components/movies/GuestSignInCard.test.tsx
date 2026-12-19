@@ -35,14 +35,16 @@ describe("GuestSignInCard", () => {
   it("renders Aaron and Electra sign-in buttons and opens the selected profile", () => {
     render(<GuestSignInCard />);
 
-    expect(screen.getByRole("heading", { name: /Who.s watching tonight/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Who.s watching/i })).toBeInTheDocument();
 
     const aaronBtn = screen.getByRole("button", { name: "Sign in as Aaron (PIN required)" });
     const electraBtn = screen.getByRole("button", { name: "Sign in as Electra" });
 
     expect(aaronBtn).toHaveAttribute("data-tv-autofocus", "");
-    expect(aaronBtn).toHaveTextContent("4-digit PIN");
-    expect(electraBtn).toHaveTextContent("Member 2");
+    expect(aaronBtn).toHaveTextContent("Aaron");
+    expect(electraBtn).toHaveTextContent("Electra");
+    expect(document.querySelector(".guest-signin__kbd")).not.toBeInTheDocument();
+    expect(document.querySelector(".guest-signin__meta")).not.toBeInTheDocument();
 
     fireEvent.click(aaronBtn);
     expect(mockSelectProfile).toHaveBeenCalledWith("Aaron");
@@ -51,10 +53,8 @@ describe("GuestSignInCard", () => {
     expect(mockSelectProfile).toHaveBeenCalledWith("Electra");
   });
 
-  it("supports keyboard shortcuts 1 and 2 outside inputs and hides keycaps on TV", () => {
+  it("supports keyboard shortcuts 1 and 2 outside inputs on TV", () => {
     render(<GuestSignInCard isTv />);
-
-    expect(document.querySelector(".guest-signin__kbd")).not.toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: "1" });
     expect(mockSelectProfile).toHaveBeenCalledWith("Aaron");

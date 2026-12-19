@@ -45,7 +45,7 @@ import {
 
 import { useMessages } from "@/hooks";
 import { SendPlaneIcon, Spinner, TrashIcon, UsersGroupIcon } from "@/branding";
-import { SyncBanner, ConfirmDialog } from "@/components/ui";
+import { SyncBanner, ConfirmDialog, PixelFrameCorners } from "@/components/ui";
 import { colors, radius, spacing, typography } from "@/theme/tokens";
 import { useToast } from "@/app/providers/ToastProvider";
 import { useProfileSelection } from "@/app/providers";
@@ -562,6 +562,7 @@ export const MessageList: React.FC<MessageListProps> = ({
           {!error && messages.length === 0 && !isLoading ? (
             <div
               role="status"
+              className="messages-empty-state y2k-empty-frame pixel-framed-surface"
               style={{
                 textAlign: "center",
                 padding: spacing["2xl"],
@@ -569,10 +570,12 @@ export const MessageList: React.FC<MessageListProps> = ({
                 flexDirection: "column",
                 alignItems: "center",
                 justifyContent: "center",
-                height: "100%",
+                margin: "auto",
               }}
             >
+              <PixelFrameCorners className="pixel-frame-corners--empty" />
               <div
+                className="messages-empty-state__badge"
                 style={{
                   width: "60px",
                   height: "60px",

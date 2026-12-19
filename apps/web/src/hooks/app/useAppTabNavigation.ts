@@ -53,7 +53,11 @@ export function useAppTabNavigation(
   useEffect(() => {
     const hashTab = readHashMainTab();
     if (hashTab !== activeTab) {
-      window.history.replaceState(null, "", `#${activeTab}`);
+      try {
+        window.history.replaceState(null, "", `#${activeTab}`);
+      } catch {
+        // Restricted or opaque-origin contexts may block history.replaceState
+      }
     }
   }, [activeTab]);
 

@@ -2,6 +2,7 @@ import {
   CollectionEmptyState,
   MoviesEmptyIllustration,
   OrbitLoader,
+  PixelFrameCorners,
 } from "@/components/ui";
 import { MovieInlineBooklet } from "./MovieInlineBooklet";
 import { MovieEditModal } from "./MovieEditModal";
@@ -1172,27 +1173,30 @@ export const MovieSectionBody: React.FC<Props_MovieSectionBody> = ({
             padding={isMobile ? spacing.md : spacing["3xl"]}
             className="poster-wall-empty"
           >
-            <MoviesEmptyIllustration />
-            <strong>{wallPlaceholder.title}</strong>
-            <span>{wallPlaceholder.detail}</span>
-            {wallPlaceholder.action === "clear" ? (
-              <button
-                type="button"
-                className="movie-wall-filters__empty-reset"
-                onClick={() => setWallFilters(DEFAULT_MOVIE_WALL_FILTERS)}
-              >
-                Clear filters
-              </button>
-            ) : null}
-            {wallPlaceholder.action === "retry" && onRetryLoad ? (
-              <button
-                type="button"
-                className="movie-wall-filters__empty-reset"
-                onClick={() => onRetryLoad()}
-              >
-                Try again
-              </button>
-            ) : null}
+            <div className="y2k-empty-frame pixel-framed-surface">
+              <PixelFrameCorners className="pixel-frame-corners--empty" />
+              <MoviesEmptyIllustration />
+              <strong>{wallPlaceholder.title}</strong>
+              <span>{wallPlaceholder.detail}</span>
+              {wallPlaceholder.action === "clear" ? (
+                <button
+                  type="button"
+                  className="movie-wall-filters__empty-reset"
+                  onClick={() => setWallFilters(DEFAULT_MOVIE_WALL_FILTERS)}
+                >
+                  Clear filters
+                </button>
+              ) : null}
+              {wallPlaceholder.action === "retry" && onRetryLoad ? (
+                <button
+                  type="button"
+                  className="movie-wall-filters__empty-reset"
+                  onClick={() => onRetryLoad()}
+                >
+                  Try again
+                </button>
+              ) : null}
+            </div>
           </CollectionEmptyState>
         )}
 

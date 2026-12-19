@@ -16,6 +16,7 @@ import {
   recordClientError,
 } from "../utils/index.ts";
 import { logger } from "../services/logger.ts";
+import { dismissBootSplash } from "./appRuntime.ts";
 
 
 export interface GlobalErrorBoundaryProps {
@@ -67,6 +68,7 @@ export class GlobalErrorBoundary extends Component<
   }
 
   componentDidCatch(error: unknown, errorInfo: React.ErrorInfo): void {
+    dismissBootSplash();
     const moduleName = this.props.moduleName || "WorkspaceShellModule";
     const componentStack = errorInfo.componentStack ?? "";
 
@@ -564,6 +566,7 @@ export class WorkspaceErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: unknown, info: React.ErrorInfo) {
+    dismissBootSplash();
     const compStack = info.componentStack ?? null;
     this.setState({ componentStack: compStack });
 

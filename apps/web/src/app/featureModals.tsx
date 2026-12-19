@@ -4,7 +4,6 @@ import { lazyWithRetry } from "@/utils/lazyWithRetry";
 import { LibraryWorkspace } from "@/components/movies/MoviesView";
 import { WorkspaceFeatureSection } from "@/components/ui";
 import { LazyBoundary } from "./ErrorBoundaries";
-import { isMockMode } from "@/services/state/mocks";
 import { readInitialMainTab } from "./appRuntime";
 import type { MainTab, QuizResult, User } from "@/shared/types";
 
@@ -57,39 +56,10 @@ export const preloadCriticalAppModules = (): Promise<void> => {
   }
 
   const tab = readInitialMainTab();
-  const warmEndpoints = () => {
-    if (typeof window === "undefined" || typeof fetch !== "function") {
-      return Promise.resolve();
-    }
-    if (isMockMode()) {
-      return Promise.resolve();
-    }
-
-    const fetchWithTimeout = (url: string) => {
-      try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 3500);
-        return fetch(url, {
-          method: "GET",
-          credentials: "include",
-          signal: controller.signal,
-        })
-          .finally(() => clearTimeout(timeoutId))
-          .catch(() => undefined);
-      } catch {
-        return Promise.resolve();
-      }
-    };
-
-    return Promise.allSettled([
-      fetchWithTimeout("/api/session"),
-    ]);
-  };
 
   criticalPreloadPromise = Promise.allSettled([
     preloadAppWorkspaceShell(),
     preloadWorkspaceTab(tab),
-    warmEndpoints(),
   ]).then(() => undefined);
   return criticalPreloadPromise;
 };

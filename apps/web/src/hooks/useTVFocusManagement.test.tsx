@@ -7,11 +7,13 @@ import "@testing-library/jest-dom/vitest";
 import {
   buildWorkspaceGridFocusMap,
   isMostlyOnScreen,
+  mapKeyboardEventToTVEventType,
   spatialScore,
   useTVEventHandler,
   useTvSpatialNavigation,
   useWorkspaceGridFocus,
   useTVFocusManagement,
+  type Direction,
   type TVEvent,
   type TVFocusState,
   type WorkspaceGridNeighbors,
@@ -269,6 +271,88 @@ describe("useTvSpatialNavigation TV ergonomics", () => {
       expect(screen.queryByRole("dialog", { name: "Dialog A" })).not.toBeInTheDocument();
       expect(openA).toHaveFocus();
     });
+  });
+
+  it("maps Android TV and Fire OS remote keys including legacy Unidentified keyCodes", () => {
+    expect(mapKeyboardEventToTVEventType(new KeyboardEvent("keydown", { key: "Up" }))).toBe("up");
+    expect(mapKeyboardEventToTVEventType(new KeyboardEvent("keydown", { key: "Down" }))).toBe("down");
+    expect(mapKeyboardEventToTVEventType(new KeyboardEvent("keydown", { key: "Left" }))).toBe("left");
+    expect(mapKeyboardEventToTVEventType(new KeyboardEvent("keydown", { key: "Right" }))).toBe("right");
+    expect(mapKeyboardEventToTVEventType(new KeyboardEvent("keydown", { key: "Select" }))).toBe("select");
+    expect(mapKeyboardEventToTVEventType(new KeyboardEvent("keydown", { key: "NumpadEnter" }))).toBe("select");
+    expect(mapKeyboardEventToTVEventType(new KeyboardEvent("keydown", { key: "DPAD_CENTER" }))).toBe("select");
+    expect(mapKeyboardEventToTVEventType(new KeyboardEvent("keydown", { key: "Back" }))).toBe("back");
+    expect(mapKeyboardEventToTVEventType(new KeyboardEvent("keydown", { key: "XF86Back" }))).toBe("back");
+
+    const makeLegacy = (keyCode: number) => {
+      const event = new KeyboardEvent("keydown", { key: "Unidentified" });
+      Object.defineProperty(event, "keyCode", { value: keyCode });
+      return event;
+    };
+    expect(mapKeyboardEventToTVEventType(makeLegacy(19))).toBe("up");
+    expect(mapKeyboardEventToTVEventType(makeLegacy(20))).toBe("down");
+    expect(mapKeyboardEventToTVEventType(makeLegacy(21))).toBe("left");
+    expect(mapKeyboardEventToTVEventType(makeLegacy(22))).toBe("right");
+    expect(mapKeyboardEventToTVEventType(makeLegacy(23))).toBe("select");
+    expect(mapKeyboardEventToTVEventType(makeLegacy(4))).toBe("back");
+    expect(mapKeyboardEventToTVEventType(makeLegacy(85))).toBe("playPause");
+  });
+
+  it("traps guest-signin focus boundary, tracks data-tv-focused, and emits edge-hit feedback", async () => {
+    const onAaronClick = vi.fn();
+    function BoundaryHarness() {
+      useTvSpatialNavigation(true);
+      return (
+        <div>
+          <button type="button">Outside Chrome</button>
+          <section data-tv-focus-boundary="guest-signin">
+            <button type="button" data-tv-autofocus="" onClick={onAaronClick}>
+              Aaron
+            </button>
+            <button type="button">Electra</button>
+          </section>
+        </div>
+      );
+    }
+
+    const { container } = render(<BoundaryHarness />);
+    const outside = screen.getByRole("button", { name: "Outside Chrome" });
+    const boundary = container.querySelector<HTMLElement>('[data-tv-focus-boundary="guest-signin"]')!;
+    const aaron = screen.getByRole("button", { name: "Aaron" });
+    const electra = screen.getByRole("button", { name: "Electra" });
+    makeElementVisible(outside, { left: 20, top: 20, width: 120, height: 40 });
+    makeElementVisible(boundary, { left: 20, top: 120, width: 420, height: 200 });
+    makeElementVisible(aaron, { left: 40, top: 160, width: 160, height: 120 });
+    makeElementVisible(electra, { left: 240, top: 160, width: 160, height: 120 });
+
+    await waitFor(() => expect(aaron).toHaveFocus());
+    expect(aaron).toHaveAttribute("data-tv-focused", "true");
+
+    // Up/Left at Aaron edge stays trapped inside guest-signin and tags edge-hit
+    fireEvent.keyDown(aaron, { key: "ArrowUp" });
+    expect(aaron).toHaveFocus();
+    expect(aaron).toHaveAttribute("data-tv-edge-hit", "up");
+
+    // Legacy Fire OS "Right" alias moves Aaron -> Electra and transfers data-tv-focused
+    fireEvent.keyDown(aaron, { key: "Right" });
+    expect(electra).toHaveFocus();
+    expect(electra).toHaveAttribute("data-tv-focused", "true");
+    expect(aaron).not.toHaveAttribute("data-tv-focused");
+
+    // Right at Electra edge stays trapped
+    fireEvent.keyDown(electra, { key: "ArrowRight" });
+    expect(electra).toHaveFocus();
+    expect(electra).toHaveAttribute("data-tv-edge-hit", "right");
+
+    // Back to Aaron with legacy "Left" and activate with "Select"
+    fireEvent.keyDown(electra, { key: "Left" });
+    expect(aaron).toHaveFocus();
+    fireEvent.keyDown(aaron, { key: "Select" });
+    expect(onAaronClick).toHaveBeenCalledTimes(1);
+
+    // Pointer interaction clears data-tv-focused
+    fireEvent.pointerDown(aaron);
+    expect(aaron).not.toHaveAttribute("data-tv-focused");
   });
 });
 });
@@ -661,8 +745,10 @@ describe("useTVFocusManagement", () => {
 
     fireEvent.keyDown(cardA, { key: "ArrowUp" });
     expect(cardA).toHaveFocus();
+    expect(cardA).toHaveAttribute("data-tv-edge-hit", "up");
     fireEvent.keyDown(cardA, { key: "ArrowLeft" });
     expect(cardA).toHaveFocus();
+    expect(cardA).toHaveAttribute("data-tv-edge-hit", "left");
 
     fireEvent.keyDown(cardA, { key: "ArrowRight" });
     expect(cardB).toHaveFocus();

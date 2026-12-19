@@ -1,6 +1,7 @@
 import React, { useCallback, useId, useMemo, useState } from "react";
 import type { CSSProperties, FC, ReactNode } from "react";
 import {
+  BOOT_POSTERS,
   USER_PHOTOS,
   CheckIcon,
   OrbitNotchEarIcon,
@@ -659,8 +660,9 @@ export function OrbitLoader({
   const phaseStyle = useMemo(() => {
     const now = Date.now();
     return {
-      "--loader-shimmer-delay": `${-(now % 2400)}ms`,
-      "--loader-bob-delay": `${-(now % 2600)}ms`,
+      "--loader-shimmer-delay": `${-(now % 2800)}ms`,
+      "--loader-deck-delay": `${-(now % 7000)}ms`,
+      "--loader-bob-delay": `${-(now % 2400)}ms`,
       "--loader-sweep-delay": `${-(now % 1650)}ms`,
       "--loader-dots-delay": `${-(now % 1400)}ms`,
     } as CSSProperties;
@@ -714,49 +716,53 @@ export function OrbitLoader({
       ) : null}
 
       <div className="orbit-loader__stage">
-        <div className="orbit-loader__hero" aria-hidden="true">
+        <div className="orbit-loader__deck-wrap" aria-hidden="true">
           <div className="orbit-loader__glow" />
-          <div className="orbit-loader__duo">
-            {(
-              [
-                ["aaron", USER_PHOTOS.Aaron],
-                ["electra", USER_PHOTOS.Electra],
-              ] as const
-            ).map(([who, src]) => (
-              <span
-                key={who}
-                className={`orbit-loader__character orbit-loader__character--${who}`}
+          <div className="orbit-loader__deck">
+            {BOOT_POSTERS.map((src, index) => (
+              <div
+                key={src}
+                className="orbit-loader__card"
+                style={{ "--card-idx": index } as CSSProperties}
               >
-                <img src={src} alt="" width="280" height="280" />
-                <span className="orbit-loader__popcorn">
-                  <i className="orbit-loader__kernel" />
-                  <i className="orbit-loader__kernel" />
-                  <i className="orbit-loader__kernel" />
-                  <i className="orbit-loader__kernel" />
-                </span>
-              </span>
+                <img src={src} alt="" width="360" height="480" />
+              </div>
             ))}
-            <span className="orbit-loader__star orbit-loader__star--1">✦</span>
-            <span className="orbit-loader__star orbit-loader__star--2">✦</span>
-            <span className="orbit-loader__star orbit-loader__star--3">✦</span>
-            <span className="orbit-loader__star orbit-loader__star--4">☾</span>
           </div>
         </div>
 
-        <div className="orbit-loader__copy">
-          <p className="orbit-loader__names" aria-hidden="true">
-            Aaron &amp; Electra
-          </p>
-          <p className="orbit-loader__label">
-            {label}
-            <span aria-hidden="true" className="orbit-loader__dots">
-              ...
-            </span>
-          </p>
-          <div className="orbit-loader__bar" aria-hidden="true">
-            <div className="orbit-loader__bar-fill">
-              <span className="orbit-loader__bar-star">✦</span>
+        <div className="orbit-loader__meta">
+          <div className="orbit-loader__duo-row" aria-hidden="true">
+            <div className="orbit-loader__avatars">
+              <img
+                className="orbit-loader__avatar orbit-loader__avatar--aaron"
+                src={USER_PHOTOS.Aaron}
+                alt=""
+                width="44"
+                height="44"
+              />
+              <img
+                className="orbit-loader__avatar orbit-loader__avatar--electra"
+                src={USER_PHOTOS.Electra}
+                alt=""
+                width="44"
+                height="44"
+              />
             </div>
+            <div className="orbit-loader__copy">
+              <p className="orbit-loader__names">Aaron &amp; Electra</p>
+              <p className="orbit-loader__label">
+                {label}
+                <span className="orbit-loader__dots">
+                  <span style={{ "--dot-idx": 0 } as CSSProperties}>.</span>
+                  <span style={{ "--dot-idx": 1 } as CSSProperties}>.</span>
+                  <span style={{ "--dot-idx": 2 } as CSSProperties}>.</span>
+                </span>
+              </p>
+            </div>
+          </div>
+          <div className="orbit-loader__bar" aria-hidden="true">
+            <div className="orbit-loader__bar-fill" />
           </div>
         </div>
       </div>
@@ -998,6 +1004,20 @@ interface CollectionEmptyStateProps extends React.HTMLAttributes<HTMLDivElement>
   padding?: string;
 }
 
+export const PixelFrameCorners: React.FC<{ className?: string }> = ({
+  className = "",
+}) => (
+  <span
+    className={`pixel-frame-corners ${className}`.trim()}
+    aria-hidden="true"
+  >
+    <i className="pixel-frame-corners__c pixel-frame-corners__c--tl" />
+    <i className="pixel-frame-corners__c pixel-frame-corners__c--tr" />
+    <i className="pixel-frame-corners__c pixel-frame-corners__c--bl" />
+    <i className="pixel-frame-corners__c pixel-frame-corners__c--br" />
+  </span>
+);
+
 export const CollectionEmptyState: React.FC<CollectionEmptyStateProps> = ({
   padding = spacing["3xl"],
   className = "",
@@ -1100,6 +1120,32 @@ export const MoviesEmptyIllustration: React.FC<{ className?: string }> = ({
       fill="#38bdf8"
       filter="url(#glow)"
       style={{ animationDelay: "0.5s" }}
+    />
+    <rect
+      className="y2k-pixel-star"
+      x="56"
+      y="118"
+      width="5"
+      height="5"
+      fill="#f4e98c"
+    />
+    <rect
+      className="y2k-pixel-star"
+      x="148"
+      y="42"
+      width="6"
+      height="6"
+      fill="#f472b6"
+      style={{ animationDelay: "-1.1s" }}
+    />
+    <rect
+      className="y2k-pixel-star"
+      x="38"
+      y="90"
+      width="4"
+      height="4"
+      fill="#38bdf8"
+      style={{ animationDelay: "-0.6s" }}
     />
 
     <g className="y2k-disc">

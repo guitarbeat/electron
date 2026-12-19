@@ -5,7 +5,7 @@ import type { User } from "../shared/types.js";
  * boot graphics, quiz photos, covers, and UI sound asset paths.
  */
 
-export const BRAND_ASSET_VERSION = "nb13";
+export const BRAND_ASSET_VERSION = "nb14";
 
 const withVersion = (path: string, version = BRAND_ASSET_VERSION): string =>
   `${path}?v=${version}`;
@@ -115,6 +115,14 @@ export const WATCH_STATUS_ARTWORK: Readonly<
 
 // ─── Boot, Brand, PWA & Feature Cover Assets ─────────────────────────────────
 
+export const BOOT_POSTERS = [
+  withVersion("/boot/poster-drivein.webp"),
+  withVersion("/boot/poster-scifi.webp"),
+  withVersion("/boot/poster-romance.webp"),
+  withVersion("/boot/poster-noir.webp"),
+  withVersion("/boot/poster-fantasy.webp"),
+] as const;
+
 export const BOOT_ASSETS = {
   duo: withVersion("/boot/watching-popcorn.webp"),
   aaron: withVersion("/boot/aaron.png"),
@@ -199,6 +207,7 @@ export const CORE_PRECACHE_ASSETS: readonly string[] = [
   BOOT_ASSETS.duo,
   BOOT_ASSETS.aaron,
   BOOT_ASSETS.electra,
+  ...BOOT_POSTERS,
   FEATURE_COVER_ASSETS.chat,
   FEATURE_COVER_ASSETS.quiz,
   FEATURE_COVER_ASSETS.spin,

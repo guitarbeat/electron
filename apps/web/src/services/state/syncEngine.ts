@@ -59,7 +59,7 @@ const parseJsonResponse = async <T>(response: Response): Promise<T> => {
   }
 };
 
-const STATE_READ_TIMEOUT_MS = 10_000;
+const STATE_READ_TIMEOUT_MS = 6_000;
 const STATE_MUTATION_TIMEOUT_MS = 12_000;
 const STATE_RETRY_DELAY_MS = 400;
 

@@ -27,6 +27,7 @@ export {
   CardTiltShell,
   CollectionEmptyState,
   MoviesEmptyIllustration,
+  PixelFrameCorners,
   SyncBanner,
   WorkspaceFeatureSection,
   WorkspaceFeatureSectionLoading,

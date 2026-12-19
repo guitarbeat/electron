@@ -7,7 +7,7 @@ import React, {
 } from "react";
 import type { FC } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "./Primitives";
+import { Button, PixelFrameCorners } from "./Primitives";
 import { isFocusWithin, trapFocusOnTab } from "./uiUtils";
 import { useTopFrame } from "@/app/TopFramePanels";
 import {
@@ -72,11 +72,16 @@ export const UserAvatar: FC<{
       setIsBlinking(false);
       return;
     }
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
+    try {
+      if (
+        typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        return;
+      }
+    } catch {
+      // Ignore matchMedia errors on restricted/embedded browsers
     }
 
     const initialDelay = user === "Aaron" ? 1800 : 3100;
@@ -452,12 +457,13 @@ const ProfileChooserModal: React.FC<ProfileChooserModalProps> = ({
       ) : null}
       <section
         ref={modalRef}
-        className="profile-chooser-dialog w-full max-w-[22rem] my-auto p-5 sm:p-6 rounded-3xl border border-white/15 bg-slate-950/95 shadow-[0_25px_60px_-10px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.1)] backdrop-blur-2xl animate-in zoom-in-95 duration-200 outline-none max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col gap-3.5"
+        className="profile-chooser-dialog pixel-framed-surface w-full max-w-[22rem] my-auto p-5 sm:p-6 rounded-3xl border border-white/15 bg-slate-950/95 shadow-[0_25px_60px_-10px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.1)] backdrop-blur-2xl animate-in zoom-in-95 duration-200 outline-none max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col gap-3.5"
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-chooser-title"
         aria-describedby="profile-chooser-desc"
       >
+        <PixelFrameCorners className="pixel-frame-corners--chooser" />
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex flex-col gap-0.5">
             <h2
@@ -645,16 +651,17 @@ const getPinFlowTitle = (
 ): string => {
   switch (state.phase) {
     case "enter":
-      return `Sign in as ${user}`;
+      return user;
     case "set-new":
-      return isRequiredSetup ? `Set PIN for ${user}` : `Create PIN for ${user}`;
+      return isRequiredSetup ? `Set ${user}’s PIN` : "Create PIN";
     case "set-confirm":
+      return "Confirm PIN";
     case "change-confirm":
-      return "Confirm New PIN";
+      return "Confirm new PIN";
     case "change-current":
-      return "Enter Current PIN";
+      return "Current PIN";
     case "change-new":
-      return "Choose New PIN";
+      return "New PIN";
     default:
       return "Enter PIN";
   }
@@ -662,26 +669,26 @@ const getPinFlowTitle = (
 
 const getPinFlowSubtitle = (
   state: PinFlowState,
-  user: string,
+  _user: string,
   isRequiredSetup: boolean,
 ): string => {
   switch (state.phase) {
     case "enter":
-      return `Enter the 4-digit security PIN for ${user}`;
+      return "Enter 4-digit PIN";
     case "set-new":
       return isRequiredSetup
-        ? "Create a 4-digit PIN to secure your account"
-        : "Choose a 4-digit PIN for quick and secure sign-in";
+        ? "Choose a 4-digit PIN to secure sign-in"
+        : "Choose a 4-digit PIN";
     case "set-confirm":
-      return "Re-enter your 4-digit PIN to verify";
+      return "Re-enter your 4-digit PIN";
     case "change-current":
-      return "Enter your existing PIN to verify your identity";
+      return "Verify your current 4-digit PIN";
     case "change-new":
       return "Choose a new 4-digit PIN";
     case "change-confirm":
-      return "Re-enter your new PIN to confirm";
+      return "Re-enter your new 4-digit PIN";
     default:
-      return "Enter your 4-digit PIN";
+      return "Enter 4-digit PIN";
   }
 };
 
@@ -958,6 +965,15 @@ const PinDialog: React.FC<PinDialogProps> = ({
   const submitLabel = getPinSubmitLabel(flow, isRequiredSetup);
   const otherUser: User = user === "Aaron" ? "Electra" : "Aaron";
 
+  const pinState =
+    flow.isShaking || flow.error
+      ? "error"
+      : flow.digits.length === PIN_LENGTH
+        ? "complete"
+        : flow.digits.length > 0
+          ? "typing"
+          : "idle";
+
   return createPortal(
     <div
       className={
@@ -978,38 +994,48 @@ const PinDialog: React.FC<PinDialogProps> = ({
         />
       ) : null}
       <section
-        className="w-full max-w-[22rem] my-auto p-5 sm:p-6 rounded-3xl border border-white/15 bg-slate-950/95 shadow-[0_25px_60px_-10px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.1)] backdrop-blur-2xl animate-in zoom-in-95 duration-200 outline-none max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        className="pin-dialog-panel pixel-framed-surface w-full max-w-[22rem] my-auto p-5 sm:p-6 rounded-3xl border border-white/15 bg-slate-950/95 shadow-[0_25px_60px_-10px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.1)] backdrop-blur-2xl animate-in zoom-in-95 duration-200 outline-none max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        data-pin-state={pinState}
+        data-pin-user={user.toLowerCase()}
         role="dialog"
         aria-modal="true"
         aria-labelledby="pin-dialog-title"
         aria-describedby="pin-dialog-desc"
       >
+        <PixelFrameCorners className="pixel-frame-corners--pin" />
         <form
           ref={formRef}
-          className="w-full flex flex-col gap-[1.1rem]"
+          className="pin-dialog-form w-full flex flex-col gap-3.5"
           onSubmit={handleSubmit}
         >
-          <div className="flex items-start justify-between gap-2.5">
-            <div className="flex items-center gap-3 min-w-0">
+          <div className="pin-dialog-header flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
               <div
-                className="pin-dialog-avatar-wrap shrink-0 w-11 h-11 overflow-visible flex items-center justify-center bg-transparent"
+                className="pin-dialog-avatar-wrap shrink-0 w-10 h-10 sm:w-11 sm:h-11 overflow-visible flex items-center justify-center bg-transparent relative"
                 data-user={user.toLowerCase()}
+                data-pin-state={pinState}
+                data-pin-step={flow.digits.length > 0 ? String(flow.digits.length % 2) : "idle"}
               >
                 <UserAvatar
                   user={user}
                   happy={!flow.error && flow.digits.length === PIN_LENGTH}
                 />
+                <span className="pin-dialog-avatar-fx" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
               </div>
-              <div className="min-w-0 flex flex-col gap-[0.15rem]">
+              <div className="min-w-0 flex flex-col gap-0.5">
                 <h2
                   id="pin-dialog-title"
-                  className="m-0 text-[1.05rem] font-bold text-slate-50 tracking-[-0.01em] whitespace-nowrap overflow-hidden text-ellipsis"
+                  className="m-0 text-[1.1rem] font-bold text-slate-50 tracking-[-0.02em] leading-tight whitespace-nowrap overflow-hidden text-ellipsis"
                 >
                   {title}
                 </h2>
                 <p
                   id="pin-dialog-desc"
-                  className="m-0 text-[0.78rem] text-slate-400 leading-snug"
+                  className="m-0 text-[0.78rem] text-slate-400 leading-snug whitespace-nowrap overflow-hidden text-ellipsis"
                 >
                   {subtitle}
                 </p>
@@ -1020,7 +1046,7 @@ const PinDialog: React.FC<PinDialogProps> = ({
               {flow.mode === "enter" && onSwitchUser ? (
                 <button
                   type="button"
-                  className="pin-dialog-switch-user px-2.5 h-8 rounded-full border border-white/15 bg-slate-800/60 text-[0.72rem] font-bold text-slate-300 flex items-center gap-1 cursor-pointer transition-all hover:bg-slate-700/80 hover:text-slate-50 active:scale-95"
+                  className="pin-dialog-switch-user px-2.5 h-8 rounded-lg border border-white/15 bg-slate-800/60 text-[0.74rem] font-semibold text-slate-300 flex items-center gap-1 cursor-pointer transition-all hover:bg-slate-700/80 hover:text-slate-50 active:scale-95 whitespace-nowrap"
                   onClick={() => {
                     if (!isLoading) {
                       playClick();
@@ -1036,7 +1062,7 @@ const PinDialog: React.FC<PinDialogProps> = ({
               ) : null}
               <button
                 type="button"
-                className="shrink-0 w-8 h-8 rounded-full border border-transparent bg-slate-800/60 text-slate-400 flex items-center justify-center cursor-pointer transition-all hover:bg-slate-700/80 hover:text-slate-50 hover:border-white/10 hover:scale-105 active:scale-95 focus-visible:ring-2 focus-visible:ring-indigo-500"
+                className="pin-dialog-close shrink-0 w-8 h-8 rounded-lg border border-transparent bg-slate-800/60 text-slate-400 flex items-center justify-center cursor-pointer transition-all hover:bg-slate-700/80 hover:text-slate-50 hover:border-white/10 hover:scale-105 active:scale-95 focus-visible:ring-2 focus-visible:ring-indigo-500"
                 data-tv-close=""
                 onClick={onCancel}
                 disabled={isLoading}
@@ -1049,57 +1075,59 @@ const PinDialog: React.FC<PinDialogProps> = ({
             </div>
           </div>
 
-          <div
-            className={`flex justify-center gap-3 my-1 ${flow.isShaking ? " animate-[pinShake_0.45s_cubic-bezier(0.36,0.07,0.19,0.97)_both]" : ""}`}
-            aria-hidden="true"
-          >
-            {Array.from({ length: PIN_LENGTH }).map((_, index) => {
-              const filled = index < flow.digits.length;
-              const active = flow.digits.length === index;
-              return (
-                <div
-                  key={index}
-                  data-filled={filled}
-                  data-active={active}
-                  data-error={Boolean(flow.error)}
-                  className={[
-                    "pin-digit-slot",
-                    "w-11 h-12 rounded-xl border-[1.5px] border-slate-700 bg-slate-800/60 flex items-center justify-center transition-all duration-200 shadow-inner",
-                    filled ? "border-indigo-500/65 bg-indigo-500/20" : "",
-                    active
-                      ? "border-indigo-500 bg-indigo-500/10 shadow-[0_0_0_3px_rgba(99,102,241,0.25)] -translate-y-[2px]"
-                      : "",
-                    flow.error
-                      ? "border-red-500 bg-red-500/15 shadow-[0_0_0_2px_rgba(239,68,68,0.2)]"
-                      : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
+          <div className="pin-dialog-entry flex flex-col items-center gap-1.5">
+            <div
+              className={`flex justify-center gap-3 ${flow.isShaking ? "animate-[pinShake_0.45s_cubic-bezier(0.36,0.07,0.19,0.97)_both]" : ""}`}
+              aria-hidden="true"
+            >
+              {Array.from({ length: PIN_LENGTH }).map((_, index) => {
+                const filled = index < flow.digits.length;
+                const active = flow.digits.length === index;
+                return (
+                  <div
+                    key={index}
+                    data-filled={filled}
+                    data-active={active}
+                    data-error={Boolean(flow.error)}
+                    className={[
+                      "pin-digit-slot",
+                      "w-11 h-12 rounded-xl border-[1.5px] border-slate-700 bg-slate-800/60 flex items-center justify-center transition-all duration-200 shadow-inner",
+                      filled ? "border-indigo-500/65 bg-indigo-500/20" : "",
+                      active
+                        ? "border-indigo-500 bg-indigo-500/10 shadow-[0_0_0_3px_rgba(99,102,241,0.25)] -translate-y-[2px]"
+                        : "",
+                      flow.error
+                        ? "border-red-500 bg-red-500/15 shadow-[0_0_0_2px_rgba(239,68,68,0.2)]"
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
+                    {filled ? (
+                      <span className="w-[0.75rem] h-[0.75rem] rounded-full bg-indigo-500 shadow-[0_0_10px_rgba(99,102,241,1)] animate-in zoom-in duration-150" />
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+
+            {flow.error ? (
+              <div className="flex items-center justify-center gap-1.5 min-h-[1.1rem]">
+                <AlertCircleIcon className="text-red-500 shrink-0" size={13} />
+                <p
+                  className="m-0 text-[0.76rem] font-medium text-red-500 text-center leading-tight"
+                  role="alert"
                 >
-                  {filled ? (
-                    <span className="w-[0.85rem] h-[0.85rem] rounded-full bg-indigo-500 shadow-[0_0_10px_rgba(99,102,241,1)] animate-in zoom-in duration-150" />
-                  ) : null}
-                </div>
-              );
-            })}
+                  {flow.error}
+                </p>
+              </div>
+            ) : (
+              <div className="h-[0.2rem]" aria-hidden="true" />
+            )}
           </div>
 
-          {flow.error ? (
-            <div className="flex items-center justify-center gap-[0.4rem] min-h-[1.25rem]">
-              <AlertCircleIcon className="text-red-500 shrink-0" size={14} />
-              <p
-                className="m-0 text-[0.8rem] font-medium text-red-500 text-center"
-                role="alert"
-              >
-                {flow.error}
-              </p>
-            </div>
-          ) : (
-            <div className="h-[1.25rem]" aria-hidden="true" />
-          )}
-
           <div
-            className="grid grid-cols-3 gap-[0.55rem]"
+            className="grid grid-cols-3 gap-2"
             role="group"
             aria-label="Keypad"
           >
@@ -1109,7 +1137,7 @@ const PinDialog: React.FC<PinDialogProps> = ({
                   <button
                     key="cancel"
                     type="button"
-                    className="h-[3.25rem] rounded-xl border border-slate-700 bg-slate-800/75 text-slate-50 flex flex-col items-center justify-center cursor-pointer select-none transition-all duration-150 shadow-[0_2px_6px_rgba(0,0,0,0.2)] hover:bg-indigo-500/15 hover:border-indigo-500/40 hover:-translate-y-[1px] active:scale-95 active:bg-indigo-500/25 focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-[0.8rem] font-medium text-slate-400 hover:text-slate-50 hover:bg-slate-600/50"
+                    className="pin-keypad-secondary h-[3.25rem] rounded-xl border border-slate-700 bg-slate-800/75 text-[0.82rem] font-medium text-slate-400 flex flex-col items-center justify-center cursor-pointer select-none transition-all duration-150 shadow-[0_2px_6px_rgba(0,0,0,0.2)] hover:text-slate-50 hover:bg-slate-600/50 hover:border-indigo-500/40 hover:-translate-y-[1px] active:scale-95 focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed"
                     onClick={onCancel}
                     disabled={isLoading}
                     aria-label="Cancel"
@@ -1123,7 +1151,7 @@ const PinDialog: React.FC<PinDialogProps> = ({
                   <button
                     key="del"
                     type="button"
-                    className="h-[3.25rem] rounded-xl border border-slate-700 bg-slate-800/75 text-slate-50 flex flex-col items-center justify-center cursor-pointer select-none transition-all duration-150 shadow-[0_2px_6px_rgba(0,0,0,0.2)] hover:bg-indigo-500/15 hover:border-indigo-500/40 hover:-translate-y-[1px] active:scale-95 active:bg-indigo-500/25 focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-slate-400 hover:text-slate-50"
+                    className="pin-keypad-secondary h-[3.25rem] rounded-xl border border-slate-700 bg-slate-800/75 text-slate-400 flex flex-col items-center justify-center cursor-pointer select-none transition-all duration-150 shadow-[0_2px_6px_rgba(0,0,0,0.2)] hover:bg-indigo-500/15 hover:border-indigo-500/40 hover:text-slate-50 hover:-translate-y-[1px] active:scale-95 active:bg-indigo-500/25 focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed"
                     onClick={backspace}
                     aria-label="Delete last digit"
                     disabled={isLoading || flow.digits.length === 0}
@@ -1144,11 +1172,11 @@ const PinDialog: React.FC<PinDialogProps> = ({
                   disabled={isLoading || flow.digits.length >= PIN_LENGTH}
                   aria-label={`${digit} ${letters}`}
                 >
-                  <span className="text-[1.25rem] font-semibold leading-none">
+                  <span className="text-[1.25rem] font-semibold tabular-nums leading-none">
                     {digit}
                   </span>
                   {letters ? (
-                    <span className="text-[0.55rem] font-semibold tracking-[0.08em] text-slate-500 mt-[0.15rem] leading-none">
+                    <span className="text-[0.55rem] font-semibold tracking-[0.1em] text-slate-500 mt-[0.18rem] leading-none">
                       {letters}
                     </span>
                   ) : null}

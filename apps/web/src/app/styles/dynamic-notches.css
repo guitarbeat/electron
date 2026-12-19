@@ -2730,12 +2730,12 @@ body:has([data-notch-slot]) .viewport-frame .viewport-frame__corner {
   pointer-events: auto;
 }
 
-.movies-wall-container :is(.movie-library-grid, .drift-wall) {
+.movies-wall-container :is(.movie-library-grid, .drift-wall, .guest-signin) {
   transition: filter 320ms ease;
 }
 
-:root[data-notch-scrim="true"] .movies-wall-container :is(.movie-library-grid, .drift-wall),
-:root:has(.account-pin-viewport[data-expanded="true"]) .movies-wall-container :is(.movie-library-grid, .drift-wall) {
+:root[data-notch-scrim="true"] .movies-wall-container :is(.movie-library-grid, .drift-wall, .guest-signin),
+:root:has(.account-pin-viewport[data-expanded="true"]) .movies-wall-container :is(.movie-library-grid, .drift-wall, .guest-signin) {
   filter: brightness(0.45) saturate(0.75) blur(4px);
 }
 

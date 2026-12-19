@@ -52,26 +52,37 @@ root.render(
 // One loader from launch to wall: the boot screen stays until the collection is ready
 // (or a short cap passes, e.g. on the sign-in screen), then fades into the app.
 window.addEventListener("workspace-collection-ready", dismissBootSplash, { once: true });
+if ((window as unknown as { __electronCollectionReady?: boolean }).__electronCollectionReady) {
+  dismissBootSplash();
+}
 window.setTimeout(dismissBootSplash, BOOT_SPLASH_MAX_MS);
 
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker
-    .getRegistrations()
-    .then((registrations) => {
-      for (const registration of registrations) {
-        void registration.unregister();
-      }
-    })
-    .catch(() => undefined);
-
-  if ("caches" in window) {
-    caches
-      .keys()
-      .then((keys) => {
-        for (const key of keys) {
-          void caches.delete(key);
+try {
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((registrations) => {
+        for (const registration of registrations) {
+          void registration.unregister();
         }
       })
       .catch(() => undefined);
   }
+} catch {
+  // Restricted browser or sandboxed iframe blocked serviceWorker access
+}
+
+try {
+  if ("caches" in window) {
+    window.caches
+      .keys()
+      .then((keys) => {
+        for (const key of keys) {
+          void window.caches.delete(key);
+        }
+      })
+      .catch(() => undefined);
+  }
+} catch {
+  // Restricted browser or sandboxed iframe blocked Cache API access
 }

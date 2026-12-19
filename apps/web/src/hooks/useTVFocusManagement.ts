@@ -91,7 +91,9 @@ const KEY_TO_TV_EVENT: Record<string, TVEventType> = {
   ArrowRight: "right",
   Right: "right",
   Enter: "select",
+  NumpadEnter: "select",
   Select: "select",
+  DPAD_CENTER: "select",
   MediaPlayPause: "playPause",
   MediaPlay: "play",
   MediaPause: "pause",
@@ -99,6 +101,33 @@ const KEY_TO_TV_EVENT: Record<string, TVEventType> = {
   Escape: "back",
   BrowserBack: "back",
   GoBack: "back",
+  Back: "back",
+  XF86Back: "back",
+};
+
+/** Legacy Android TV / Fire OS WebView keyCode fallback when `event.key` is missing or `"Unidentified"`. */
+const LEGACY_KEYCODE_TO_TV_EVENT: Readonly<Record<number, TVEventType>> = {
+  4: "back",
+  13: "select",
+  19: "up",
+  20: "down",
+  21: "left",
+  22: "right",
+  23: "select",
+  82: "menu",
+  85: "playPause",
+};
+
+const TV_EVENT_TO_DOM_KEY: Readonly<Partial<Record<TVEventType, string>>> = {
+  up: "ArrowUp",
+  down: "ArrowDown",
+  left: "ArrowLeft",
+  right: "ArrowRight",
+  select: "Enter",
+  back: "GoBack",
+  playPause: "MediaPlayPause",
+  play: "MediaPlay",
+  pause: "MediaPause",
 };
 
 const DPAD_DIRECTIONS = new Set<string>(["up", "down", "left", "right"]);
@@ -107,6 +136,49 @@ const FOCUSABLE_SELECTOR =
 const OVERLAY_SELECTOR =
   '[role="dialog"],[role="alertdialog"],[data-notch-panel]:not(.dyn-notch-ghost),details[open],.y2k-library-search.is-expanded,.y2k-add-form.is-expanded';
 const EDITABLE_SELECTOR = 'input,textarea,select,[contenteditable="true"]';
+const TRAPPED_BOUNDARY_SELECTOR =
+  '[data-tv-focus-boundary="guest-signin"],[data-tv-focus-boundary-trap="true"]';
+
+const edgeHitTimers = new WeakMap<HTMLElement, number>();
+
+/** Briefly tag the active control so TV remotes give tactile feedback at hard boundaries. */
+export function triggerTvEdgeHit(
+  element: HTMLElement | null | undefined,
+  direction: DpadDirection,
+): void {
+  if (!element || typeof window === "undefined") return;
+  const previousTimer = edgeHitTimers.get(element);
+  if (previousTimer !== undefined) {
+    window.clearTimeout(previousTimer);
+  }
+  if (element.dataset.tvEdgeHit === direction) {
+    delete element.dataset.tvEdgeHit;
+    void element.offsetWidth;
+  }
+  element.dataset.tvEdgeHit = direction;
+  const timer = window.setTimeout(() => {
+    if (element.dataset.tvEdgeHit === direction) {
+      delete element.dataset.tvEdgeHit;
+    }
+    edgeHitTimers.delete(element);
+  }, 190);
+  edgeHitTimers.set(element, timer);
+}
+
+function directionFromArrowKey(key: string): DpadDirection | null {
+  switch (key) {
+    case "ArrowUp":
+      return "up";
+    case "ArrowDown":
+      return "down";
+    case "ArrowLeft":
+      return "left";
+    case "ArrowRight":
+      return "right";
+    default:
+      return null;
+  }
+}
 
 /**
  * Translates a DOM KeyboardEvent from a TV remote (Fire TV, Android TV WebView, or keyboard D-pad)
@@ -131,7 +203,26 @@ export function mapKeyboardEventToTVEventType(
     return "back";
   }
 
+  if (!event.key || event.key === "Unidentified") {
+    const code = event.keyCode || event.which;
+    if (code && code in LEGACY_KEYCODE_TO_TV_EVENT) {
+      return LEGACY_KEYCODE_TO_TV_EVENT[code];
+    }
+  }
+
   return null;
+}
+
+/** Normalize Android TV / Fire OS remote key aliases while keeping Escape & Backspace distinct. */
+function normalizeNavigationKey(event: KeyboardEvent): string {
+  if (event.key === "Escape" || event.key === "Backspace" || event.key === "BrowserBack") {
+    return event.key;
+  }
+  const eventType = mapKeyboardEventToTVEventType(event);
+  if (eventType && TV_EVENT_TO_DOM_KEY[eventType]) {
+    return TV_EVENT_TO_DOM_KEY[eventType]!;
+  }
+  return event.key;
 }
 
 /**
@@ -697,6 +788,7 @@ export function useWorkspaceGridFocus({
       }
 
       if (trapFocus) {
+        triggerTvEdgeHit(active, direction);
         evt.preventDefault();
         evt.stopPropagation();
       }
@@ -767,7 +859,9 @@ function scopeForFocus(): HTMLElement {
   const panel = dialogs.at(-1);
   if (panel) return panel;
   const menu = Array.from(document.querySelectorAll<HTMLElement>('details[open]')).filter(visible).at(-1);
-  return menu ?? document.body;
+  if (menu) return menu;
+  const boundary = Array.from(document.querySelectorAll<HTMLElement>(TRAPPED_BOUNDARY_SELECTOR)).filter(visible).at(-1);
+  return boundary ?? document.body;
 }
 
 function centerGridItem(element: HTMLElement, behavior: ScrollBehavior) {
@@ -824,9 +918,22 @@ export function useTvSpatialNavigation(enabled = true) {
     const returnFocus = new WeakMap<HTMLElement, HTMLElement>();
     const focusHistory: HTMLElement[] = [];
     let lastFocus: HTMLElement | null = null;
+    let tvFocusedEl: HTMLElement | null = null;
     let frame = 0;
     let dialogOpen = false;
     preloadXmbSounds();
+
+    const setTvFocused = (element: HTMLElement | null) => {
+      if (tvFocusedEl && tvFocusedEl !== element) {
+        delete tvFocusedEl.dataset.tvFocused;
+      }
+      if (enabled && element && element !== document.body) {
+        element.dataset.tvFocused = "true";
+        tvFocusedEl = element;
+      } else {
+        tvFocusedEl = null;
+      }
+    };
 
     const rememberOpener = (scope: HTMLElement, opener: HTMLElement | null) => {
       if (!opener || scope === document.body || scope.contains(opener)) return;
@@ -874,7 +981,7 @@ export function useTvSpatialNavigation(enabled = true) {
           if (!alreadyMoved) focusAndReveal(restore);
           return;
         }
-        if (nextScope !== document.body && (enabled || !alreadyInside(nextScope))) {
+        if (nextScope !== document.body && (enabled || (!alreadyInside(nextScope) && nextScope.dataset.tvFocusBoundary !== "guest-signin"))) {
           const preferred = nextScope.querySelector<HTMLElement>("[data-tv-autofocus]");
           const first = preferred && visible(preferred) && !preferred.matches(':disabled,[aria-disabled="true"]')
             ? preferred
@@ -937,10 +1044,11 @@ export function useTvSpatialNavigation(enabled = true) {
     if (enabled) window.electronTvBack = back;
 
     const onKey = (event: KeyboardEvent) => {
+      const key = normalizeNavigationKey(event);
       if (!enabled) {
         // Desktop: leave shortcuts, text selection, and media keys to the browser and components.
-        if (event.altKey || event.ctrlKey || event.metaKey || (event.shiftKey && DIRECTIONS.has(event.key))) return;
-        if (!DIRECTIONS.has(event.key) && !["Escape", "Backspace", "Enter"].includes(event.key)) return;
+        if (event.altKey || event.ctrlKey || event.metaKey || (event.shiftKey && DIRECTIONS.has(key))) return;
+        if (!DIRECTIONS.has(key) && !["Escape", "Backspace", "Enter"].includes(key)) return;
       }
       noteXmbUserInput();
       const audio = (window as Window & { _sharedAudioContext?: AudioContext })._sharedAudioContext;
@@ -950,8 +1058,8 @@ export function useTvSpatialNavigation(enabled = true) {
       const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       // Directional notch expansion at viewport edges: Down on bottom notch, Up on top notch.
       if (
-        ((event.key === "ArrowDown" && active?.matches('[data-notch-trigger="bottom"][aria-expanded="false"]')) ||
-         (event.key === "ArrowUp" && active?.matches('[data-notch-trigger="top"][aria-expanded="false"]'))) &&
+        ((key === "ArrowDown" && active?.matches('[data-notch-trigger="bottom"][aria-expanded="false"]')) ||
+         (key === "ArrowUp" && active?.matches('[data-notch-trigger="top"][aria-expanded="false"]'))) &&
         scopeForFocus() === document.body
       ) {
         playXmbSelect();
@@ -959,37 +1067,40 @@ export function useTvSpatialNavigation(enabled = true) {
         event.preventDefault(); event.stopPropagation(); return;
       }
       // Search quick-pick chip routing from the expanded Search input and back.
-      if (event.key === "ArrowDown" && active?.matches(".y2k-library-search.is-expanded input")) {
+      if (key === "ArrowDown" && active?.matches(".y2k-library-search.is-expanded input")) {
         const firstChip = active.closest(".y2k-library-search")?.querySelector<HTMLElement>(".dyn-notch-quick-picks__chip");
         if (firstChip && visible(firstChip)) {
           playXmbCue("cursor", event.repeat);
           focusAndReveal(firstChip);
+          setTvFocused(firstChip);
           event.preventDefault(); event.stopPropagation(); return;
         }
       }
-      if (event.key === "ArrowUp" && active?.matches(".dyn-notch-quick-picks__chip")) {
+      if (key === "ArrowUp" && active?.matches(".dyn-notch-quick-picks__chip")) {
         const searchInput = active.closest(".y2k-library-search")?.querySelector<HTMLElement>("input");
         if (searchInput && visible(searchInput)) {
           playXmbCue("cursor", event.repeat);
           focusAndReveal(searchInput);
+          setTvFocused(searchInput);
           event.preventDefault(); event.stopPropagation(); return;
         }
       }
       // WAI-ARIA tablist D-pad support: Left/Right switches tabs, Down enters active tabpanel.
-      if (active?.matches('[role="tab"]') && DIRECTIONS.has(event.key)) {
+      if (active?.matches('[role="tab"]') && DIRECTIONS.has(key)) {
         const tablist = active.closest<HTMLElement>('[role="tablist"]');
         if (tablist) {
-          if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          if (key === "ArrowLeft" || key === "ArrowRight") {
             const tabs = Array.from(tablist.querySelectorAll<HTMLElement>('[role="tab"]')).filter(visible);
             const idx = tabs.indexOf(active);
             if (idx >= 0 && tabs.length > 1) {
-              const nextTab = tabs[(idx + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+              const nextTab = tabs[(idx + (key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
               playXmbCue("cursor", event.repeat);
               nextTab.click();
               focusAndReveal(nextTab);
+              setTvFocused(nextTab);
               event.preventDefault(); event.stopPropagation(); return;
             }
-          } else if (event.key === "ArrowDown") {
+          } else if (key === "ArrowDown") {
             const panelId = active.getAttribute("aria-controls");
             const panel = panelId ? document.getElementById(panelId) : null;
             if (panel && visible(panel)) {
@@ -998,23 +1109,24 @@ export function useTvSpatialNavigation(enabled = true) {
               if (target) {
                 playXmbCue("cursor", event.repeat);
                 focusAndReveal(target);
+                setTvFocused(target);
                 event.preventDefault(); event.stopPropagation(); return;
               }
             }
           }
         }
       }
-      if (DIRECTIONS.has(event.key)) {
+      if (DIRECTIONS.has(key)) {
         const editing = active?.matches('input,textarea,[contenteditable="true"]');
-        if (editing && (event.key === "ArrowLeft" || event.key === "ArrowRight")) return;
-        if (active?.matches('input[role="combobox"][aria-expanded="true"]') && (event.key === "ArrowUp" || event.key === "ArrowDown")) return;
+        if (editing && (key === "ArrowLeft" || key === "ArrowRight")) return;
+        if (active?.matches('input[role="combobox"][aria-expanded="true"]') && (key === "ArrowUp" || key === "ArrowDown")) return;
         if (active?.matches('input[type="range"],select')) return;
-        if (!enabled && active instanceof HTMLTextAreaElement && !caretAtEdge(active, event.key)) return;
+        if (!enabled && active instanceof HTMLTextAreaElement && !caretAtEdge(active, key)) return;
         // Rich editors often focus a child of the editable root, so ask the element itself.
         if (!enabled && active?.isContentEditable) return;
         // Comboboxes step through their suggestions; Escape leaves them. Widgets that use arrows
         // themselves (the quiz XY grid) opt out with data-arrow-keys="native".
-        if (!enabled && active?.matches('input[role="combobox"]') && (event.key === "ArrowUp" || event.key === "ArrowDown")) return;
+        if (!enabled && active?.matches('input[role="combobox"]') && (key === "ArrowUp" || key === "ArrowDown")) return;
         if (!enabled && active?.closest('[data-arrow-keys="native"]')) return;
         if (enabled) reconcile();
         else {
@@ -1032,21 +1144,24 @@ export function useTvSpatialNavigation(enabled = true) {
         let candidates = focusables(scope).filter(element => element !== origin);
         const from = origin.getBoundingClientRect();
         const grid = origin.closest(".movie-library-grid");
-        const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
+        const horizontal = key === "ArrowLeft" || key === "ArrowRight";
         if (grid) {
           const inGrid = candidates.filter(element => {
             const box = element.getBoundingClientRect();
-            return grid.contains(element) && Number.isFinite(spatialScore(from, box, event.key as Direction)) &&
+            return grid.contains(element) && Number.isFinite(spatialScore(from, box, key as Direction)) &&
               (!horizontal || (box.top < from.bottom && box.bottom > from.top));
           });
           if (inGrid.length) candidates = inGrid;
           else if (horizontal) {
             focusAndReveal(origin);
+            setTvFocused(origin);
+            const hitDir = directionFromArrowKey(key);
+            if (hitDir) triggerTvEdgeHit(origin, hitDir);
             event.preventDefault(); event.stopPropagation(); return;
           }
         } else if (scope === document.body &&
-          ((event.key === "ArrowDown" && from.top < innerHeight / 3) ||
-           (event.key === "ArrowUp" && from.top > innerHeight * 2 / 3))) {
+          ((key === "ArrowDown" && from.top < innerHeight / 3) ||
+           (key === "ArrowUp" && from.top > innerHeight * 2 / 3))) {
           const allGridCandidates = candidates.filter(element => element.closest(".movie-library-grid,.drift-wall"));
           const gridCandidates = allGridCandidates.filter(element => {
             const box = element.getBoundingClientRect();
@@ -1058,16 +1173,21 @@ export function useTvSpatialNavigation(enabled = true) {
         let best: HTMLElement | undefined;
         let score = Infinity;
         for (const candidate of candidates) {
-          const value = spatialScore(from, candidate.getBoundingClientRect(), event.key as Direction);
+          const value = spatialScore(from, candidate.getBoundingClientRect(), key as Direction);
           if (value < score) { score = value; best = candidate; }
         }
         if (best && best !== origin) {
           playXmbCue("cursor", event.repeat);
           focusAndReveal(best);
+          setTvFocused(best);
+        } else {
+          setTvFocused(origin);
+          const hitDir = directionFromArrowKey(key);
+          if (hitDir) triggerTvEdgeHit(origin, hitDir);
         }
         event.preventDefault();
         event.stopPropagation();
-      } else if (event.key === "Escape") {
+      } else if (key === "Escape") {
         if (collapseSuggestion()) {
           playXmbCue("cancel");
           event.preventDefault(); event.stopPropagation(); return;
@@ -1085,37 +1205,44 @@ export function useTvSpatialNavigation(enabled = true) {
           playXmbCue("cancel");
           event.preventDefault(); event.stopPropagation();
         }
-      } else if (event.key === "GoBack" || event.key === "BrowserBack") {
+      } else if (key === "GoBack" || key === "BrowserBack") {
         if (back()) { event.preventDefault(); event.stopPropagation(); }
-      } else if (event.key === "Backspace") {
+      } else if (key === "Backspace") {
         if (active?.matches("input,textarea,select") || active?.isContentEditable) return;
         if (back()) { event.preventDefault(); event.stopPropagation(); }
-      } else if (event.key === "Enter" && !event.repeat && active?.matches('button,a[href],summary,[role="button"],[role="gridcell"],[role="tab"],[role="radio"],[role="switch"]')) {
+      } else if (key === "Enter" && !event.repeat && active?.matches('button,a[href],summary,[role="button"],[role="gridcell"],[role="tab"],[role="radio"],[role="switch"]')) {
         playXmbSelect();
         if (enabled) {
           active.dataset.tvPressed = "true";
+          setTvFocused(active);
           window.setTimeout(() => {
             if (active.dataset.tvPressed === "true") delete active.dataset.tvPressed;
           }, 140);
         }
-        if (active.matches('[role="button"]:not(button),[role="gridcell"]')) {
+        if (
+          active.matches('[role="button"]:not(button),[role="gridcell"]') ||
+          (event.key !== "Enter" && event.key !== "NumpadEnter" && active.matches("button,a[href],summary,[role='tab'],[role='radio'],[role='switch']"))
+        ) {
           active.click();
           event.preventDefault();
           event.stopPropagation();
         }
-      } else if (event.key === "MediaPlayPause" || event.key === "MediaPlay" || event.key === "MediaPause") {
+      } else if (key === "MediaPlayPause" || key === "MediaPlay" || key === "MediaPause") {
         if (event.repeat) { event.preventDefault(); return; }
         const media = document.querySelector<HTMLMediaElement>("video,audio");
         if (media) {
-          if (event.key === "MediaPause" || (event.key === "MediaPlayPause" && !media.paused)) media.pause();
+          if (key === "MediaPause" || (key === "MediaPlayPause" && !media.paused)) media.pause();
           else void media.play().catch(() => {});
         }
-        window.dispatchEvent(new CustomEvent("electron-tv-media", { detail: event.key }));
+        window.dispatchEvent(new CustomEvent("electron-tv-media", { detail: key }));
         event.preventDefault();
       }
     };
     let lastPointerFocusAt = 0;
-    const notePointerFocus = () => { lastPointerFocusAt = Date.now(); };
+    const notePointerFocus = () => {
+      lastPointerFocusAt = Date.now();
+      setTvFocused(null);
+    };
     const onFocus = (event: FocusEvent) => {
       // Center grid focus for keyboard/remote/programmatic focus. Pointer
       // clicks already show the card under the cursor, so do not yank the
@@ -1124,7 +1251,16 @@ export function useTvSpatialNavigation(enabled = true) {
       if (event.target instanceof HTMLElement && (enabled || !fromPointer)) {
         centerGridItem(event.target, matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
       }
+      if (enabled && event.target instanceof HTMLElement && !fromPointer) {
+        setTvFocused(event.target);
+      }
       if (event.target instanceof HTMLElement && currentScope.contains(event.target) && scopeForFocus() === currentScope) lastFocus = event.target;
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      if (event.target instanceof HTMLElement && event.target === tvFocusedEl) {
+        delete event.target.dataset.tvFocused;
+        tvFocusedEl = null;
+      }
     };
     const observer = new MutationObserver(() => {
       cancelAnimationFrame(frame);
@@ -1142,12 +1278,15 @@ export function useTvSpatialNavigation(enabled = true) {
     document.addEventListener("pointerdown", noteXmbUserInput, true);
     document.addEventListener("pointerdown", notePointerFocus, true);
     document.addEventListener("focusin", onFocus);
+    document.addEventListener("focusout", onFocusOut);
     return () => {
       observer.disconnect(); cancelAnimationFrame(frame);
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("pointerdown", noteXmbUserInput, true);
       document.removeEventListener("pointerdown", notePointerFocus, true);
       document.removeEventListener("focusin", onFocus);
+      document.removeEventListener("focusout", onFocusOut);
+      setTvFocused(null);
       window.removeEventListener("resize", resize);
       if (enabled) delete window.electronTvBack;
     };
@@ -1667,6 +1806,9 @@ export function useTVFocusManagement({
       }
 
       const shifted = shiftFocus(direction, { repeat: Boolean(evt.repeat) });
+      if (!shifted && trapFocus) {
+        triggerTvEdgeHit(active, direction);
+      }
       if (shifted || trapFocus) {
         evt.preventDefault();
         evt.stopPropagation();

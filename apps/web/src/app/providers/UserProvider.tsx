@@ -71,7 +71,7 @@ export const useAppSession = (): Pick<
   );
 };
 
-const SESSION_REQUEST_TIMEOUT_MS = 10_000;
+const SESSION_REQUEST_TIMEOUT_MS = 6_000;
 
 const VALID_USERS: readonly User[] = ["Aaron", "Electra"];
 const isUser = (value: unknown): value is User =>
@@ -238,8 +238,12 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({
         for (let attempt = 0; attempt < 2; attempt += 1) {
           try {
             response = await requestSession();
-          } catch {
-            if (attempt === 0) {
+          } catch (error) {
+            const isAbort =
+              error instanceof DOMException
+                ? error.name === "AbortError"
+                : error instanceof Error && error.name === "AbortError";
+            if (attempt === 0 && !isAbort) {
               await waitMs(SESSION_RETRY_DELAY_MS);
               continue;
             }

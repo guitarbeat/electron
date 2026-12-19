@@ -44,7 +44,16 @@ export function usePwaRuntime(): PwaRuntimeResult {
 
   // Service worker: watch for updates
   useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
+    let swContainer: ServiceWorkerContainer | undefined;
+    try {
+      if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+        swContainer = navigator.serviceWorker;
+      }
+    } catch {
+      return;
+    }
+    if (!swContainer) return;
+
     let isMounted = true;
     let hasReloaded = false;
 
@@ -67,17 +76,26 @@ export function usePwaRuntime(): PwaRuntimeResult {
         const sw = reg.installing;
         if (!sw) return;
         sw.addEventListener("statechange", () => {
-          if (sw.state === "installed" && navigator.serviceWorker.controller)
-            showUpdateToast(reg);
+          try {
+            if (sw.state === "installed" && swContainer?.controller) {
+              showUpdateToast(reg);
+            }
+          } catch {
+            // Ignore restricted serviceWorker access
+          }
         });
       });
     };
 
-    navigator.serviceWorker.ready
-      .then((reg) => {
-        if (isMounted) watchRegistration(reg);
-      })
-      .catch(() => undefined);
+    try {
+      swContainer.ready
+        .then((reg) => {
+          if (isMounted) watchRegistration(reg);
+        })
+        .catch(() => undefined);
+    } catch {
+      return;
+    }
 
     const onControllerChange = () => {
       if (hasReloaded) return;
@@ -86,16 +104,18 @@ export function usePwaRuntime(): PwaRuntimeResult {
       window.location.reload();
     };
 
-    navigator.serviceWorker.addEventListener(
-      "controllerchange",
-      onControllerChange,
-    );
+    try {
+      swContainer.addEventListener("controllerchange", onControllerChange);
+    } catch {
+      return;
+    }
     return () => {
       isMounted = false;
-      navigator.serviceWorker.removeEventListener(
-        "controllerchange",
-        onControllerChange,
-      );
+      try {
+        swContainer?.removeEventListener("controllerchange", onControllerChange);
+      } catch {
+        // Ignore restricted serviceWorker access
+      }
     };
   }, [dismissToast, showToast]);
 

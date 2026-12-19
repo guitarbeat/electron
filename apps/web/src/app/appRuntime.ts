@@ -144,7 +144,11 @@ export const stripLaunchUrlShortcuts = (): void => {
   search.delete("panel");
   const query = search.toString();
   const next = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
-  window.history.replaceState({}, "", next);
+  try {
+    window.history.replaceState({}, "", next);
+  } catch {
+    // Restricted or opaque-origin contexts may block history.replaceState
+  }
 };
 
 /**
@@ -164,10 +168,15 @@ export function dismissBootSplash(): void {
   if (splash && splash.dataset.leaving === "true") return;
   if (!splash && !root.hasAttribute("data-boot-loading")) return;
 
-  const prefersReducedMotion =
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let prefersReducedMotion = false;
+  try {
+    prefersReducedMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    prefersReducedMotion = false;
+  }
 
   if (prefersReducedMotion) {
     root.removeAttribute("data-boot-loading");
@@ -188,7 +197,19 @@ export function dismissBootSplash(): void {
     splash.dataset.leaving = "true";
   }
 
+  if (typeof window !== "undefined") {
+    const fallbackTimer = (
+      window as unknown as { __electronBootFallbackTimer?: number }
+    ).__electronBootFallbackTimer;
+    if (typeof fallbackTimer === "number") {
+      window.clearTimeout(fallbackTimer);
+    }
+  }
+
+  let released = false;
   const releaseToNormalFrame = () => {
+    if (released) return;
+    released = true;
     root.setAttribute("data-boot-settling", "true");
     root.removeAttribute("data-boot-loading");
     if (splash) {
@@ -202,6 +223,7 @@ export function dismissBootSplash(): void {
 
   if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
     window.requestAnimationFrame(() => releaseToNormalFrame());
+    window.setTimeout(releaseToNormalFrame, 120);
   } else {
     releaseToNormalFrame();
   }

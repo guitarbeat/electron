@@ -163,8 +163,346 @@
   .settings-menu__status-art,
   .poster-wall-empty .y2k-illustration,
   .poster-wall-empty .y2k-disc,
-  .poster-wall-empty .y2k-sparkle {
+  .poster-wall-empty .y2k-sparkle,
+  .poster-wall-empty .y2k-pixel-star,
+  .poster-wall-empty .y2k-grid,
+  .pixel-frame-corners__c,
+  .pin-digit-slot,
+  .pin-digit-slot > span,
+  .pin-dialog-avatar-fx > i,
+  .guest-signin__avatar-fx > i,
+  .messages-empty-state__badge {
     animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ── Y2K Pixel Frame Corners (PIN dialog, profile chooser & empty states) ─ */
+.pixel-framed-surface {
+  position: relative;
+}
+
+.pixel-frame-corners {
+  position: absolute;
+  inset: 6px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.pixel-frame-corners__c {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  display: block;
+  opacity: 0.72;
+  will-change: transform, opacity;
+  animation: pixelCornerPulse 3.2s steps(2, end) infinite;
+}
+
+.pixel-frame-corners__c::before,
+.pixel-frame-corners__c::after {
+  content: "";
+  position: absolute;
+  background: currentColor;
+}
+
+.pixel-frame-corners__c--tl { top: 0; left: 0; animation-delay: 0s; }
+.pixel-frame-corners__c--tr { top: 0; right: 0; animation-delay: -0.8s; }
+.pixel-frame-corners__c--bl { bottom: 0; left: 0; animation-delay: -1.6s; }
+.pixel-frame-corners__c--br { bottom: 0; right: 0; animation-delay: -2.4s; }
+
+.pixel-frame-corners__c--tl::before,
+.pixel-frame-corners__c--tr::before,
+.pixel-frame-corners__c--bl::before,
+.pixel-frame-corners__c--br::before {
+  width: 10px;
+  height: 2px;
+}
+
+.pixel-frame-corners__c--tl::after,
+.pixel-frame-corners__c--tr::after,
+.pixel-frame-corners__c--bl::after,
+.pixel-frame-corners__c--br::after {
+  width: 2px;
+  height: 10px;
+}
+
+.pixel-frame-corners__c--tl::before { top: 0; left: 0; }
+.pixel-frame-corners__c--tl::after  { top: 0; left: 0; }
+.pixel-frame-corners__c--tr::before { top: 0; right: 0; }
+.pixel-frame-corners__c--tr::after  { top: 0; right: 0; }
+.pixel-frame-corners__c--bl::before { bottom: 0; left: 0; }
+.pixel-frame-corners__c--bl::after  { bottom: 0; left: 0; }
+.pixel-frame-corners__c--br::before { bottom: 0; right: 0; }
+.pixel-frame-corners__c--br::after  { bottom: 0; right: 0; }
+
+/* Frame corner color palettes tuned per surface */
+.pixel-frame-corners--pin,
+.pixel-frame-corners--chooser {
+  inset: 3px;
+  color: #f4e98c;
+}
+
+.account-corner-pin-sheet .pixel-frame-corners--pin,
+.account-corner-pin-sheet .pixel-frame-corners--chooser {
+  color: #5e4b22;
+}
+.account-corner-pin-sheet .pin-dialog-panel[data-pin-state="idle"] .pixel-frame-corners__c {
+  opacity: 0.42;
+}
+
+.pin-dialog-panel[data-pin-state="typing"] .pixel-frame-corners--pin {
+  color: #5e4b22;
+}
+:root .pin-dialog-panel[data-pin-state="typing"] .pixel-frame-corners__c {
+  opacity: 0.95;
+  animation: pixelCornerSnap 0.9s steps(2, end) infinite;
+}
+
+.pin-dialog-panel[data-pin-state="complete"] .pixel-frame-corners--pin {
+  color: #1f7a6d;
+}
+.pin-dialog-panel[data-pin-state="complete"] .pixel-frame-corners__c {
+  opacity: 1;
+  animation: pixelCornerCelebrate 0.55s ease-in-out infinite alternate;
+}
+
+.pin-dialog-panel[data-pin-state="error"] .pixel-frame-corners--pin {
+  color: #b4232c;
+}
+.pin-dialog-panel[data-pin-state="error"] .pixel-frame-corners__c {
+  opacity: 1;
+  animation: pixelCornerFlash 0.36s steps(2, end) 3;
+}
+
+.pixel-frame-corners--guest {
+  inset: 10px;
+  color: rgba(247, 243, 232, 0.28);
+}
+
+.pixel-frame-corners--aaron {
+  --guest-corner-active: #6ee7b7;
+}
+.pixel-frame-corners--electra {
+  --guest-corner-active: #f472b6;
+}
+
+.guest-signin__card:hover .pixel-frame-corners--guest,
+.guest-signin__card:focus-visible .pixel-frame-corners--guest {
+  color: var(--guest-corner-active, #f4e98c);
+}
+
+.guest-signin__card:hover .pixel-frame-corners__c,
+.guest-signin__card:focus-visible .pixel-frame-corners__c {
+  opacity: 1;
+  animation: pixelCornerCelebrate 0.65s ease-in-out infinite alternate;
+}
+
+.pixel-frame-corners--empty {
+  inset: 10px;
+  color: #f4e98c;
+}
+
+@keyframes pixelCornerPulse {
+  0%, 100% { opacity: 0.48; transform: scale(1); }
+  50% { opacity: 0.92; transform: scale(1.1); }
+}
+
+@keyframes pixelCornerSnap {
+  0%, 100% { opacity: 0.72; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+
+@keyframes pixelCornerCelebrate {
+  0% { transform: scale(1); opacity: 0.88; }
+  100% { transform: scale(1.28); opacity: 1; }
+}
+
+@keyframes pixelCornerFlash {
+  0%, 100% { opacity: 1; transform: scale(1.16); }
+  50% { opacity: 0.35; transform: scale(0.95); }
+}
+
+/* ── PIN Dialog Reactive Sprite & Slot Animations ──────────────────────── */
+@keyframes spriteDigitHopA {
+  0% { transform: translateY(0) scale(1, 1); }
+  35% { transform: translateY(2px) scale(1.09, 0.88); }
+  70% { transform: translateY(-7px) rotate(-2.5deg) scale(0.96, 1.06); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+@keyframes spriteDigitHopB {
+  0% { transform: translateY(0) scale(1, 1); }
+  35% { transform: translateY(2px) scale(1.09, 0.88); }
+  70% { transform: translateY(-7px) rotate(2.5deg) scale(0.96, 1.06); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+@keyframes spriteErrorJolt {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  20% { transform: translateX(-5px) rotate(-6deg); }
+  45% { transform: translateX(5px) rotate(6deg); }
+  70% { transform: translateX(-3px) rotate(-3deg); }
+}
+
+@keyframes pinSlotCursor {
+  0%, 100% { transform: translateY(-2px) scale(1); }
+  50% { transform: translateY(-4px) scale(1.05); }
+}
+
+@keyframes pinDigitPop {
+  0% { transform: scale(0.25) rotate(-12deg); opacity: 0; }
+  65% { transform: scale(1.28) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes pinStarBurst {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.4) rotate(0deg); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--px, 0px), var(--py, -18px)) scale(1.15) rotate(90deg); }
+}
+
+.pin-dialog-avatar-wrap[data-pin-step="0"] img {
+  animation: spriteDigitHopA 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pin-dialog-avatar-wrap[data-pin-step="1"] img {
+  animation: spriteDigitHopB 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pin-dialog-avatar-wrap[data-pin-state="complete"] img {
+  animation: spritePlayfulHop 1.4s ease-in-out infinite;
+}
+.pin-dialog-avatar-wrap[data-pin-state="error"] img {
+  animation: spriteErrorJolt 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.pin-dialog-avatar-fx {
+  position: absolute;
+  inset: -4px;
+  pointer-events: none;
+}
+
+.pin-dialog-avatar-fx > i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  background: #f5c451;
+  opacity: 0;
+  top: 40%;
+  left: 50%;
+}
+
+.pin-dialog-avatar-fx > i:nth-child(1) { --px: -18px; --py: -20px; }
+.pin-dialog-avatar-fx > i:nth-child(2) { --px: 0px; --py: -26px; background: #6ee7b7; animation-delay: 80ms; }
+.pin-dialog-avatar-fx > i:nth-child(3) { --px: 18px; --py: -18px; background: #f472b6; animation-delay: 140ms; }
+
+.pin-dialog-avatar-wrap[data-pin-state="complete"] .pin-dialog-avatar-fx > i {
+  animation: pinStarBurst 0.85s ease-out infinite;
+}
+
+.pin-digit-slot[data-active="true"] {
+  animation: pinSlotCursor 1.45s ease-in-out infinite;
+}
+
+.pin-digit-slot[data-filled="true"] > span {
+  border-radius: 2px;
+  animation: pinDigitPop 0.24s cubic-bezier(0.2, 1.35, 0.4, 1) both;
+}
+
+.pin-digit-slot[data-error="true"] {
+  animation: pixelCornerFlash 0.36s steps(2, end) 2;
+}
+
+/* ── Guest Sign-In Avatar Sparkles ─────────────────────────────────────── */
+.guest-signin__avatar {
+  position: relative;
+}
+
+.guest-signin__avatar-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.guest-signin__avatar-fx > i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  opacity: 0;
+  background: #f4e98c;
+  top: 24%;
+}
+
+.guest-signin__avatar-fx > i:nth-child(1) { left: 4px; --px: -10px; --py: -14px; }
+.guest-signin__avatar-fx > i:nth-child(2) { right: 4px; --px: 10px; --py: -16px; animation-delay: 180ms; }
+
+.guest-signin__card--aaron .guest-signin__avatar-fx > i { background: #6ee7b7; }
+.guest-signin__card--electra .guest-signin__avatar-fx > i { background: #f472b6; }
+
+.guest-signin__card:hover .guest-signin__avatar-fx > i,
+.guest-signin__card:focus-visible .guest-signin__avatar-fx > i {
+  animation: pinStarBurst 0.95s ease-out infinite;
+}
+
+/* ── Empty State Pixel-Framed Stage ────────────────────────────────────── */
+.poster-wall-empty {
+  min-height: calc(100dvh - 8.5rem);
+}
+
+.y2k-empty-frame {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-width: min(100%, 19rem);
+  max-width: 28rem;
+  padding: 2.25rem 2.5rem;
+  border-radius: 1.25rem;
+  border: 1.5px solid rgba(244, 233, 140, 0.22);
+  background: linear-gradient(
+    180deg,
+    rgba(20, 27, 42, 0.94) 0%,
+    rgba(9, 13, 22, 0.96) 100%
+  );
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.poster-wall-empty .y2k-pixel-star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spriteStarTwinkle 2.4s steps(3, end) infinite;
+}
+
+.poster-wall-empty .y2k-grid {
+  animation: y2kGridPulse 3.6s ease-in-out infinite;
+}
+
+@keyframes y2kGridPulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+.messages-empty-state {
+  min-width: min(100%, 16rem);
+  padding: 2rem 2.25rem;
+}
+
+.messages-empty-state__badge {
+  will-change: transform;
+  animation: spriteEmptyFloat 3.6s ease-in-out infinite;
+  box-shadow: 0 8px 20px rgba(0, 122, 255, 0.32);
+}
+
+.is-tv-runtime .y2k-empty-frame {
+  background: #141c2b;
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .poster-wall-empty .movie-wall-filters__empty-reset:hover {
+    animation: spritePlayfulWiggle 0.45s ease-in-out;
   }
 }
 
@@ -193,133 +531,11 @@
   }
 }
 
-/* ── Fun loading animation (main screen entry) ───────────────────────────
-   Aaron and Electra hop in offset playful timing, popcorn kernels pop
-   out of their buckets and arc/fall, stars twinkle, bar shimmers.
-   Transforms/opacity only, absolute overlays, no layout shift, and the
-   loader is never delayed by any of it. */
-.orbit-loader__duo {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 0.35rem;
-  width: clamp(11.5rem, 42vw, 15.25rem);
-  animation: none;
-}
-.orbit-loader__character {
-  position: relative;
-  display: block;
-  width: 49%;
-  transform-origin: 50% 100%;
-  will-change: transform;
-}
-.orbit-loader__character img {
-  display: block;
-  width: 100%;
-  height: auto;
-  image-rendering: pixelated;
-  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.65));
-}
-.orbit-loader__character--aaron {
-  animation: spritePlayfulHop 2.2s ease-in-out infinite;
-}
-.orbit-loader__character--electra {
-  animation: spritePlayfulWiggle 1.9s ease-in-out -0.55s infinite;
-}
-.orbit-loader__character--electra img {
-  animation: spriteGalaxyGlow 3.4s ease-in-out infinite;
-}
-/* Popcorn bucket: striped pixel bucket with a cream kernel mound */
-.orbit-loader__popcorn {
-  position: absolute;
-  left: 50%;
-  bottom: 1%;
-  width: 46%;
-  height: 19%;
-  transform: translateX(-50%);
-  background:
-    radial-gradient(circle at 22% 8%, #fff3cf 0 16%, transparent 17%),
-    radial-gradient(circle at 50% 2%, #ffedb8 0 19%, transparent 20%),
-    radial-gradient(circle at 78% 8%, #fff3cf 0 16%, transparent 17%),
-    repeating-linear-gradient(90deg, #d63a3a 0 18%, #f7f2e4 18% 36%);
-  background-position: 0 0, 0 0, 0 0, 0 38%;
-  background-size: 100% 46%, 100% 46%, 100% 46%, 100% 62%;
-  background-repeat: no-repeat;
-  clip-path: polygon(0 30%, 100% 30%, 90% 100%, 10% 100%);
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.55));
-}
-@keyframes spriteKernelPop {
-  0% { transform: translate(0, 0) scale(0.4) rotate(0deg); opacity: 0; }
-  18% { opacity: 1; }
-  45% { transform: translate(var(--kernel-x, 6px), -34px) scale(1) rotate(140deg); opacity: 1; }
-  75% { transform: translate(calc(var(--kernel-x, 6px) * 1.7), -8px) scale(0.95) rotate(260deg); opacity: 1; }
-  100% { transform: translate(calc(var(--kernel-x, 6px) * 2), 6px) scale(0.7) rotate(340deg); opacity: 0; }
-}
-.orbit-loader__kernel {
-  position: absolute;
-  left: 46%;
-  top: 6%;
-  width: 9px;
-  height: 9px;
-  border-radius: 42% 58% 55% 45%;
-  background: radial-gradient(circle at 38% 34%, #fff8dd 0 34%, #f5c65c 72%, #d99a2b 100%);
-  opacity: 0;
-  animation: spriteKernelPop 1.7s ease-out infinite;
-  pointer-events: none;
-}
-.orbit-loader__kernel:nth-child(1) { --kernel-x: -13px; animation-delay: 0s; }
-.orbit-loader__kernel:nth-child(2) { --kernel-x: 9px; animation-delay: 0.42s; }
-.orbit-loader__kernel:nth-child(3) { --kernel-x: -5px; animation-delay: 0.85s; }
-.orbit-loader__kernel:nth-child(4) { --kernel-x: 15px; animation-delay: 1.27s; }
-.orbit-loader__character--electra .orbit-loader__kernel {
-  animation-delay: calc(var(--kernel-delay, 0s) + 0.3s);
-}
-.orbit-loader__character--electra .orbit-loader__kernel:nth-child(1) { --kernel-delay: 0s; }
-.orbit-loader__character--electra .orbit-loader__kernel:nth-child(2) { --kernel-delay: 0.42s; }
-.orbit-loader__character--electra .orbit-loader__kernel:nth-child(3) { --kernel-delay: 0.85s; }
-.orbit-loader__character--electra .orbit-loader__kernel:nth-child(4) { --kernel-delay: 1.27s; }
-.orbit-loader__star {
-  position: absolute;
-  color: #ffd873;
-  font-size: 0.85rem;
-  line-height: 1;
-  text-shadow: 0 0 8px rgba(255, 205, 92, 0.8);
-  animation: spriteStarTwinkle 1.8s ease-in-out infinite;
-  pointer-events: none;
-}
-.orbit-loader__star--1 { left: 2%; top: 6%; }
-.orbit-loader__star--2 { left: 47%; top: -3%; animation-delay: 0.5s; font-size: 0.65rem; }
-.orbit-loader__star--3 { right: 3%; top: 10%; animation-delay: 1s; }
-.orbit-loader__star--4 { right: 16%; top: -5%; animation-delay: 0.25s; color: #f4f0e6; }
-.orbit-loader__bar {
-  overflow: visible;
-}
-.orbit-loader__bar-fill {
-  background: linear-gradient(90deg, rgba(147, 92, 246, 0.35), #f5b953 55%, #fff3cf 100%);
-}
-.orbit-loader__bar-star {
-  position: absolute;
-  right: -0.35rem;
-  top: 50%;
-  transform: translateY(-56%);
-  color: #ffd873;
-  font-size: 0.7rem;
-  line-height: 1;
-  text-shadow: 0 0 7px rgba(255, 205, 92, 0.95);
-  animation: spriteStarTwinkle 1.1s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .orbit-loader__character,
-  .orbit-loader__character img,
-  .orbit-loader__kernel,
-  .orbit-loader__star,
-  .orbit-loader__bar-star {
-    animation: none !important;
-  }
-  .orbit-loader__kernel,
-  .orbit-loader__star {
-    display: none;
-  }
+/* ── Loading avatar galaxy accent (pairs with redesigned poster-deck loader) ─ */
+.orbit-loader__avatar--electra {
+  filter:
+    drop-shadow(0 6px 12px rgba(0, 0, 0, 0.58))
+    drop-shadow(0 0 8px rgba(147, 92, 246, 0.42));
 }
 
 /* Star-orbit sparkle over Electra's account corner avatar */
@@ -350,7 +566,6 @@
    with twinkling sparkles. */
 .pin-dialog-avatar-wrap[data-user="electra"] img,
 .profile-chooser-card--electra .profile-chooser-card__avatar img,
-.guest-signin__card--electra .guest-signin__avatar img,
 .settings-menu__person.is-electra .settings-menu__avatar,
 .settings-menu__duo-btn.is-electra .settings-menu__duo-avatar {
   animation:
@@ -390,7 +605,6 @@
 @media (prefers-reduced-motion: reduce) {
   .pin-dialog-avatar-wrap[data-user="electra"] img,
   .profile-chooser-card--electra .profile-chooser-card__avatar img,
-  .guest-signin__card--electra .guest-signin__avatar img,
   .settings-menu__person.is-electra .settings-menu__avatar,
   .settings-menu__duo-btn.is-electra .settings-menu__duo-avatar,
   .profile-chooser-card--electra .profile-chooser-card__avatar::after,
