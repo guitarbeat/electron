@@ -588,7 +588,6 @@ type PinFlowAction =
   | { type: "clear-shake" }
   | { type: "set-error"; message: string }
   | { type: "clear-digits" }
-  | { type: "set-digits"; digits: string }
   | { type: "advance-set-new" }
   | { type: "advance-change-current" }
   | { type: "advance-change-new" };
@@ -613,8 +612,6 @@ const pinFlowReducer = (
       return { ...state, error: action.message, isShaking: true };
     case "clear-digits":
       return { ...state, digits: "" };
-    case "set-digits":
-      return { ...state, digits: action.digits, error: "" };
     case "advance-set-new":
       return {
         ...state,
@@ -737,7 +734,6 @@ const PinDialog: React.FC<PinDialogProps> = ({
   isRequiredSetup = false,
 }) => {
   const { accountTarget: frameTarget, setModalOpen } = useTopFrame();
-  const inputRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [flow, dispatch] = useReducer(pinFlowReducer, mode, createPinFlowState);
   const { playKeypad, playError, playClick } = useAudio();
@@ -783,7 +779,10 @@ const PinDialog: React.FC<PinDialogProps> = ({
           ?.focus();
         return;
       }
-      inputRef.current?.focus();
+      // Focus the (non-input) form container so physical-keyboard and screen
+      // reader users land inside the dialog without summoning the soft
+      // keyboard or a password manager sheet.
+      formRef.current?.focus({ preventScroll: true });
     }, 80);
     return () => window.clearTimeout(id);
   }, [isOpen, flow.phase]);
@@ -833,7 +832,30 @@ const PinDialog: React.FC<PinDialogProps> = ({
         formRef.current &&
         isFocusWithin(formRef.current)
       ) {
+        if (document.activeElement === formRef.current) {
+          const controls = formRef.current.querySelectorAll<HTMLElement>(
+            "button:not([disabled])",
+          );
+          const target = event.shiftKey
+            ? controls[controls.length - 1]
+            : controls[0];
+          if (target) {
+            event.preventDefault();
+            target.focus();
+          }
+          return;
+        }
         trapFocusOnTab(event, formRef.current);
+        return;
+      }
+      if (
+        event.key === "Enter" &&
+        !isLoading &&
+        flow.mode !== "enter" &&
+        !(event.target instanceof HTMLButtonElement)
+      ) {
+        event.preventDefault();
+        formRef.current?.requestSubmit();
         return;
       }
       if (!isLoading) {
@@ -848,7 +870,7 @@ const PinDialog: React.FC<PinDialogProps> = ({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isLoading, onCancel, appendDigit, backspace]);
+  }, [isOpen, isLoading, flow.mode, onCancel, appendDigit, backspace]);
 
   useEffect(() => {
     if (
@@ -878,20 +900,6 @@ const PinDialog: React.FC<PinDialogProps> = ({
     }, 100);
     return () => window.clearTimeout(id);
   }, [flow.digits, flow.mode, isLoading, onSubmit, reportError]);
-
-  const handlePinInput = (nextValue: string) => {
-    const sanitized = nextValue.replace(/\D/g, "").slice(0, PIN_LENGTH);
-    if (sanitized === flow.digits) return;
-
-    if (sanitized.length > flow.digits.length) {
-      const digit = Number(sanitized[sanitized.length - 1]);
-      if (!Number.isNaN(digit)) playKeypad(digit);
-    } else if (sanitized.length < flow.digits.length) {
-      playKeypad("del");
-    }
-
-    dispatch({ type: "set-digits", digits: sanitized });
-  };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -1005,8 +1013,12 @@ const PinDialog: React.FC<PinDialogProps> = ({
         <PixelFrameCorners className="pixel-frame-corners--pin" />
         <form
           ref={formRef}
-          className="pin-dialog-form w-full flex flex-col gap-3.5"
+          className="pin-dialog-form w-full flex flex-col gap-3.5 outline-none"
           onSubmit={handleSubmit}
+          tabIndex={-1}
+          autoComplete="off"
+          data-1p-ignore=""
+          data-lpignore="true"
         >
           <div className="pin-dialog-header flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -1078,14 +1090,20 @@ const PinDialog: React.FC<PinDialogProps> = ({
           <div className="pin-dialog-entry flex flex-col items-center gap-1.5">
             <div
               className={`flex justify-center gap-3 ${flow.isShaking ? "animate-[pinShake_0.45s_cubic-bezier(0.36,0.07,0.19,0.97)_both]" : ""}`}
-              aria-hidden="true"
+              role="group"
+              aria-label="PIN entry"
+              data-pin-slots=""
             >
+              <span className="sr-only" role="status" aria-live="polite">
+                {flow.digits.length} of {PIN_LENGTH} digits entered
+              </span>
               {Array.from({ length: PIN_LENGTH }).map((_, index) => {
                 const filled = index < flow.digits.length;
                 const active = flow.digits.length === index;
                 return (
                   <div
                     key={index}
+                    aria-hidden="true"
                     data-filled={filled}
                     data-active={active}
                     data-error={Boolean(flow.error)}
@@ -1127,7 +1145,7 @@ const PinDialog: React.FC<PinDialogProps> = ({
           </div>
 
           <div
-            className="grid grid-cols-3 gap-2"
+            className="grid grid-cols-3 gap-2 touch-manipulation"
             role="group"
             aria-label="Keypad"
           >
@@ -1184,26 +1202,6 @@ const PinDialog: React.FC<PinDialogProps> = ({
               );
             })}
           </div>
-
-          <input
-            ref={inputRef}
-            className="sr-only"
-            type="password"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            maxLength={PIN_LENGTH}
-            value={flow.digits}
-            onChange={(event) => handlePinInput(event.target.value)}
-            disabled={isLoading}
-            tabIndex={
-              typeof document !== "undefined" &&
-              document.documentElement.classList.contains("is-tv-runtime")
-                ? -1
-                : undefined
-            }
-            autoComplete="off"
-            aria-label="PIN entry"
-          />
 
           {flow.mode !== "enter" ? (
             <div className="mt-1">
