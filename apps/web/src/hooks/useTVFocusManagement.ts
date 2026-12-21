@@ -197,7 +197,12 @@ export function mapKeyboardEventToTVEventType(
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    if (active && (active.matches(EDITABLE_SELECTOR) || active.isContentEditable)) {
+    if (
+      active &&
+      (active.matches(EDITABLE_SELECTOR) ||
+        active.isContentEditable ||
+        Boolean(active.closest("[data-pin-entry]")))
+    ) {
       return null;
     }
     return "back";
@@ -1208,7 +1213,11 @@ export function useTvSpatialNavigation(enabled = true) {
       } else if (key === "GoBack" || key === "BrowserBack") {
         if (back()) { event.preventDefault(); event.stopPropagation(); }
       } else if (key === "Backspace") {
-        if (active?.matches("input,textarea,select") || active?.isContentEditable) return;
+        if (
+          active?.matches("input,textarea,select") ||
+          active?.isContentEditable ||
+          active?.closest("[data-pin-entry]")
+        ) return;
         if (back()) { event.preventDefault(); event.stopPropagation(); }
       } else if (key === "Enter" && !event.repeat && active?.matches('button,a[href],summary,[role="button"],[role="gridcell"],[role="tab"],[role="radio"],[role="switch"]')) {
         playXmbSelect();

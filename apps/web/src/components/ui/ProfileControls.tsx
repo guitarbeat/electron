@@ -1017,6 +1017,7 @@ const PinDialog: React.FC<PinDialogProps> = ({
           onSubmit={handleSubmit}
           tabIndex={-1}
           autoComplete="off"
+          data-pin-entry="true"
           data-1p-ignore=""
           data-lpignore="true"
         >

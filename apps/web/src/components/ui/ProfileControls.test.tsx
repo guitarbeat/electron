@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { ProfilePinPanel } from "./ProfileControls";
+import { useTvSpatialNavigation } from "@/hooks/useTVFocusManagement";
 
 const mockSubmit = vi.fn(async (_pin: string) => true);
 const mockCancel = vi.fn();
@@ -102,5 +103,55 @@ describe("PIN dialog autofill and soft keyboard", () => {
     const active = document.activeElement as HTMLElement | null;
     expect(active?.tagName).not.toBe("INPUT");
     expect(active?.closest("form")).not.toBeNull();
+  });
+
+  it("deletes a PIN digit on Backspace instead of closing the dialog when desktop spatial navigation is mounted", async () => {
+    vi.useFakeTimers();
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      writable: true,
+      value: vi.fn().mockReturnValue({
+        matches: false,
+        media: "",
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }),
+    });
+    try {
+      const Harness = () => {
+        useTvSpatialNavigation(false);
+        return <ProfilePinPanel />;
+      };
+      render(<Harness />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+      const dialog = screen.getByRole("dialog");
+      const form = dialog.querySelector<HTMLFormElement>("form[data-pin-entry='true']");
+      expect(form).not.toBeNull();
+      expect(document.activeElement).toBe(form);
+
+      fireEvent.keyDown(form!, { key: "1" });
+      fireEvent.keyDown(form!, { key: "2" });
+      expect(screen.getByRole("status")).toHaveTextContent("2 of 4 digits entered");
+
+      fireEvent.keyDown(form!, { key: "Backspace" });
+      expect(mockCancel).not.toHaveBeenCalled();
+      expect(screen.getByRole("status")).toHaveTextContent("1 of 4 digits entered");
+
+      fireEvent.keyDown(form!, { key: "Escape" });
+      expect(mockCancel).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        writable: true,
+        value: originalMatchMedia,
+      });
+    }
   });
 });
