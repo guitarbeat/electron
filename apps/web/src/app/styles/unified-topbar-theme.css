@@ -42,9 +42,7 @@
   --fun-electra-fill: #db2777;
   --fun-electra-soft: rgba(255, 253, 247, 0.94);
   color: var(--settings-ink);
-  /* Tint the frosted glow so coloured labels and names stay readable over dark posters. */
-  background: rgba(250, 246, 235, 0.72);
-  border-radius: 0.75rem;
+  /* The tint lives on the outer notch panel (see below), not on this inner card. */
   padding: 0.7rem 0.8rem 0.55rem;
   gap: 0.82rem;
 }
@@ -1336,4 +1334,14 @@
   .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__tonight-btn {
     transition: none !important;
   }
+}
+
+/* Tint the whole Filters & Settings notch surface so coloured labels and names
+   stay readable over dark posters, following the notch's own outer curve. */
+.y2k-command-dock[data-panel-origin="filters"] .top-frame-panels[data-expanded="true"] {
+  background: rgba(250, 246, 235, 0.72);
+  border-radius: var(--notch-radius-open, 28px) var(--notch-radius-open, 28px) 0 0;
+}
+.y2k-command-dock[data-panel-origin="filters"][data-panel-edge="top"] .top-frame-panels[data-expanded="true"] {
+  border-radius: 0 0 var(--notch-radius-open, 28px) var(--notch-radius-open, 28px);
 }

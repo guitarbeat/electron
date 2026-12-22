@@ -4438,10 +4438,32 @@ body:has(.frame-corner-profiles) .movies-wall-container {
 .account-corner-pin-sheet [aria-label="Keypad"] button:not(.pin-keypad-secondary) span + span { opacity: 0.7; }
 .account-corner-pin-sheet .pin-keypad-secondary:disabled { opacity: 0.65; }
 .account-corner-pin-sheet :is([role="alert"], svg:has(+ [role="alert"])) { color: #8a2323; }
-/* Tint the frame surface behind the PIN card so its text stays readable over the scrim. */
-.account-corner-pin-sheet > .pin-dialog-panel {
-  border-radius: 0.75rem;
+/* Tint the whole frame surface behind the PIN sheet (down through the profile
+   corner) so its text stays readable over the scrim, with one clean outer curve
+   instead of a second rounded card inside the notch. */
+.account-pin-viewport:has(.pin-dialog-panel) {
+  /* Below the profile avatars (1100) so they stay crisp on the tinted corner. */
+  z-index: 1099;
+}
+.account-pin-viewport:has(.pin-dialog-panel)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background: rgba(250, 246, 235, 0.72);
+}
+.account-pin-viewport[data-notch-edge="bottom"]:has(.pin-dialog-panel)::before {
+  bottom: calc(-1 * (var(--frame-corner-height, 3.55rem) + var(--frame-bottom-edge, var(--frame-border-width, 5px))));
+  border-radius: var(--notch-radius-open, 28px) var(--notch-radius-open, 28px) 0 0;
+}
+.account-pin-viewport[data-notch-edge="top"]:has(.pin-dialog-panel)::before {
+  top: calc(-1 * (var(--frame-corner-height, 3.55rem) + var(--frame-top-edge, 2px)));
+  border-radius: 0 0 var(--notch-radius-open, 28px) var(--notch-radius-open, 28px);
+}
+/* The sharp L-brackets clash with the notch's rounded corners. */
+.account-corner-pin-sheet .pixel-frame-corners {
+  display: none;
 }
 .account-corner-pin-sheet .pin-digit-slot {
   border-radius: 0.55rem;

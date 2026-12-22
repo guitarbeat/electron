@@ -37,16 +37,15 @@ const tests = [
     },
   },
   {
-    name: 'State sync API returns readable movie state',
+    name: 'State sync API rejects unauthenticated reads',
     path: '/api/state/movies',
     validate: (res, body) => {
-      if (res.status !== 200) return `Expected HTTP 200, got ${res.status}`;
+      if (res.status !== 401) return `Expected HTTP 401, got ${res.status}`;
       try {
         const json = JSON.parse(body);
-        if (!Array.isArray(json.data) || typeof json.version !== 'string') {
-          return 'Expected movie data and a state version';
+        if (json?.error !== 'Profile session required.') {
+          return 'Expected profile-session-required error envelope';
         }
-        if (json.degraded !== false) return 'Movie state is degraded';
       } catch (err) {
         return `Failed to parse JSON response: ${err.message}`;
       }

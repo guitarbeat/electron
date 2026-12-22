@@ -21,7 +21,16 @@ export function sheetContrast(sheet: Locator, selectors: string[]) {
       });
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
-    const surface = ["rgb(130, 131, 134)", getComputedStyle(element).backgroundColor];
+    // The tint may sit on the sheet itself or on the notch surface behind it (including a ::before layer).
+    const transparent = (color: string) => color === "transparent" || /rgba\([^)]*,\s*0\)$/.test(color);
+    let tint = "rgba(0, 0, 0, 0)";
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      const own = getComputedStyle(node).backgroundColor;
+      if (!transparent(own)) { tint = own; break; }
+      const before = getComputedStyle(node, "::before");
+      if (before.content !== "none" && !transparent(before.backgroundColor)) { tint = before.backgroundColor; break; }
+    }
+    const surface = ["rgb(130, 131, 134)", tint];
     const back = luminance(paint(...surface));
     const ratios = targets.flatMap((selector) => {
       const found = [...element.querySelectorAll(selector)];
