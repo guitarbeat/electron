@@ -42,6 +42,9 @@
   --fun-electra-fill: #db2777;
   --fun-electra-soft: rgba(255, 253, 247, 0.94);
   color: var(--settings-ink);
+  /* Tint the frosted glow so coloured labels and names stay readable over dark posters. */
+  background: rgba(250, 246, 235, 0.72);
+  border-radius: 0.75rem;
   padding: 0.7rem 0.8rem 0.55rem;
   gap: 0.82rem;
 }
@@ -519,6 +522,16 @@
     width: 2.5rem;
     height: 1.45rem;
     margin: 0 auto;
+  }
+}
+
+/* Phones: stack every count under its label so "Watching" doesn't wrap on its own. */
+@media (max-width: 412px) {
+  .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chip {
+    flex-flow: column nowrap;
+  }
+  .top-frame-panels .movie-wall-filters__panel.settings-menu .settings-menu__status-chip .settings-menu__status-art {
+    flex: 0 0 auto;
   }
 }
 

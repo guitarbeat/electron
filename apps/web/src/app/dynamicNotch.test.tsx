@@ -289,6 +289,29 @@ it("coordinates exclusive expansion, panel origin latching, and root data attrib
   expect(document.documentElement).not.toHaveAttribute("data-notch-scrim");
 });
 
+it("clears the notch scrim when an open slot unmounts, and keeps it when another slot takes over", () => {
+  function OpenSlot() {
+    useNotchSlot("profiles", { isOpen: true, onClose: () => undefined });
+    return null;
+  }
+  const tree = (slotKey: string | null) => (
+    <NotchProvider>{slotKey ? <OpenSlot key={slotKey} /> : null}</NotchProvider>
+  );
+  const root = document.documentElement;
+  const { rerender } = render(tree("Aaron"));
+  expect(root).toHaveAttribute("data-active-notch", "profiles");
+  expect(root).toHaveAttribute("data-notch-scrim", "true");
+
+  // Switching user replaces one open PIN dialog with another in the same commit.
+  rerender(tree("Electra"));
+  expect(root).toHaveAttribute("data-active-notch", "profiles");
+  expect(root).toHaveAttribute("data-notch-scrim", "true");
+
+  rerender(tree(null));
+  expect(root).not.toHaveAttribute("data-active-notch");
+  expect(root).not.toHaveAttribute("data-notch-scrim");
+});
+
 it("renders NotchShell with standardized data-notch attributes on both host and backdrop", () => {
   function ShellDemo() {
     const [open, setOpen] = useState(false);

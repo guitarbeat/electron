@@ -214,5 +214,16 @@ export function useNotchSlot(
     syncNotchOpen(name, options.isOpen, options.panelOrigin);
   }, [name, options.isOpen, options.panelOrigin, syncNotchOpen]);
 
+  // A slot can unmount while still open (e.g. a dismissed PIN dialog); release the notch so its scrim clears.
+  const openRef = useRef(options.isOpen);
+  openRef.current = options.isOpen;
+  useEffect(() => {
+    return () => {
+      if (openRef.current) {
+        syncNotchOpen(name, false);
+      }
+    };
+  }, [name, syncNotchOpen]);
+
   return { isActive: activeNotch === name };
 }
