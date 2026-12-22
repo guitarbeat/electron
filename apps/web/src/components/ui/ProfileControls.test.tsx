@@ -7,6 +7,7 @@ import { useTvSpatialNavigation } from "@/hooks/useTVFocusManagement";
 
 const mockSubmit = vi.fn(async (_pin: string) => true);
 const mockCancel = vi.fn();
+const mockChooseProfile = vi.fn();
 
 vi.mock("@/app/TopFramePanels", () => ({
   useTopFrame: () => ({ accountTarget: null, setModalOpen: vi.fn() }),
@@ -34,7 +35,7 @@ vi.mock("@/app/providers/ProfilePinProvider", () => ({
     pinMode: "set",
     isVerifying: false,
     isSavingPin: false,
-    handleChooseProfile: vi.fn(),
+    handleChooseProfile: mockChooseProfile,
     cancelChooser: vi.fn(),
     handlePinSubmit: mockSubmit,
     handlePinSettingsCancel: vi.fn(),
@@ -47,6 +48,7 @@ afterEach(() => {
   cleanup();
   mockSubmit.mockClear();
   mockCancel.mockClear();
+  mockChooseProfile.mockClear();
   vi.useRealTimers();
 });
 
@@ -66,6 +68,18 @@ describe("PIN dialog autofill and soft keyboard", () => {
     expect(screen.getByRole("status")).toHaveTextContent("0 of 4 digits entered");
     fireEvent.click(screen.getByRole("button", { name: /^1( |$)/ }));
     expect(screen.getByRole("status")).toHaveTextContent("1 of 4 digits entered");
+  });
+
+  it("offers one dismiss control and a labelled profile switch", () => {
+    render(<ProfilePinPanel />);
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    const switchUser = screen.getByRole("button", { name: "Switch to Electra" });
+    expect(switchUser).toHaveTextContent(/Switch to\s*Electra/);
+    fireEvent.click(switchUser);
+    expect(mockChooseProfile).toHaveBeenCalledWith("Electra");
+    expect(mockCancel).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+    expect(mockCancel).toHaveBeenCalledTimes(1);
   });
 
   it("accepts on-screen keypad taps and submits the 4-digit PIN", async () => {

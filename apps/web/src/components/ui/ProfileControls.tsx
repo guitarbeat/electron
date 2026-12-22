@@ -1055,37 +1055,18 @@ const PinDialog: React.FC<PinDialogProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              {flow.mode === "enter" && onSwitchUser ? (
-                <button
-                  type="button"
-                  className="pin-dialog-switch-user px-2.5 h-8 rounded-lg border border-white/15 bg-slate-800/60 text-[0.74rem] font-semibold text-slate-300 flex items-center gap-1 cursor-pointer transition-all hover:bg-slate-700/80 hover:text-slate-50 active:scale-95 whitespace-nowrap"
-                  onClick={() => {
-                    if (!isLoading) {
-                      playClick();
-                      onSwitchUser(otherUser);
-                    }
-                  }}
-                  disabled={isLoading}
-                  aria-label={`Switch to ${otherUser}`}
-                  title={`Switch to ${otherUser}`}
-                >
-                  <span>{otherUser}</span>
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="pin-dialog-close shrink-0 w-8 h-8 rounded-lg border border-transparent bg-slate-800/60 text-slate-400 flex items-center justify-center cursor-pointer transition-all hover:bg-slate-700/80 hover:text-slate-50 hover:border-white/10 hover:scale-105 active:scale-95 focus-visible:ring-2 focus-visible:ring-indigo-500"
-                data-tv-close=""
-                onClick={onCancel}
-                disabled={isLoading}
-                aria-label={
-                  isRequiredSetup ? "Exit to guest mode" : "Close dialog"
-                }
-              >
-                <CrossIcon size={16} strokeWidth={2.2} />
-              </button>
-            </div>
+            <button
+              type="button"
+              className="pin-dialog-close shrink-0 w-8 h-8 rounded-lg border border-transparent bg-slate-800/60 text-slate-400 flex items-center justify-center cursor-pointer transition-all hover:bg-slate-700/80 hover:text-slate-50 hover:border-white/10 hover:scale-105 active:scale-95 focus-visible:ring-2 focus-visible:ring-indigo-500"
+              data-tv-close=""
+              onClick={onCancel}
+              disabled={isLoading}
+              aria-label={
+                isRequiredSetup ? "Exit to guest mode" : "Close dialog"
+              }
+            >
+              <CrossIcon size={16} strokeWidth={2.2} />
+            </button>
           </div>
 
           <div className="pin-dialog-entry flex flex-col items-center gap-1.5">
@@ -1150,18 +1131,25 @@ const PinDialog: React.FC<PinDialogProps> = ({
             role="group"
             aria-label="Keypad"
           >
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, "cancel", 0, "del"].map((num) => {
-              if (num === "cancel") {
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, "switch", 0, "del"].map((num) => {
+              if (num === "switch") {
+                if (flow.mode !== "enter" || !onSwitchUser) {
+                  return <span key="switch" aria-hidden="true" />;
+                }
                 return (
                   <button
-                    key="cancel"
+                    key="switch"
                     type="button"
-                    className="pin-keypad-secondary h-[3.25rem] rounded-xl border border-slate-700 bg-slate-800/75 text-[0.82rem] font-medium text-slate-400 flex flex-col items-center justify-center cursor-pointer select-none transition-all duration-150 shadow-[0_2px_6px_rgba(0,0,0,0.2)] hover:text-slate-50 hover:bg-slate-600/50 hover:border-indigo-500/40 hover:-translate-y-[1px] active:scale-95 focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed"
-                    onClick={onCancel}
+                    className="pin-dialog-switch-user pin-keypad-secondary h-[3.25rem] rounded-xl border border-slate-700 bg-slate-800/75 text-[0.82rem] font-medium text-slate-400 flex flex-col items-center justify-center cursor-pointer select-none transition-all duration-150 shadow-[0_2px_6px_rgba(0,0,0,0.2)] hover:text-slate-50 hover:bg-slate-600/50 hover:border-indigo-500/40 hover:-translate-y-[1px] active:scale-95 focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed"
+                    onClick={() => {
+                      playClick();
+                      onSwitchUser(otherUser);
+                    }}
                     disabled={isLoading}
-                    aria-label="Cancel"
+                    aria-label={`Switch to ${otherUser}`}
                   >
-                    Cancel
+                    <span className="text-[0.68rem] leading-tight">Switch to</span>
+                    <span className="font-bold leading-tight">{otherUser}</span>
                   </button>
                 );
               }

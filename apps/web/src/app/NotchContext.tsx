@@ -360,8 +360,9 @@ export function NotchProvider({ children }: { children: ReactNode }) {
       if (isOpen) {
         if (activeNotchRef.current !== name) {
           collapseOthers(name);
-          setActiveNotch(name);
         }
+        // Always set it: a slot unmounting in this same commit may have just queued a clear.
+        setActiveNotch(name);
         const group = groupsRef.current.find((entry) => entry.includes(name));
         setExpandedMultiNotchLeader((prev) => {
           if (group && group.length >= 2) return group[0];

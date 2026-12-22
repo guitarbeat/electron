@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "./fixtures";
+import { sheetContrast } from "./contrast";
 
 const TV_UA = "Mozilla/5.0 (Linux; Android 11; AFTKM) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36 ElectronTV/1.0";
 
@@ -111,5 +112,40 @@ for (const { name, viewport, minHeight } of [
       expect(tab.inside).toBe(true);
     }
     await expectTidySegments(page);
+  });
+}
+
+// Phones: the three sheet tabs fit on one row, the shelf counts line up, and labels stay readable on the frosted sheet.
+for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }]) {
+  test(`settings tabs, shelf counts and labels stay tidy at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.route("https://**/*", (route) => route.abort());
+    await page.addInitScript(() => localStorage.setItem("useMockData", "true"));
+    await page.route("**/api/session", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ hasAccess: true, currentUser: "Aaron", activeUsers: ["Aaron"], pinProtectedUsers: [], usersMissingPins: [] }) }));
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(page.locator(".movie-library-grid .movie-item-details-hit-area").first()).toBeVisible();
+    await page.getByRole("button", { name: "Filters", exact: true }).click();
+    const panel = page.locator(".movie-wall-filters__panel");
+    await expect(panel.locator('.settings-menu__tabs [role="tab"]')).toHaveCount(3);
+
+    const layout = await panel.evaluate((sheet) => {
+      const strip = sheet.querySelector<HTMLElement>(".settings-menu__tabs")!;
+      const right = Math.min(strip.getBoundingClientRect().right, sheet.getBoundingClientRect().right);
+      const tabs = [...strip.querySelectorAll<HTMLElement>('[role="tab"]')];
+      return {
+        overflow: strip.scrollWidth - strip.clientWidth,
+        tops: tabs.map((tab) => tab.getBoundingClientRect().top),
+        contained: tabs.every((tab) => tab.getBoundingClientRect().right <= right + 1 && tab.scrollWidth <= tab.clientWidth + 1),
+        countDrops: [...sheet.querySelectorAll(".settings-menu__status-chip")].map((chip) =>
+          Math.round(chip.querySelector(".settings-menu__count")!.getBoundingClientRect().top - chip.querySelector(".settings-menu__status-chip-label")!.getBoundingClientRect().bottom)),
+      };
+    });
+    expect(layout.overflow).toBeLessThanOrEqual(1);
+    expect(Math.max(...layout.tops) - Math.min(...layout.tops)).toBeLessThanOrEqual(2);
+    expect(layout.contained).toBe(true);
+    expect(layout.countDrops).toHaveLength(3);
+    expect(Math.min(...layout.countDrops)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...layout.countDrops) - Math.min(...layout.countDrops)).toBeLessThanOrEqual(1);
+    expect(await sheetContrast(panel, [".settings-menu__label", ".settings-menu__person-name"])).toBeGreaterThanOrEqual(4.5);
   });
 }
