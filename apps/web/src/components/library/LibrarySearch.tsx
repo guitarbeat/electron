@@ -128,6 +128,7 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
     useEffect(() => {
       const onKeyDown = (event: KeyboardEvent) => {
         if (event.defaultPrevented || event.isComposing || modalOpen) return;
+        if (document.querySelector(".guest-signin")) return;
         const target = event.target instanceof Element ? event.target : null;
         const editing = Boolean(
           target?.closest(
@@ -155,6 +156,44 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
       document.addEventListener("keydown", onKeyDown);
       return () => document.removeEventListener("keydown", onKeyDown);
     }, [add, focusSearchInput, modalOpen]);
+
+    // While the guest "Who's watching?" screen blocks the wall, the wall-only controls
+    // (Search, Filters & Settings, Add) are inert, so their keyboard shortcuts stay quiet too.
+    useEffect(() => {
+      const wallControls = [
+        ".y2k-library-search",
+        ".y2k-add-form",
+        ".y2k-command-dock__filters",
+      ];
+      const sync = () => {
+        const locked = Boolean(document.querySelector(".guest-signin"));
+        for (const selector of wallControls) {
+          document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
+            if (locked) {
+              el.setAttribute("inert", "");
+              el.setAttribute("data-wall-locked", "true");
+            } else if (el.hasAttribute("data-wall-locked")) {
+              el.removeAttribute("inert");
+              el.removeAttribute("data-wall-locked");
+            }
+          });
+        }
+      };
+      sync();
+      const observer = new MutationObserver(sync);
+      observer.observe(document.body, { childList: true, subtree: true });
+      return () => {
+        observer.disconnect();
+        for (const selector of wallControls) {
+          document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
+            if (el.hasAttribute("data-wall-locked")) {
+              el.removeAttribute("inert");
+              el.removeAttribute("data-wall-locked");
+            }
+          });
+        }
+      };
+    }, []);
 
     const activePanelOrigin = activities.activePanel
       ? activities.activePanel
