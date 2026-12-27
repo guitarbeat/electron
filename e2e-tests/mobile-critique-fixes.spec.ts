@@ -38,8 +38,19 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }
       await expect(games).toBeVisible();
       await expect(messages).toBeVisible();
       for (const button of [games, messages]) {
-        // Let the notch's entrance settle before measuring.
-        await expect.poll(async () => (await button.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+        // The boot entrance scales the notch buttons up from 0.76. The buttons are wider
+        // than they are tall, so width can pass 44px while height is still ~43.7px.
+        // Wait until the entrance transform is gone, then measure the resting size.
+        await expect.poll(() => button.evaluate((el) => {
+          for (let n: Element | null = el; n; n = n.parentElement) {
+            if (getComputedStyle(n).transform !== "none") return false;
+          }
+          return true;
+        })).toBe(true);
+        await expect.poll(async () => {
+          const b = (await button.boundingBox())!;
+          return Math.min(b.width, b.height);
+        }).toBeGreaterThanOrEqual(44);
         const box = (await button.boundingBox())!;
         expect(box.height).toBeGreaterThanOrEqual(44);
         expect(box.x).toBeGreaterThanOrEqual(0);
