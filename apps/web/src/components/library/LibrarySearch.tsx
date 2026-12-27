@@ -29,6 +29,12 @@ import {
 import { LibraryTopFramePanels } from "./LibraryTopFramePanels";
 import { LibraryAddAutocompletePanel } from "./LibraryAddAutocompletePanel";
 
+const WALL_LOCKED_CONTROLS = [
+  ".y2k-library-search",
+  ".y2k-add-form",
+  ".y2k-command-dock__filters",
+] as const;
+
 export interface LibrarySearchHandle {
   focusSearchInput: () => void;
   focusAddInput: () => void;
@@ -160,18 +166,18 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
     // While the guest "Who's watching?" screen blocks the wall, the wall-only controls
     // (Search, Filters & Settings, Add) are inert, so their keyboard shortcuts stay quiet too.
     useEffect(() => {
-      const wallControls = [
-        ".y2k-library-search",
-        ".y2k-add-form",
-        ".y2k-command-dock__filters",
-      ];
+      let lastLocked: boolean | null = null;
       const sync = () => {
         const locked = Boolean(document.querySelector(".guest-signin"));
-        for (const selector of wallControls) {
+        if (!locked && lastLocked === false) return;
+        lastLocked = locked;
+        for (const selector of WALL_LOCKED_CONTROLS) {
           document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
             if (locked) {
-              el.setAttribute("inert", "");
-              el.setAttribute("data-wall-locked", "true");
+              if (!el.hasAttribute("data-wall-locked")) {
+                el.setAttribute("inert", "");
+                el.setAttribute("data-wall-locked", "true");
+              }
             } else if (el.hasAttribute("data-wall-locked")) {
               el.removeAttribute("inert");
               el.removeAttribute("data-wall-locked");
@@ -184,7 +190,7 @@ const LibrarySearch = React.forwardRef<LibrarySearchHandle, LibrarySearchProps>(
       observer.observe(document.body, { childList: true, subtree: true });
       return () => {
         observer.disconnect();
-        for (const selector of wallControls) {
+        for (const selector of WALL_LOCKED_CONTROLS) {
           document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
             if (el.hasAttribute("data-wall-locked")) {
               el.removeAttribute("inert");

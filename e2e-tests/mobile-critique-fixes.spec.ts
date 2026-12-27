@@ -47,6 +47,15 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }
       }
       await messages.click();
       await expect(page.locator("#top-frame-messages")).toBeVisible();
+      const panel = page.locator(".top-frame-panels");
+      const footerBtn = page.getByRole("button", { name: /Sign in as Aaron or Electra to message/ });
+      await expect(footerBtn).toBeVisible();
+      await expect.poll(async () => {
+        const panelBox = await panel.boundingBox();
+        const btnBox = await footerBtn.boundingBox();
+        if (!panelBox || !btnBox) return false;
+        return btnBox.y >= panelBox.y && btnBox.y + btnBox.height <= Math.min(panelBox.y + panelBox.height, viewport.height) + 1;
+      }).toBe(true);
     });
 
     test("the guest lock screen mutes Search, Filters & Settings, and Add", async ({ page }) => {

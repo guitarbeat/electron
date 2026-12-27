@@ -1691,6 +1691,36 @@
   min-height: 18rem;
 }
 
+/* On phones, the Games/Messages tab switcher adds ~4rem above the board, so reserve
+   enough height that the footer bar stays completely visible on short screens (320x568). */
+@media (max-width: 640px) {
+  .frame-messages-panel .msg-board {
+    height: min(
+      26rem,
+      calc(
+        100dvh - var(--frame-top-edge, 0px) - 2 * var(--frame-corner-height, 3.55rem) -
+          var(--frame-bottom-edge, var(--frame-border-width, 5px)) - 11rem
+      )
+    );
+    min-height: 13.5rem;
+  }
+}
+
+@media (max-width: 640px) and (max-height: 640px) {
+  .frame-messages-panel .messages-empty-state {
+    padding: 1rem 1.5rem !important;
+  }
+  .frame-messages-panel .messages-empty-state__badge {
+    width: 44px !important;
+    height: 44px !important;
+    margin-bottom: 0.5rem !important;
+    font-size: 1.25rem !important;
+  }
+  .frame-messages-panel .msg-board-guest-prompt {
+    padding: 0.6rem 0.75rem !important;
+  }
+}
+
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
   .frame-messages-panel .msg-board {
     height: clamp(9rem, calc(100dvh - var(--frame-top-edge, 4px) - 2 * var(--frame-corner-height, 3.15rem) - 7.35rem), 13.5rem);

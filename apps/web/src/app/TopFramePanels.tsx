@@ -99,7 +99,7 @@ export function TopFrameViewport() {
       window.removeEventListener("resize", update);
       viewport.removeAttribute("data-scroll-more");
     };
-  }, [target, height]);
+  }, [target]);
 
   useSwipeToDismiss({
     ref: panelViewportRef,
