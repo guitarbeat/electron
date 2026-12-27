@@ -70,7 +70,19 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
   onClosePicker,
   onCloseMessages,
   onLaunchGame,
-}) => (
+}) => {
+  const focusFirstGameItem = React.useCallback(
+    (element: HTMLButtonElement | null) => {
+      // Menu pattern: first item takes focus when the menu opens,
+      // so keyboard Enter launches it (also after reopening).
+      // Keep the ref callback stable so re-renders while the menu is open
+      // do not steal focus back from another item (e.g. Spin & Match).
+      element?.focus({ preventScroll: true });
+    },
+    [],
+  );
+
+  return (
   <>
     {gamesOpen ? (
       <NotchPanel
@@ -99,11 +111,7 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
             type="button"
             className="frame-games-menu__item"
             data-tv-autofocus=""
-            ref={(element) => {
-              // Menu pattern: first item takes focus when the menu opens,
-              // so keyboard Enter launches it (also after reopening).
-              element?.focus({ preventScroll: true });
-            }}
+            ref={focusFirstGameItem}
             aria-haspopup="dialog"
             onClick={() => onLaunchGame("open-quiz-experience")}
           >
@@ -245,4 +253,5 @@ export const LibraryTopFramePanels: React.FC<LibraryTopFramePanelsProps> = ({
       </NotchPanel>
     ) : null}
   </>
-);
+  );
+};

@@ -5365,15 +5365,24 @@ body:has(.frame-corner-profiles) .movies-wall-container {
     gap: 0;
     padding: 0.06rem 0.15rem;
   }
-  .y2k-command-dock__activities :is(.frame-picker-trigger, .frame-messages-trigger, .frame-quiz-trigger) {
+  /* Phones keep both top-center buttons: Games and Messages, each a 44px target. */
+  .y2k-command-dock__activities :is(.frame-picker-trigger, .frame-quiz-trigger) {
     display: none;
   }
-  .y2k-command-dock__activities .frame-games-trigger {
-    width: 100%;
+  .y2k-command-dock__activities :is(.frame-games-trigger, .frame-messages-trigger) {
+    flex: 1 1 0;
+    width: auto;
     min-width: 44px;
     min-height: 44px;
     padding: 0.05rem;
     border-radius: 0.65rem;
+  }
+  .y2k-command-dock__activities :is(.frame-games-trigger, .frame-messages-trigger):active {
+    transform: scale(0.95);
+  }
+  .y2k-command-dock__activities .frame-messages-art {
+    width: 2.2rem;
+    height: 2.2rem;
   }
   .y2k-command-dock__activities .frame-games-trigger:active {
     transform: scale(0.95);
@@ -7292,7 +7301,7 @@ body:has(.frame-corner-profiles) .viewport-frame:not(.viewport-frame--compact) .
     --frame-search-width: 4.1rem;
     --frame-create-width: 4.1rem;
     --frame-filter-width: 4.1rem;
-    --frame-activities-width: 4.1rem;
+    --frame-activities-width: 6.6rem;
     --frame-account-width: 5.6rem;
     --frame-account-height: 3.15rem;
     --frame-safe-top: env(safe-area-inset-top, 0px);

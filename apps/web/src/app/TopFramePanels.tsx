@@ -76,6 +76,31 @@ export function TopFrameViewport() {
   const [height, setHeight] = useState(0);
   const panelViewportRef = useRef<HTMLDivElement | null>(null);
 
+  // Flag when the Filters & Settings content continues below the fold so CSS can
+  // draw a subtle bottom fade instead of letting items look silently cut off.
+  useLayoutEffect(() => {
+    const viewport = panelViewportRef.current;
+    if (!viewport || !target) return;
+    const update = () => {
+      const more = target.scrollHeight - target.clientHeight - target.scrollTop > 4;
+      viewport.setAttribute("data-scroll-more", more ? "true" : "false");
+    };
+    update();
+    target.addEventListener("scroll", update, { passive: true });
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    resize?.observe(target);
+    const mutations = new MutationObserver(update);
+    mutations.observe(target, { childList: true, subtree: true, attributes: true });
+    window.addEventListener("resize", update);
+    return () => {
+      target.removeEventListener("scroll", update);
+      resize?.disconnect();
+      mutations.disconnect();
+      window.removeEventListener("resize", update);
+      viewport.removeAttribute("data-scroll-more");
+    };
+  }, [target]);
+
   useSwipeToDismiss({
     ref: panelViewportRef,
     isOpen: height > 0 && !modalOpen,
