@@ -757,12 +757,32 @@ describe("random utilities", () => {
       assert.ok(negInt >= -10 && negInt < -5);
     });
 
-    it("randomBool returns a boolean value", () => {
-      const results = new Set<boolean>();
-      for (let i = 0; i < 100; i++) {
-        results.add(randomUtils.randomBool());
+    it("randomBool yields both false and true across opposing random values", () => {
+      const originalCrypto = globalThis.crypto;
+      const samples = [0x40000000, 0xc0000000]; // 0.25 and 0.75
+      let index = 0;
+      try {
+        Object.defineProperty(globalThis, "crypto", {
+          value: {
+            getRandomValues: (arr: Uint32Array) => {
+              arr[0] = samples[index++ % samples.length];
+              return arr;
+            },
+          },
+          configurable: true,
+        });
+        const results = new Set<boolean>([
+          randomUtils.randomBool(),
+          randomUtils.randomBool(),
+        ]);
+        assert.strictEqual(results.has(false), true);
+        assert.strictEqual(results.has(true), true);
+      } finally {
+        Object.defineProperty(globalThis, "crypto", {
+          value: originalCrypto,
+          configurable: true,
+        });
       }
-      assert.ok(results.has(true) || results.has(false));
     });
 
     it("randomBool evaluates threshold strictly (> 0.5 is true, <= 0.5 is false)", () => {
@@ -1172,9 +1192,9 @@ describe("validation utility", () => {
         author: "E".repeat(MAX_AUTHOR_LENGTH + 1),
       });
       assert.equal(overMemory.isValid, false);
-      assert.ok(overMemory.errors.note);
-      assert.ok(overMemory.errors.movieTitle);
-      assert.ok(overMemory.errors.author);
+      assert.equal(overMemory.errors.note, "note exceeds maximum length of 500 characters");
+      assert.equal(overMemory.errors.movieTitle, `movieTitle exceeds maximum length of ${MAX_MOVIE_TITLE_LENGTH} characters`);
+      assert.equal(overMemory.errors.author, `author exceeds maximum length of ${MAX_AUTHOR_LENGTH} characters`);
     });
 
     it("validates validateMemory duplicate invalid mentions handling", () => {
@@ -1250,8 +1270,8 @@ describe("validation utility", () => {
         notes: "a".repeat(501),
       });
       assert.equal(invalidPlace.isValid, false);
-      assert.ok(invalidPlace.errors.name);
-      assert.ok(invalidPlace.errors.notes);
+      assert.equal(invalidPlace.errors.name, "Place name must be 100 characters or less");
+      assert.equal(invalidPlace.errors.notes, "Notes must be 500 characters or less");
     });
 
     it("validates memory using validateMemory", () => {
@@ -1306,8 +1326,8 @@ describe("validation utility", () => {
         author: "",
       });
       assert.equal(missingFields.isValid, false);
-      assert.ok(missingFields.errors.movieTitle);
-      assert.ok(missingFields.errors.author);
+      assert.equal(missingFields.errors.movieTitle, "movieTitle is required");
+      assert.equal(missingFields.errors.author, "author is required");
     });
 
     it("checks limits for movieTitle, messageContent, messageAuthor", () => {
@@ -1330,9 +1350,9 @@ describe("validation utility", () => {
         author: "C".repeat(MAX_AUTHOR_LENGTH + 1),
       });
       assert.equal(invalidResult.isValid, false);
-      assert.ok(invalidResult.errors.title);
-      assert.ok(invalidResult.errors.message);
-      assert.ok(invalidResult.errors.author);
+      assert.equal(invalidResult.errors.title, `Movie title must be ${MAX_MOVIE_TITLE_LENGTH} characters or less`);
+      assert.equal(invalidResult.errors.message, `Message must be ${MAX_MESSAGE_LENGTH} characters or less`);
+      assert.equal(invalidResult.errors.author, `Author name must be ${MAX_AUTHOR_LENGTH} characters or less`);
     });
   });
 

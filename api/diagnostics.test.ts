@@ -76,7 +76,7 @@ describe("diagnosticsHandler", () => {
     assert.strictEqual(res.status, 200);
     const data = await res.json();
     assert.strictEqual(data.ok, true);
-    assert.ok(typeof data.id === "string");
+    assert.match(String(data.id), /^diag_\d+_[0-9a-f]{8}$/);
   });
 
   it("should accept valid batched performance metrics POST payload", async () => {
@@ -109,7 +109,8 @@ describe("diagnosticsHandler", () => {
     assert.strictEqual(res.status, 200);
     const data = await res.json();
     assert.strictEqual(data.ok, true);
-    assert.strictEqual(typeof data.runtime?.nodeVersion, "string");
+    assert.strictEqual(data.runtime?.nodeVersion, process.version);
+    assert.strictEqual(data.runtime?.platform, process.platform);
     assert.strictEqual(typeof data.capabilities?.databaseConfigured, "boolean");
     assert.ok(Array.isArray(data.recentServerIssues));
   });

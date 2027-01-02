@@ -57,13 +57,48 @@ describe("agentSecurityStore (in-memory mode)", () => {
     assert.strictEqual(await consumeConfirmation("token-123"), false);
   });
 
-  it("records agent audit events", async () => {
-    await recordAgentAudit({
-      requestId: "req-1",
-      actor: "user-1",
-      operation: "test",
-      outcome: "success",
-    });
+  it("records agent audit events in database mode", async (t) => {
+    const origDbUrl = process.env.DATABASE_URL;
+    process.env.NODE_ENV = "production";
+    process.env.DATABASE_URL = "postgres://user:pass@localhost:5432/db";
+
+    const executedQueries: Array<{ sql: string; params?: unknown[] }> = [];
+    const mockClient = {
+      query: async (sql: string, params?: unknown[]) => {
+        executedQueries.push({ sql, params });
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+
+    t.mock.method(pg.Pool.prototype, "connect", async () => mockClient as any);
+
+    try {
+      await recordAgentAudit({
+        requestId: "req-1",
+        actor: "user-1",
+        operation: "test",
+        outcome: "success",
+      });
+
+      const insertQuery = executedQueries.find((q) =>
+        q.sql.includes("INSERT INTO agent_audit_events"),
+      );
+      assert.ok(insertQuery, "Expected INSERT INTO agent_audit_events query");
+      assert.match(String(insertQuery.params?.[0]), /^[0-9a-f-]{36}$/);
+      assert.deepStrictEqual(insertQuery.params?.slice(1), [
+        "req-1",
+        "user-1",
+        "test",
+        "success",
+      ]);
+    } finally {
+      if (origDbUrl === undefined) {
+        delete process.env.DATABASE_URL;
+      } else {
+        process.env.DATABASE_URL = origDbUrl;
+      }
+    }
   });
 });
 

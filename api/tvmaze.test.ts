@@ -172,11 +172,25 @@ describe("tvmazeHandler", () => {
   });
 
   it("should handle request via default export withWebHandler wrapper", async () => {
-    const req = new Request("http://localhost/api/tvmaze?mode=show&id=82", {
-      method: "GET",
-    });
-    const res = await defaultHandler(req);
-    // Should respond (from cache if already populated, or via real/mock network)
-    assert.ok(res.status === 200 || res.status === 500);
+    const mockShow = { id: 987654, name: "Wrapper Test Show" };
+    const originalFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = (async () =>
+        new Response(JSON.stringify(mockShow), {
+          status: 200,
+          statusText: "OK",
+          headers: { "content-type": "application/json" },
+        })) as typeof fetch;
+
+      const req = new Request("http://localhost/api/tvmaze?mode=show&id=987654", {
+        method: "GET",
+      });
+      const res = await defaultHandler(req);
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.headers.get("X-Cache"), "MISS");
+      assert.deepStrictEqual(await res.json(), mockShow);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });

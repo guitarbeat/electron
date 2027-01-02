@@ -110,23 +110,88 @@ test("logger.formatReport generates formatted diagnostic markdown", () => {
   assert.ok(report.includes("Workspace Crash Diagnostic Report"));
 });
 
-test("sendDiagnosticReport gracefully handles offline or unreachable backend", async () => {
-  const res = await sendDiagnosticReport({
-    level: "error",
-    message: "Test offline send",
+test("sendDiagnosticReport handles success, HTTP error, and unreachable backend accurately", async () => {
+  const originalFetch = globalThis.fetch;
+  const payload = {
+    level: "error" as const,
+    message: "Test diagnostic send",
     module: "AppWorkspaceShell",
     timestamp: new Date().toISOString(),
     url: "http://localhost:3000/",
     userAgent: "TestRunner",
     viewport: "1920x1080",
-  });
+  };
 
-  assert.ok(res);
-  assert.strictEqual(typeof res.sentToEndpoint, "boolean");
+  try {
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ ok: true, id: "diag_test_1" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })) as typeof fetch;
+    assert.deepStrictEqual(await sendDiagnosticReport(payload), {
+      ok: true,
+      sentToEndpoint: true,
+      id: "diag_test_1",
+    });
+
+    globalThis.fetch = (async () =>
+      new Response("Server error", { status: 500 })) as typeof fetch;
+    assert.deepStrictEqual(await sendDiagnosticReport(payload), {
+      ok: false,
+      sentToEndpoint: true,
+      error: "Diagnostics endpoint responded with HTTP 500",
+    });
+
+    globalThis.fetch = (async () => {
+      throw new Error("Network down");
+    }) as typeof fetch;
+    assert.deepStrictEqual(await sendDiagnosticReport(payload), {
+      ok: false,
+      sentToEndpoint: false,
+      error: "Network down",
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
+test("logger.initWebVitalsObservability registers paint and LCP observers", () => {
+  const originalWindow = globalThis.window;
+  const originalDocument = globalThis.document;
+  const originalPerfObserver = globalThis.PerformanceObserver;
+  const observed: Array<Record<string, unknown>> = [];
 
-test("logger.initWebVitalsObservability initializes observers without throwing", () => {
-  // Should return early or set up observers safely when window or DOM context is mocked
-  logger.initWebVitalsObservability("TestModule");
+  class MockPerformanceObserver {
+    constructor(_cb: PerformanceObserverCallback) {}
+    observe(options: PerformanceObserverInit) {
+      observed.push(options as Record<string, unknown>);
+    }
+    disconnect() {}
+  }
+
+  try {
+    (globalThis as Record<string, unknown>).window = {
+      addEventListener: () => {},
+      innerWidth: 1280,
+      innerHeight: 720,
+    };
+    (globalThis as Record<string, unknown>).document = {
+      readyState: "loading",
+    };
+    (globalThis as Record<string, unknown>).PerformanceObserver =
+      MockPerformanceObserver;
+
+    const freshLogger = new FrontendLogger();
+    freshLogger.initWebVitalsObservability("TestModule");
+
+    assert.deepStrictEqual(observed, [
+      { type: "paint", buffered: true },
+      { type: "largest-contentful-paint", buffered: true },
+    ]);
+  } finally {
+    (globalThis as Record<string, unknown>).window = originalWindow;
+    (globalThis as Record<string, unknown>).document = originalDocument;
+    (globalThis as Record<string, unknown>).PerformanceObserver =
+      originalPerfObserver;
+  }
 });

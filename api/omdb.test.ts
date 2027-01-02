@@ -475,7 +475,11 @@ describe("omdbHandler", () => {
     const res = await omdbHandler(req);
     assert.strictEqual(res.status, 500);
     const data = await res.json();
-    assert.ok(data.error.includes("OMDb is not configured"));
+    assert.strictEqual(
+      data.error,
+      "OMDb is not configured. Set OMDB_API_KEY or VITE_OMDB_API_KEY for the /api/omdb proxy.",
+    );
+    assert.strictEqual(data.code, "omdb_config");
   });
 
   it("should proxy request to OMDb and return response on success", async () => {
@@ -780,9 +784,24 @@ describe("omdbHandler", () => {
   });
 
   it("should handle request via default export withWebHandler wrapper", async () => {
-    const req = new Request("http://localhost/api/omdb?s=batman", { method: "GET" });
-    const res = await defaultHandler(req);
-    assert.ok(res.status === 200 || res.status === 500 || res.status === 502);
+    const mockData = { Search: [{ Title: "Wrapper Check", Year: "2024" }], Response: "True" };
+    const originalFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = (async () =>
+        new Response(JSON.stringify(mockData), {
+          status: 200,
+          statusText: "OK",
+          headers: { "content-type": "application/json" },
+        })) as typeof fetch;
+
+      const req = new Request("http://localhost/api/omdb?s=default-wrapper-check", { method: "GET" });
+      const res = await defaultHandler(req);
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.headers.get("X-Cache"), "MISS");
+      assert.deepStrictEqual(await res.json(), mockData);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it("should handle non-JSON body on HTTP 200 OK without failing and cache raw response when JSON.parse throws", async () => {

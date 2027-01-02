@@ -68,10 +68,19 @@ describe("syncBanner", () => {
       assert.equal(content.title, "Sync conflict");
       assert.equal(content.badge, "Action needed");
       assert.equal(content.tone, "assertive");
-      assert.ok(content.recommendedAction);
-      assert.ok(content.debugHints.length > 0);
-      assert.ok(content.copyPayload.includes("sync conflict"));
-      assert.ok(content.occurredAt);
+      assert.equal(
+        content.recommendedAction,
+        "Refresh the page, then select Retry sync to resolve the conflict.",
+      );
+      assert.deepEqual(content.debugHints, [
+        "Cause: remote sync conflict (local and shared edits diverged).",
+        "Verify: reload the app and confirm both tabs show the latest shared state.",
+        "Next step: retry sync after refresh.",
+      ]);
+      assert.match(content.occurredAt, /\d{1,2}:\d{2}:\d{2}/);
+      assert.ok(content.copyPayload.startsWith(`[SYNC ERROR] ${content.occurredAt}\n`));
+      assert.ok(content.copyPayload.includes("Problem: sync conflict — local and remote edits diverged."));
+      assert.ok(content.copyPayload.includes("Fix: reload the page, then retry sync."));
     });
 
     it("returns appropriate content structure for network/offline label", () => {
@@ -81,6 +90,16 @@ describe("syncBanner", () => {
       assert.equal(content.title, "Saved on this device");
       assert.equal(content.badge, "Offline");
       assert.equal(content.tone, "polite");
+      assert.ok(content.copyPayload.includes("Problem: frontend can't reach the sync API endpoint (/api/state)."));
+    });
+
+    it("uses network classification for UI hints and database classification for copyPayload when both match", () => {
+      const content = getSyncBannerContent({
+        label: "Could not reach the app sync API (HTTP 429 Neon rate limit)",
+      });
+      assert.equal(content.title, "Saved on this device");
+      assert.equal(content.badge, "Offline");
+      assert.ok(content.copyPayload.includes("Problem: Neon Postgres sync failed."));
     });
   });
 });

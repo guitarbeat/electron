@@ -60,17 +60,73 @@ describe("posterCache", () => {
   });
 
   describe("cacheWatchlistPosters", () => {
-    it("handles empty or null movie arrays gracefully", async () => {
-      await cacheWatchlistPosters([]);
-      // Should not throw
-      assert.ok(true);
+    let originalWindow: any;
+    let originalNavigator: any;
+    let originalFetch: typeof fetch;
+
+    beforeEach(() => {
+      originalWindow = globalThis.window;
+      originalNavigator = globalThis.navigator;
+      originalFetch = globalThis.fetch;
+      (globalThis as any).window = globalThis;
     });
 
-    it("extracts and queues posters for movies with custom posters and default posters", async () => {
+    afterEach(() => {
+      (globalThis as any).window = originalWindow;
+      Object.defineProperty(globalThis, "navigator", {
+        value: originalNavigator,
+        configurable: true,
+        writable: true,
+      });
+      globalThis.fetch = originalFetch;
+    });
+
+    it("does not warm service worker or fetch when movie array is empty", async () => {
+      const posted: unknown[] = [];
+      let fetchCalls = 0;
+      Object.defineProperty(globalThis, "navigator", {
+        value: {
+          serviceWorker: {
+            controller: { postMessage: (data: unknown) => posted.push(data) },
+          },
+        },
+        configurable: true,
+        writable: true,
+      });
+      globalThis.fetch = (async () => {
+        fetchCalls++;
+        throw new Error("Unexpected fetch");
+      }) as typeof fetch;
+
+      await cacheWatchlistPosters([]);
+      assert.deepEqual(posted, []);
+      assert.equal(fetchCalls, 0);
+    });
+
+    it("extracts and queues custom, standard, deduplicated, and fallback cat posters", async () => {
+      const posted: Array<{ type: string; urls: string[] }> = [];
+      Object.defineProperty(globalThis, "navigator", {
+        value: {
+          serviceWorker: {
+            controller: {
+              postMessage: (data: { type: string; urls: string[] }) => posted.push(data),
+            },
+          },
+        },
+        configurable: true,
+        writable: true,
+      });
+      globalThis.fetch = (async () => new Response(null, { status: 404 })) as typeof fetch;
+
       const mockMovies = [
         {
           id: "m1",
           title: "Inception",
+          posterUrl: "https://m.media-amazon.com/inception.jpg",
+        },
+        {
+          id: "m1-dup",
+          title: "Inception Duplicate",
           posterUrl: "https://m.media-amazon.com/inception.jpg",
         },
         {
@@ -86,9 +142,13 @@ describe("posterCache", () => {
         },
       ];
 
-      // Should run without throwing errors even in Node test environment
       await cacheWatchlistPosters(mockMovies);
-      assert.ok(true);
+      assert.equal(posted.length, 1);
+      assert.equal(posted[0].type, "CACHE_URLS");
+      assert.equal(posted[0].urls.length, 3);
+      assert.equal(posted[0].urls[0], "https://m.media-amazon.com/inception.jpg");
+      assert.equal(posted[0].urls[1], "https://images.unsplash.com/custom.jpg");
+      assert.ok(posted[0].urls[2].startsWith("http"));
     });
   });
 });

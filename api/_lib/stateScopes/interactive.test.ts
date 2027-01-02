@@ -13,6 +13,7 @@ import {
   dailySpinScopeDefinition,
 } from "./interactive.js";
 import { defaultQuizData } from "../../../apps/web/src/services/state.js";
+import { verifyStoredPin } from "../session.js";
 import type { MutationContext } from "../state.js";
 import type { MatchmakerGame } from "../../../apps/web/src/shared/types.js";
 
@@ -218,7 +219,7 @@ describe("interactive state scope parsers and scope definitions", () => {
 
     it("serializes and converts to client data", () => {
       const json = quizScopeDefinition.serialize(defaultQuizData);
-      assert.ok(json.length > 0);
+      assert.deepEqual(JSON.parse(json), defaultQuizData);
       assert.deepEqual(quizScopeDefinition.toClient(defaultQuizData), defaultQuizData);
     });
   });
@@ -244,14 +245,22 @@ describe("interactive state scope parsers and scope definitions", () => {
         mockContext
       );
       assert.equal(swipeRes.ok, true);
+      if (!swipeRes.ok) return;
+      const swipedGame = swipeRes.data as MatchmakerGame;
+      assert.deepEqual(swipedGame.aaronLikes, ["m1"]);
+      assert.deepEqual(swipedGame.aaronSwipeOrder, ["m1"]);
 
       const undoRes = matchmakerScopeDefinition.mutate(
-        game,
+        swipedGame,
         "undo",
         {},
         mockContext
       );
       assert.equal(undoRes.ok, true);
+      if (!undoRes.ok) return;
+      const undoneGame = undoRes.data as MatchmakerGame;
+      assert.deepEqual(undoneGame.aaronLikes, []);
+      assert.deepEqual(undoneGame.aaronSwipeOrder, []);
 
       const endRes = matchmakerScopeDefinition.mutate(
         game,
@@ -280,7 +289,7 @@ describe("interactive state scope parsers and scope definitions", () => {
         createdAt: "2024-01-01T00:00:00Z",
         startedBy: "Aaron",
       };
-      assert.ok(matchmakerScopeDefinition.serialize(game).length > 0);
+      assert.deepEqual(JSON.parse(matchmakerScopeDefinition.serialize(game)), game);
       assert.deepEqual(matchmakerScopeDefinition.toClient(game), game);
     });
   });
@@ -294,6 +303,12 @@ describe("interactive state scope parsers and scope definitions", () => {
         mockContext
       );
       assert.equal(setRes.ok, true);
+      if (setRes.ok) {
+        const storedHash = (setRes.data as Record<string, string | undefined>).Aaron;
+        assert.ok(storedHash && storedHash !== "1234", "PIN must be stored hashed, not plaintext");
+        assert.equal(verifyStoredPin("1234", storedHash), true);
+        assert.equal(verifyStoredPin("9999", storedHash), false);
+      }
 
       const removeRes = pinsScopeDefinition.mutate(
         { Aaron: "hash" },
@@ -310,7 +325,7 @@ describe("interactive state scope parsers and scope definitions", () => {
     it("serializes and converts to client data format", () => {
       const pins = { Aaron: "hash123", Electra: "" };
       const serialized = pinsScopeDefinition.serialize(pins);
-      assert.ok(serialized.includes("Aaron"));
+      assert.deepEqual(JSON.parse(serialized), pins);
 
       const clientData = pinsScopeDefinition.toClient(pins);
       assert.deepEqual(clientData, { Aaron: true, Electra: false });
@@ -333,7 +348,7 @@ describe("interactive state scope parsers and scope definitions", () => {
 
     it("serializes and converts to client data", () => {
       const history = ["Inception"];
-      assert.ok(spinHistoryScopeDefinition.serialize(history).includes("Inception"));
+      assert.deepEqual(JSON.parse(spinHistoryScopeDefinition.serialize(history)), history);
       assert.deepEqual(spinHistoryScopeDefinition.toClient(history), history);
     });
   });
@@ -347,6 +362,20 @@ describe("interactive state scope parsers and scope definitions", () => {
         mockContext
       );
       assert.equal(res.ok, true);
+      if (res.ok) {
+        const record = res.data as {
+          date: string;
+          spins: Array<{ movieId: string; movieTitle: string; spunBy: string; createdAt: string }>;
+        };
+        assert.equal(record.spins.length, 1);
+        assert.deepEqual(record.spins[0], {
+          movieId: "m1",
+          movieTitle: "Inception",
+          spunBy: "Aaron",
+          createdAt: mockContext.now,
+        });
+        assert.match(record.date, /^\d{4}-\d{2}-\d{2}$/);
+      }
     });
 
     it("serializes and converts to client data", () => {
@@ -362,7 +391,7 @@ describe("interactive state scope parsers and scope definitions", () => {
           },
         ],
       };
-      assert.ok(dailySpinScopeDefinition.serialize(record).includes("Inception"));
+      assert.deepEqual(JSON.parse(dailySpinScopeDefinition.serialize(record)), record);
       assert.deepEqual(dailySpinScopeDefinition.toClient(record), record);
     });
   });

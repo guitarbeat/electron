@@ -17,35 +17,55 @@ describe("sessionHandler", () => {
   });
 
   it("should return unauthenticated session state for GET request without cookie", async () => {
-    const req = new Request("http://localhost/api/session", { method: "GET" });
-    const res = await sessionHandler(req);
-    assert.strictEqual(res.status, 200);
-    const data = await res.json();
-    assert.strictEqual(data.hasAccess, false);
-    assert.strictEqual(data.currentUser, null);
-    assert.deepStrictEqual(data.activeUsers, []);
-    assert.ok(Array.isArray(data.pinProtectedUsers));
-    assert.ok(Array.isArray(data.usersMissingPins));
+    const originalDbUrl = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    try {
+      const req = new Request("http://localhost/api/session", { method: "GET" });
+      const res = await sessionHandler(req);
+      assert.strictEqual(res.status, 200);
+      const data = await res.json();
+      assert.strictEqual(data.hasAccess, false);
+      assert.strictEqual(data.currentUser, null);
+      assert.deepStrictEqual(data.activeUsers, []);
+      assert.deepStrictEqual(data.pinProtectedUsers, []);
+      assert.deepStrictEqual(data.usersMissingPins, ["Aaron", "Electra"]);
+    } finally {
+      if (originalDbUrl === undefined) {
+        delete process.env.DATABASE_URL;
+      } else {
+        process.env.DATABASE_URL = originalDbUrl;
+      }
+    }
   });
 
   it("should return authenticated session state for GET request with valid profile cookie", async () => {
-    const req = new Request("http://localhost/api/session");
-    const cookieHeader = buildProfileCookie(req, "Aaron", ["Aaron", "Electra"]);
-    const cookieValue = cookieHeader.split(";")[0];
+    const originalDbUrl = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    try {
+      const req = new Request("http://localhost/api/session");
+      const cookieHeader = buildProfileCookie(req, "Aaron", ["Aaron", "Electra"]);
+      const cookieValue = cookieHeader.split(";")[0];
 
-    const authedReq = new Request("http://localhost/api/session", {
-      method: "GET",
-      headers: { cookie: cookieValue },
-    });
+      const authedReq = new Request("http://localhost/api/session", {
+        method: "GET",
+        headers: { cookie: cookieValue },
+      });
 
-    const res = await sessionHandler(authedReq);
-    assert.strictEqual(res.status, 200);
-    const data = await res.json();
-    assert.strictEqual(data.hasAccess, true);
-    assert.strictEqual(data.currentUser, "Aaron");
-    assert.deepStrictEqual(data.activeUsers, ["Aaron", "Electra"]);
-    assert.ok(Array.isArray(data.pinProtectedUsers));
-    assert.ok(Array.isArray(data.usersMissingPins));
+      const res = await sessionHandler(authedReq);
+      assert.strictEqual(res.status, 200);
+      const data = await res.json();
+      assert.strictEqual(data.hasAccess, true);
+      assert.strictEqual(data.currentUser, "Aaron");
+      assert.deepStrictEqual(data.activeUsers, ["Aaron", "Electra"]);
+      assert.deepStrictEqual(data.pinProtectedUsers, []);
+      assert.deepStrictEqual(data.usersMissingPins, ["Aaron", "Electra"]);
+    } finally {
+      if (originalDbUrl === undefined) {
+        delete process.env.DATABASE_URL;
+      } else {
+        process.env.DATABASE_URL = originalDbUrl;
+      }
+    }
   });
 
   it("should support injected dependencies for session and pin coverage state", async () => {

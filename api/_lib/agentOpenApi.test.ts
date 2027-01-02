@@ -11,7 +11,10 @@ describe("buildAgentOpenApiDocument", () => {
     assert.strictEqual(doc.openapi, "3.1.0");
     assert.strictEqual(doc.info.title, "Electron Agent API");
     assert.strictEqual(doc.info.version, "1.0.0");
-    assert.ok(typeof doc.info.description === "string");
+    assert.strictEqual(
+      doc.info.description,
+      "Read curated movie-night data, submit suggestions, and—when authorized—operate the shared Electron household app. Destructive and PIN actions require a preview-and-confirm round trip.",
+    );
     assert.deepStrictEqual(doc.servers, [
       { url: "https://household.example.com/api/agent/v1" },
     ]);

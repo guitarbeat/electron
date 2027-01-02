@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import * as sharedStateStore from "./sharedStateStore.js";
 import { buildProfileCookie } from "./session.js";
+import { buildFallbackScopeData } from "./state.js";
 import { createMutateHandler, createReadHandler } from "./stateEngine.js";
 
 function authedRequest(url: string, init: RequestInit = {}): Request {
@@ -43,8 +44,9 @@ describe("createReadHandler - error handling and fallback data", () => {
     };
 
     assert.strictEqual(body.degraded, true);
-    assert.ok(Array.isArray(body.data));
-    assert.ok(typeof body.version === "string");
+    const expectedFallback = buildFallbackScopeData("movies");
+    assert.deepStrictEqual(body.data, expectedFallback.clientData);
+    assert.strictEqual(body.version, expectedFallback.version);
     assert.strictEqual(body.warning, undefined);
   });
 
@@ -77,8 +79,9 @@ describe("createReadHandler - error handling and fallback data", () => {
       };
 
       assert.strictEqual(body.degraded, true);
-      assert.ok(Array.isArray(body.data));
-      assert.ok(typeof body.version === "string");
+      const expectedFallback = buildFallbackScopeData("movies");
+      assert.deepStrictEqual(body.data, expectedFallback.clientData);
+      assert.strictEqual(body.version, expectedFallback.version);
       assert.strictEqual(
         body.warning,
         "Shared state could not be loaded (HTTP 500). Check server logs and https://status.neon.tech.",
@@ -115,9 +118,9 @@ describe("createReadHandler - error handling and fallback data", () => {
       };
 
       assert.strictEqual(body.degraded, true);
-      assert.ok(Array.isArray(body.data));
-      assert.ok(typeof body.version === "string");
-      assert.ok(typeof body.warning === "string");
+      const expectedFallback = buildFallbackScopeData("movies");
+      assert.deepStrictEqual(body.data, expectedFallback.clientData);
+      assert.strictEqual(body.version, expectedFallback.version);
       assert.strictEqual(
         body.warning,
         "Shared state could not be loaded. Check server logs and Neon connectivity.",
@@ -154,8 +157,9 @@ describe("createReadHandler - error handling and fallback data", () => {
       };
 
       assert.strictEqual(body.degraded, true);
-      assert.ok(Array.isArray(body.data));
-      assert.ok(typeof body.version === "string");
+      const expectedFallback = buildFallbackScopeData("movies");
+      assert.deepStrictEqual(body.data, expectedFallback.clientData);
+      assert.strictEqual(body.version, expectedFallback.version);
       assert.strictEqual(
         body.warning,
         "Shared sync is unavailable because the server is missing DATABASE_URL. Set DATABASE_URL in your environment variables, then restart the server.",
@@ -251,8 +255,9 @@ describe("createReadHandler - error handling and fallback data", () => {
     };
 
     assert.strictEqual(body.degraded, true);
-    assert.ok(Array.isArray(body.data));
-    assert.ok(typeof body.version === "string");
+    const expectedFallback = buildFallbackScopeData("movies");
+    assert.deepStrictEqual(body.data, expectedFallback.clientData);
+    assert.strictEqual(body.version, expectedFallback.version);
     assert.strictEqual(
       body.warning,
       "Shared state could not be loaded. Check server logs and Neon connectivity.",

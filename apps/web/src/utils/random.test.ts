@@ -213,12 +213,32 @@ describe("random utilities", () => {
       assert.ok(negInt >= -10 && negInt < -5);
     });
 
-    it("randomBool returns a boolean value", () => {
-      const results = new Set<boolean>();
-      for (let i = 0; i < 100; i++) {
-        results.add(randomUtils.randomBool());
+    it("randomBool yields both false and true across opposing random values", () => {
+      const originalCrypto = globalThis.crypto;
+      const samples = [0x40000000, 0xc0000000]; // 0.25 and 0.75
+      let index = 0;
+      try {
+        Object.defineProperty(globalThis, "crypto", {
+          value: {
+            getRandomValues: (arr: Uint32Array) => {
+              arr[0] = samples[index++ % samples.length];
+              return arr;
+            },
+          },
+          configurable: true,
+        });
+        const results = new Set<boolean>([
+          randomUtils.randomBool(),
+          randomUtils.randomBool(),
+        ]);
+        assert.strictEqual(results.has(false), true);
+        assert.strictEqual(results.has(true), true);
+      } finally {
+        Object.defineProperty(globalThis, "crypto", {
+          value: originalCrypto,
+          configurable: true,
+        });
       }
-      assert.ok(results.has(true) || results.has(false));
     });
 
     it("randomBool evaluates threshold strictly (> 0.5 is true, <= 0.5 is false)", () => {

@@ -81,9 +81,26 @@ describe("healthHandler", () => {
   });
 
   it("should respond to deep GET using default dependencies when deps is not provided", async () => {
-    const req = new Request("http://localhost/api/health?deep=1", { method: "GET" });
-    const res = await healthHandler(req);
-    assert.ok(res.status === 200 || res.status === 503);
+    const originalDbUrl = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    try {
+      const req = new Request("http://localhost/api/health?deep=1", { method: "GET" });
+      const res = await healthHandler(req);
+      assert.strictEqual(res.status, 503);
+      const data = await res.json();
+      assert.deepStrictEqual(data, {
+        ok: false,
+        liveness: true,
+        readiness: false,
+        error: "DATABASE_URL is not configured.",
+      });
+    } finally {
+      if (originalDbUrl === undefined) {
+        delete process.env.DATABASE_URL;
+      } else {
+        process.env.DATABASE_URL = originalDbUrl;
+      }
+    }
   });
 
   it("should respond with 503 when deep check fails", async () => {
